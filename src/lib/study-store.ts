@@ -155,7 +155,10 @@ interface StudyState {
   hydrated: boolean;
   localRevision: number;
   activeDraft: ActiveNoteDraft | null;
+  studyDrawerOpen: boolean;
   hydrate: () => void;
+  openStudyDrawer: () => void;
+  closeStudyDrawer: () => void;
   setHighlight: (key: string, color: HighlightColor | null) => void;
   setHighlights: (keys: string[], color: HighlightColor | null) => void;
   toggleBookmark: (key: string) => void;
@@ -168,7 +171,11 @@ interface StudyState {
     createdAt?: number;
   }) => StudyNote | null;
   deleteNote: (key: string) => void;
-  openNewNoteEditor: () => ActiveNoteDraft;
+  openNewNoteEditor: (initial?: {
+    title?: string;
+    text?: string;
+    ref?: StudyNoteReference | null;
+  }) => ActiveNoteDraft;
   openEditNoteEditor: (key: string) => ActiveNoteDraft | null;
   updateActiveDraft: (patch: Partial<Pick<ActiveNoteDraft, "title" | "text" | "ref">>) => void;
   commitActiveDraft: (opts?: { close?: boolean }) => StudyNote | null;
@@ -186,6 +193,10 @@ export const useStudyStore = create<StudyState>((set, get) => ({
   hydrated: false,
   localRevision: 0,
   activeDraft: null,
+  studyDrawerOpen: false,
+
+  openStudyDrawer: () => set({ studyDrawerOpen: true }),
+  closeStudyDrawer: () => set({ studyDrawerOpen: false }),
 
   hydrate: () => {
     if (typeof window === "undefined") {
@@ -406,17 +417,19 @@ export const useStudyStore = create<StudyState>((set, get) => ({
     set((state) => ({ data: nextData, localRevision: state.localRevision + 1 }));
   },
 
-  openNewNoteEditor: () => {
+  openNewNoteEditor: (initial) => {
     if (get().activeDraft) {
       get().commitActiveDraft({ close: false });
     }
+    const sanitizedRef =
+      initial?.ref != null ? (sanitizeStudyNoteReference(initial.ref) ?? null) : null;
     const draft: ActiveNoteDraft = {
       key: createFreeformNoteKey(),
       mode: "new",
       initialSnapshot: null,
-      title: "",
-      text: "",
-      ref: null,
+      title: typeof initial?.title === "string" ? initial.title.slice(0, 160) : "",
+      text: typeof initial?.text === "string" ? initial.text : "",
+      ref: sanitizedRef,
       updatedAt: Date.now(),
     };
     persistActiveDraft(draft);

@@ -16,6 +16,7 @@ import { PassageStudyDock } from "@/components/passage-study-dock";
 import { SplitParallelBeatsBar } from "@/components/parallel-beats-bar";
 import { QuranReader } from "@/components/quran-reader";
 import { ReaderTypographyPopover } from "@/components/reader-typography-popover";
+import { ReadingPlansModal } from "@/components/reading-plans-modal";
 import { VerseCompareModal } from "@/components/verse-compare-modal";
 import { BOOKS } from "@/data/books";
 import {
@@ -26,6 +27,8 @@ import {
   nextChronologicalChapter,
 } from "@/data/chronological-plan";
 import { kinMember } from "@/data/kinship";
+import { readingPlanById, readingPlanEntryByDay } from "@/data/reading-plans";
+import { buildReadingPlanNote } from "@/data/study-templates";
 import { recordById, recordsForPassage } from "@/data/timeline";
 import {
   dropBible,
@@ -35,13 +38,20 @@ import {
   type BibleText,
   type TranslationId,
 } from "@/lib/bible/load";
-import { buildPassageShareUrl, copyShareUrl, getCurrentBaseUrl } from "@/lib/deep-link";
+import {
+  buildPassageShareUrl,
+  buildReadingPlanShareUrl,
+  copyShareUrl,
+  getCurrentBaseUrl,
+} from "@/lib/deep-link";
 import { readerTypographyClasses } from "@/lib/reader-prefs";
 import {
   formatBiblePassageCopy,
   formatBibleRangeLabel,
   scrollVerseIntoViewIfNeeded,
 } from "@/lib/reader-selection";
+import { isDayCompleted, planCompletionCount } from "@/lib/reading-plan-progress";
+import { formatRefLabel } from "@/lib/refs";
 import { useStream } from "@/lib/store";
 import { bibleVerseKey } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
@@ -82,6 +92,14 @@ export function BibleReader({
   const readerPrefs = useStream((state) => state.readerPrefs);
   const readingOrder = useStream((state) => state.readingOrder);
   const setReadingOrder = useStream((state) => state.setReadingOrder);
+  const activeReadingPlanId = useStream((state) => state.activeReadingPlanId);
+  const activeReadingPlanDay = useStream((state) => state.activeReadingPlanDay);
+  const readingPlanCompleted = useStream((state) => state.readingPlanCompleted);
+  const goToReadingPlanDay = useStream((state) => state.goToReadingPlanDay);
+  const stepReadingPlan = useStream((state) => state.stepReadingPlan);
+  const toggleReadingPlanDayComplete = useStream((state) => state.toggleReadingPlanDayComplete);
+  const exitReadingPlan = useStream((state) => state.exitReadingPlan);
+  const narrow = useStream((state) => state.narrow);
   const bookIndex = useStream((state) => state.bookIndex);
   const chapter = useStream((state) => state.chapter);
   const verse = useStream((state) => state.verse);
@@ -116,8 +134,10 @@ export function BibleReader({
   const [searchFocused, setSearchFocused] = useState(false);
   const [typographyOpen, setTypographyOpen] = useState(false);
   const [compareModalVerses, setCompareModalVerses] = useState<number[] | null>(null);
+  const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [planLinkCopied, setPlanLinkCopied] = useState(false);
   const [narrowReaderTab, setNarrowReaderTab] = useState<"stacked" | "primary" | "secondary">(
     "stacked",
   );
@@ -171,6 +191,7 @@ export function BibleReader({
       query.trim().length > 0 ||
       typographyOpen ||
       compareModalVerses !== null ||
+      plansModalOpen ||
       (compactMobile && dockOpen && hasSelection),
     onVisibilityChange: onHeaderVisibilityChange,
     onHeaderHeightChange,
@@ -214,6 +235,7 @@ export function BibleReader({
       !dockOpen ||
       (!bibleSelection.active && !isMultiSelect) ||
       compareModalVerses !== null ||
+      plansModalOpen ||
       picker !== null
     ) {
       return;
@@ -240,6 +262,7 @@ export function BibleReader({
     bibleSelection.active,
     isMultiSelect,
     compareModalVerses,
+    plansModalOpen,
     picker,
     clearBibleSelection,
   ]);
@@ -364,6 +387,27 @@ export function BibleReader({
 
   const typo = readerTypographyClasses(readerPrefs);
   const isChronological = readingOrder === "chronological";
+  const activePlan = useMemo(
+    () => (activeReadingPlanId ? readingPlanById(activeReadingPlanId) : undefined),
+    [activeReadingPlanId],
+  );
+  const activePlanEntry = useMemo(
+    () =>
+      activePlan ? readingPlanEntryByDay(activePlan.id, activeReadingPlanDay) : undefined,
+    [activePlan, activeReadingPlanDay],
+  );
+  const onPlanChapter = Boolean(
+    activePlanEntry &&
+      activePlanEntry.bookIndex === bookIndex &&
+      activePlanEntry.chapter === chapter,
+  );
+  const planDoneCount = activePlan
+    ? planCompletionCount(readingPlanCompleted, activePlan.id)
+    : 0;
+  const planDayDone =
+    activePlan && activePlanEntry
+      ? isDayCompleted(readingPlanCompleted, activePlan.id, activePlanEntry.day)
+      : false;
   const chronoStep = useMemo(
     () => chronologicalStepFor(bookIndex, chapter),
     [bookIndex, chapter],
@@ -376,10 +420,18 @@ export function BibleReader({
     () => (isChronological ? nextChronologicalChapter(bookIndex, chapter, 1) : null),
     [isChronological, bookIndex, chapter],
   );
-  const prevDisabled = isChronological ? prevChrono == null : bookIndex === 0 && chapter === 1;
-  const nextDisabled = isChronological
-    ? nextChrono == null
-    : bookIndex === BOOKS.length - 1 && chapter === BOOKS[bookIndex].chapters;
+  const prevDisabled =
+    onPlanChapter && activePlanEntry
+      ? activePlanEntry.day <= 1
+      : isChronological
+        ? prevChrono == null
+        : bookIndex === 0 && chapter === 1;
+  const nextDisabled =
+    onPlanChapter && activePlan && activePlanEntry
+      ? activePlanEntry.day >= activePlan.entries.length
+      : isChronological
+        ? nextChrono == null
+        : bookIndex === BOOKS.length - 1 && chapter === BOOKS[bookIndex].chapters;
 
   const bibleColumnClass = !hasSecondColumn
     ? "relative flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -561,6 +613,19 @@ export function BibleReader({
                   Chronological
                 </button>
               </div>
+              <button
+                type="button"
+                data-reading-plans-toggle="true"
+                onClick={() => setPlansModalOpen(true)}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                  activePlan
+                    ? "border-accent bg-highlight text-accent"
+                    : "border-border bg-inset text-fg hover:bg-subtle/70"
+                }`}
+              >
+                <Bookmark className="size-3.5" aria-hidden="true" />
+                <span>{activePlan ? "Active Plan" : "Study Plans"}</span>
+              </button>
               <ReaderTypographyPopover onOpenChange={setTypographyOpen} />
               <button
                 type="button"
@@ -625,7 +690,134 @@ export function BibleReader({
                 </button>
               ) : null}
             </div>
-            {isChronological ? (
+            {activePlan && activePlanEntry ? (
+              <div
+                data-reading-plan-bar="true"
+                className="mt-2 rounded-lg border border-accent/45 bg-highlight/25 px-2.5 py-2 text-xs text-fg"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-fg">
+                      <span className="text-accent">{activePlan.title}</span> · Reading{" "}
+                      {activePlanEntry.day} of {activePlan.entries.length} ·{" "}
+                      <span className="font-serif font-semibold">{activePlanEntry.title}</span>{" "}
+                      <span className="text-fg-muted">({formatYear(activePlanEntry.year)})</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-fg-soft">{activePlanEntry.focus}</p>
+                    <p className="mt-1 text-[11px] leading-snug text-fg">
+                      <span className="font-semibold text-accent">Reflect: </span>
+                      {activePlanEntry.reflectionPrompt}
+                    </p>
+                  </div>
+                  <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5">
+                    <label className="sr-only" htmlFor="reading-plan-day-jump">
+                      Jump to reading plan day
+                    </label>
+                    <select
+                      id="reading-plan-day-jump"
+                      data-reading-plan-day-select="true"
+                      value={activePlanEntry.day}
+                      onChange={(event) => goToReadingPlanDay(Number(event.target.value))}
+                      className="min-h-8 max-w-44 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+                    >
+                      {activePlan.entries.map((entry) => (
+                        <option key={`${activePlan.id}-${entry.day}`} value={entry.day}>
+                          Day {entry.day}: {formatRefLabel(entry.ref)} — {entry.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {!onPlanChapter ? (
+                    <button
+                      type="button"
+                      onClick={() => goToReadingPlanDay(activePlanEntry.day)}
+                      className="inline-flex min-h-7 items-center rounded-md bg-accent-solid px-2.5 text-[11px] font-semibold text-on-accent hover:opacity-95"
+                    >
+                      Resume Reading {activePlanEntry.day}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-reading-plan-complete="true"
+                    aria-pressed={planDayDone}
+                    onClick={() => toggleReadingPlanDayComplete(activePlan.id, activePlanEntry.day)}
+                    className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors ${
+                      planDayDone
+                        ? "border-accent bg-accent text-fg-inverse"
+                        : "border-border bg-surface text-fg hover:bg-inset"
+                    }`}
+                  >
+                    <Check className="size-3" aria-hidden="true" />
+                    <span>{planDayDone ? "Done" : "Mark done"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-reading-plan-note="true"
+                    onClick={() => {
+                      const study = useStudyStore.getState();
+                      study.openNewNoteEditor(buildReadingPlanNote(activePlan, activePlanEntry));
+                      if (!narrow) study.openStudyDrawer();
+                    }}
+                    className="inline-flex min-h-7 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 text-[11px] font-medium text-accent hover:bg-accent/15"
+                  >
+                    <StickyNote className="size-3" aria-hidden="true" />
+                    <span>Study Note</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Copy link to this reading plan day"
+                    onClick={async () => {
+                      const url = buildReadingPlanShareUrl(
+                        getCurrentBaseUrl(),
+                        activePlan.id,
+                        activePlanEntry.day,
+                      );
+                      const ok = await copyShareUrl(url);
+                      if (ok) {
+                        setPlanLinkCopied(true);
+                        window.setTimeout(() => setPlanLinkCopied(false), 1800);
+                      }
+                    }}
+                    className="inline-flex min-h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                  >
+                    {planLinkCopied ? (
+                      <Check className="size-3 text-accent" aria-hidden="true" />
+                    ) : (
+                      <Link2 className="size-3" aria-hidden="true" />
+                    )}
+                    <span>{planLinkCopied ? "Copied" : "Share"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlansModalOpen(true)}
+                    className="inline-flex min-h-7 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                  >
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exitReadingPlan()}
+                    className="ml-auto inline-flex min-h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                  >
+                    <X className="size-3" aria-hidden="true" />
+                    <span>Exit</span>
+                  </button>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border/60">
+                  <div
+                    className="h-full rounded-full bg-accent transition-[width] duration-200"
+                    style={{
+                      width: `${Math.max(
+                        planDoneCount > 0 ? 3 : 0,
+                        (planDoneCount / activePlan.entries.length) * 100,
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : isChronological ? (
               <div
                 data-chronological-bar="true"
                 className="mt-2 rounded-lg border border-border bg-inset/75 px-2.5 py-2 text-xs text-fg"
@@ -822,7 +1014,12 @@ export function BibleReader({
                         <p className="font-serif text-base font-semibold italic text-fg-soft">
                           {book.name}
                         </p>
-                        {isChronological ? (
+                        {activePlan && activePlanEntry ? (
+                          <p className="text-[11px] font-medium text-accent">
+                            {activePlan.title} · Day {activePlanEntry.day} of{" "}
+                            {activePlan.entries.length}
+                          </p>
+                        ) : isChronological ? (
                           <p className="text-[11px] font-medium text-accent">
                             {chronoStep.eraLabel} · {formatYear(chronoStep.year)}
                           </p>
@@ -839,7 +1036,105 @@ export function BibleReader({
                         <span>View on Timeline</span>
                       </button>
                     </div>
-                    {isChronological ? (
+                    {activePlan && activePlanEntry ? (
+                      <div
+                        data-mobile-reading-plan-bar="true"
+                        className="mt-2.5 rounded-xl border border-accent/40 bg-highlight/20 p-2.5 text-xs text-fg"
+                      >
+                        <p className="font-serif text-sm font-semibold leading-snug text-fg">
+                          {activePlanEntry.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-fg-soft">{activePlanEntry.focus}</p>
+                        <p className="mt-1 text-[11px] leading-snug text-fg">
+                          <span className="font-semibold text-accent">Reflect: </span>
+                          {activePlanEntry.reflectionPrompt}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {!onPlanChapter ? (
+                            <button
+                              type="button"
+                              onClick={() => goToReadingPlanDay(activePlanEntry.day)}
+                              className="inline-flex min-h-8 items-center rounded-md bg-accent-solid px-2.5 text-[11px] font-semibold text-on-accent"
+                            >
+                              Resume Day {activePlanEntry.day}
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            data-mobile-plan-complete="true"
+                            aria-pressed={planDayDone}
+                            onClick={() =>
+                              toggleReadingPlanDayComplete(activePlan.id, activePlanEntry.day)
+                            }
+                            className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${
+                              planDayDone
+                                ? "border-accent bg-accent text-fg-inverse"
+                                : "border-border bg-surface text-fg"
+                            }`}
+                          >
+                            <Check className="size-3" aria-hidden="true" />
+                            <span>{planDayDone ? "Done" : "Mark done"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-mobile-plan-note="true"
+                            onClick={() => {
+                              const study = useStudyStore.getState();
+                              study.openNewNoteEditor(
+                                buildReadingPlanNote(activePlan, activePlanEntry),
+                              );
+                            }}
+                            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 text-[11px] font-medium text-accent"
+                          >
+                            <StickyNote className="size-3" aria-hidden="true" />
+                            <span>Note</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={activePlanEntry.day <= 1}
+                            aria-label="Previous plan reading"
+                            onClick={() => stepReadingPlan(-1)}
+                            className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
+                          >
+                            <ChevronLeft className="size-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={activePlanEntry.day >= activePlan.entries.length}
+                            aria-label="Next plan reading"
+                            onClick={() => stepReadingPlan(1)}
+                            className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
+                          >
+                            <ChevronRight className="size-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPlansModalOpen(true)}
+                            className="inline-flex min-h-8 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft"
+                          >
+                            Plans
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => exitReadingPlan()}
+                            className="inline-flex min-h-8 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft"
+                          >
+                            Exit
+                          </button>
+                        </div>
+                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border/60">
+                          <div
+                            className="h-full rounded-full bg-accent transition-[width] duration-200"
+                            style={{
+                              width: `${Math.max(
+                                planDoneCount > 0 ? 3 : 0,
+                                (planDoneCount / activePlan.entries.length) * 100,
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ) : isChronological ? (
                       <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-border/60">
                         <div
                           className="h-full rounded-full bg-accent transition-[width] duration-200"
@@ -1201,6 +1496,8 @@ export function BibleReader({
           onClose={() => setCompareModalVerses(null)}
         />
       ) : null}
+
+      {plansModalOpen ? <ReadingPlansModal onClose={() => setPlansModalOpen(false)} /> : null}
     </section>
   );
 }

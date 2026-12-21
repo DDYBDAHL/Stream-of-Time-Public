@@ -19,7 +19,12 @@ import { AskToggleButton } from "@/components/ask-panel";
 import { AuthModal } from "@/components/auth-modal";
 import { StudyDrawer } from "@/components/study-drawer";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { GUIDED_JOURNEYS } from "@/data/journeys";
+import {
+  GUIDED_JOURNEYS,
+  JOURNEY_CATEGORIES,
+  journeysByCategory,
+  type JourneyCategory,
+} from "@/data/journeys";
 import { useAuthStore } from "@/lib/auth-store";
 import { countStudyItems } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
@@ -144,7 +149,9 @@ function AdminButton() {
 }
 
 function StudyDrawerButton() {
-  const [open, setOpen] = useState(false);
+  const open = useStudyStore((state) => state.studyDrawerOpen);
+  const openStudyDrawer = useStudyStore((state) => state.openStudyDrawer);
+  const closeStudyDrawer = useStudyStore((state) => state.closeStudyDrawer);
   const studyData = useStudyStore((state) => state.data);
   const itemCount = useMemo(() => countStudyItems(studyData), [studyData]);
 
@@ -157,7 +164,7 @@ function StudyDrawerButton() {
         aria-label={
           itemCount > 0 ? `Study notes and bookmarks (${itemCount})` : "Study notes and bookmarks"
         }
-        onClick={() => setOpen(true)}
+        onClick={() => openStudyDrawer()}
         className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
           open
             ? "border-accent bg-highlight text-accent"
@@ -175,7 +182,7 @@ function StudyDrawerButton() {
           </span>
         ) : null}
       </button>
-      {open ? <StudyDrawer onClose={() => setOpen(false)} /> : null}
+      {open ? <StudyDrawer onClose={() => closeStudyDrawer()} /> : null}
     </>
   );
 }
@@ -230,6 +237,7 @@ export function TopBar() {
   const [active, setActive] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
   const [journeysOpen, setJourneysOpen] = useState(false);
+  const [journeyCategory, setJourneyCategory] = useState<JourneyCategory | "all">("all");
   const inputRef = useRef<HTMLInputElement>(null);
   const searchWrapperRef = useRef<HTMLDivElement>(null);
   const journeysWrapperRef = useRef<HTMLDivElement>(null);
@@ -445,7 +453,7 @@ export function TopBar() {
             data-journeys-toggle="true"
             aria-expanded={journeysOpen}
             aria-label="Guided journeys"
-            title="Start a 1-minute guided journey"
+            title="Start a guided Bible study or history journey"
             onClick={() => setJourneysOpen((open) => !open)}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
               journeysOpen || activeJourneyId
@@ -461,13 +469,52 @@ export function TopBar() {
               role="menu"
               aria-label="Guided journeys"
               data-journeys-menu="true"
-              className="absolute right-0 z-50 mt-1 w-80 overflow-hidden rounded-xl border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)]"
+              className="absolute right-0 z-50 mt-1 flex max-h-[72dvh] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)]"
             >
               <p className="px-2 py-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
-                1-Minute Guided Journeys
+                Guided Journeys &amp; Bible Studies
               </p>
-              <div className="mt-1 space-y-1">
-                {GUIDED_JOURNEYS.map((journey) => (
+              <div
+                className="mt-1 flex flex-wrap gap-1 px-1.5 pb-1.5"
+                role="tablist"
+                aria-label="Journey categories"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={journeyCategory === "all"}
+                  onClick={() => setJourneyCategory("all")}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    journeyCategory === "all"
+                      ? "bg-fg text-fg-inverse"
+                      : "bg-inset text-fg-soft hover:text-fg"
+                  }`}
+                >
+                  All ({GUIDED_JOURNEYS.length})
+                </button>
+                {JOURNEY_CATEGORIES.map((category) => {
+                  const active = journeyCategory === category.id;
+                  const count = journeysByCategory(category.id).length;
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setJourneyCategory(category.id)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        active
+                          ? "bg-fg text-fg-inverse"
+                          : "bg-inset text-fg-soft hover:text-fg"
+                      }`}
+                    >
+                      {category.shortLabel} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-1 max-h-[60dvh] space-y-1 overflow-y-auto overscroll-contain pr-0.5">
+                {journeysByCategory(journeyCategory).map((journey) => (
                   <button
                     key={journey.id}
                     type="button"
@@ -481,8 +528,13 @@ export function TopBar() {
                       activeJourneyId === journey.id ? "bg-highlight" : "hover:bg-inset"
                     }`}
                   >
-                    <span className="block font-serif text-sm font-semibold text-fg">
-                      {journey.title}
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="font-serif text-sm font-semibold text-fg">
+                        {journey.title}
+                      </span>
+                      <span className="shrink-0 text-[10px] font-medium text-fg-muted tabular-nums">
+                        {journey.steps.length} steps · {journey.duration}
+                      </span>
                     </span>
                     <span className="mt-0.5 block text-xs text-fg-soft">{journey.subtitle}</span>
                   </button>

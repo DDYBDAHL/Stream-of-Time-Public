@@ -2,8 +2,10 @@
 
 A synchronological Bible and history study chart, from creation to the late 1800s. Colored bands carry patriarchs, Israel, Judah, and the empires, with lifespans and reigns you can click—plus toggleable **world history** anchors and **myths, epics & folklore** (Gilgamesh, Homer, King Arthur, Beowulf, Norse Eddas, and more). A public-domain Bible reader (**BSB, WEB, ASV, and KJV**) and optional side-by-side Quran translations (Talal Itani and Marmaduke Pickthall, plus Tanzil Uthmani Arabic) sit beside the map, alongside comparative Quranic parallel tabs on matching figures and events.
 
-- **Guided Journeys:** Six curated 1-minute tours (from Abraham’s contemporaries to how the Bible reached English and myths beside scripture) help first-time visitors explore the map.
-- **Shareable Deep Links:** Copy direct links to any person/event, side-by-side comparison (`?record=david&compare=confucius`), pinned time slice (`?year=-480`), passage (`?passage=Gen.1.1&t=BSB`), or guided journey.
+- **Guided Journeys:** Fifteen categorized interactive tours (Bible studies, world history & archaeology, and comparative traditions) with step-level reflection prompts and one-click note capture.
+- **Thematic Bible Reading Plans:** Eight curated multi-chapter study tracks with local progress tracking, timeline context, reflection questions, and shareable `?plan=` links.
+- **Bible Study Note Templates:** Seven structured note outlines (S.O.A.P., Inductive, Historical Context, Character Study, Bible & Quran Comparison, Small Group Outline, and Psalm/Wisdom Meditation) with automatic passage linking.
+- **Shareable Deep Links:** Copy direct links to any person/event, side-by-side comparison (`?record=david&compare=confucius`), pinned time slice (`?year=-480`), passage (`?passage=Gen.1.1&t=BSB`), reading plan (`?plan=foundations-in-7&day=1`), or guided journey.
 - **Why These Dates? Chronology Guide:** Explains how the Ussher / Hebrew-text spine interacts with Assyrian-aligned reigns, archaeology, and folklore instead of hiding disagreements.
 - **Offline Local Query Engine:** Ask a question and the local query engine answers directly from the chart’s chronology, kinship, and notes — no API key required.
 

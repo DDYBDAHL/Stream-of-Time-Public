@@ -29,8 +29,10 @@ import { AuthModal } from "@/components/auth-modal";
 import { BibleReader } from "@/components/bible-reader";
 import { DetailPanel } from "@/components/detail-panel";
 import { MobileDetailSheet } from "@/components/mobile-detail-sheet";
+import { NoteEditor } from "@/components/note-editor";
 import { QuranReader } from "@/components/quran-reader";
 import { ReaderTypographyControls } from "@/components/reader-typography-popover";
+import { ReadingPlansModal } from "@/components/reading-plans-modal";
 import { StudyPanelContent } from "@/components/study-drawer";
 import { TimelineMap } from "@/components/timeline-map";
 import { WelcomeModal } from "@/components/welcome-modal";
@@ -43,7 +45,17 @@ import {
   firstStepInEra,
   nextChronologicalChapter,
 } from "@/data/chronological-plan";
-import { GUIDED_JOURNEYS } from "@/data/journeys";
+import {
+  GUIDED_JOURNEYS,
+  JOURNEY_CATEGORIES,
+  journeysByCategory,
+  type JourneyCategory,
+} from "@/data/journeys";
+import {
+  BIBLE_READING_PLANS,
+  readingPlanById,
+  readingPlanEntryByDay,
+} from "@/data/reading-plans";
 import { SURAHS } from "@/data/surahs";
 import { recordsForPassage, recordsForQuranPassage } from "@/data/timeline";
 import { useAuthStore } from "@/lib/auth-store";
@@ -54,6 +66,7 @@ import {
   type MobileTab,
 } from "@/lib/mobile-nav";
 import { loadQuran, searchQuran, QURAN_TRANSLATIONS, type QuranText, type QuranTranslationId } from "@/lib/quran/load";
+import { planCompletionCount } from "@/lib/reading-plan-progress";
 import type { RecentSpot } from "@/lib/recent-spots";
 import { searchChart, type SearchHit } from "@/lib/search";
 import { useStream } from "@/lib/store";
@@ -72,6 +85,7 @@ type MobileSheet =
   | "translation"
   | "reader-options"
   | "timeline"
+  | "plans"
   | "auth"
   | "admin"
   | null;
@@ -110,8 +124,9 @@ const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
 ];
 
 export function MobileShell() {
-  const [tab, setTab] = useState<MobileTab>("map");
+  const [tab, setTab] = useState<MobileTab>(() => useStream.getState().mobilePane);
   const [sheet, setSheet] = useState<MobileSheet>(null);
+  const [journeyCategory, setJourneyCategory] = useState<JourneyCategory | "all">("all");
   const [authInitialMode, setAuthInitialMode] = useState<"login" | "register">("login");
 
   const [searchScope, setSearchScope] = useState<"chart" | "scripture">("chart");
@@ -141,6 +156,7 @@ export function MobileShell() {
     (config.accountsEnabled && config.requireLogin && !user) ||
     (Boolean(serverError) && !user);
   const studyData = useStudyStore((state) => state.data);
+  const activeDraft = useStudyStore((state) => state.activeDraft);
   const studyCount = useMemo(() => countStudyItems(studyData), [studyData]);
   const mobileNavTabs = useStream((state) => state.mobileNavTabs);
   const bottomTabs = useMemo(() => buildMobileBottomTabs(mobileNavTabs), [mobileNavTabs]);
@@ -151,6 +167,9 @@ export function MobileShell() {
   const setTranslation = useStream((state) => state.setTranslation);
   const readingOrder = useStream((state) => state.readingOrder);
   const setReadingOrder = useStream((state) => state.setReadingOrder);
+  const activeReadingPlanId = useStream((state) => state.activeReadingPlanId);
+  const activeReadingPlanDay = useStream((state) => state.activeReadingPlanDay);
+  const readingPlanCompleted = useStream((state) => state.readingPlanCompleted);
   const bookIndex = useStream((state) => state.bookIndex);
   const chapter = useStream((state) => state.chapter);
   const verse = useStream((state) => state.verse);
@@ -376,6 +395,23 @@ export function MobileShell() {
   const quranMeta = QURAN_TRANSLATIONS.find((item) => item.id === quranTranslation);
 
   const isChronological = readingOrder === "chronological";
+  const activePlan = useMemo(
+    () => (activeReadingPlanId ? readingPlanById(activeReadingPlanId) : undefined),
+    [activeReadingPlanId],
+  );
+  const activePlanEntry = useMemo(
+    () =>
+      activePlan ? readingPlanEntryByDay(activePlan.id, activeReadingPlanDay) : undefined,
+    [activePlan, activeReadingPlanDay],
+  );
+  const onPlanChapter = Boolean(
+    activePlanEntry &&
+      activePlanEntry.bookIndex === bookIndex &&
+      activePlanEntry.chapter === chapter,
+  );
+  const activePlanDoneCount = activePlan
+    ? planCompletionCount(readingPlanCompleted, activePlan.id)
+    : 0;
   const chronoStep = useMemo(
     () => chronologicalStepFor(bookIndex, chapter),
     [bookIndex, chapter],
@@ -391,15 +427,19 @@ export function MobileShell() {
   const prevChapterDisabled =
     tab === "quran"
       ? surah <= 1
-      : isChronological
-        ? prevChrono == null
-        : bookIndex === 0 && chapter === 1;
+      : onPlanChapter && activePlanEntry
+        ? activePlanEntry.day <= 1
+        : isChronological
+          ? prevChrono == null
+          : bookIndex === 0 && chapter === 1;
   const nextChapterDisabled =
     tab === "quran"
       ? surah >= SURAHS.length
-      : isChronological
-        ? nextChrono == null
-        : bookIndex === BOOKS.length - 1 && chapter === BOOKS[bookIndex].chapters;
+      : onPlanChapter && activePlan && activePlanEntry
+        ? activePlanEntry.day >= activePlan.entries.length
+        : isChronological
+          ? nextChrono == null
+          : bookIndex === BOOKS.length - 1 && chapter === BOOKS[bookIndex].chapters;
 
   const chapterChips = useMemo(() => {
     if (tab === "quran") {
@@ -738,7 +778,10 @@ export function MobileShell() {
         <main className="relative min-h-0 flex-1 overflow-hidden">
           {tab === "map" ? (
             <div className="relative h-full w-full">
-              <TimelineMap onNavigateSpot={handleRecentSpotNavigate} />
+              <TimelineMap
+                onNavigateSpot={handleRecentSpotNavigate}
+                onOpenBible={() => setTab("bible")}
+              />
             </div>
           ) : null}
 
@@ -797,7 +840,7 @@ export function MobileShell() {
                   onNavigateTarget={handleStudyNavigate}
                   onNavigateReference={handleStudyReferenceNavigate}
                   onViewOnTimeline={handleStudyTimelineNavigate}
-                  editorPresentation="fullscreen"
+                  editorPresentation="external"
                 />
               </div>
             </section>
@@ -830,6 +873,7 @@ export function MobileShell() {
               hiddenTabs={hiddenTabs}
               onOpenTab={(nextTab) => setTab(nextTab)}
               onOpenAdmin={() => setSheet("admin")}
+              editorPresentation="external"
             />
           ) : null}
         </main>
@@ -1575,6 +1619,28 @@ export function MobileShell() {
                       </select>
                     </div>
                   ) : null}
+                  <button
+                    type="button"
+                    data-mobile-reading-plans="true"
+                    onClick={() => setSheet("plans")}
+                    className={`mt-2.5 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
+                      activePlan
+                        ? "border-accent/50 bg-highlight/25 text-fg"
+                        : "border-border bg-inset/70 text-fg hover:bg-subtle/70"
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-semibold text-accent uppercase tracking-wide">
+                        Thematic Study Plans
+                      </span>
+                      <span className="block truncate text-sm font-medium text-fg">
+                        {activePlan
+                          ? `${activePlan.title} (${activePlanDoneCount}/${activePlan.entries.length})`
+                          : `Browse ${BIBLE_READING_PLANS.length} Bible study plans`}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                  </button>
                 </section>
               ) : (
                 <section>
@@ -1822,10 +1888,49 @@ export function MobileShell() {
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-2">
               <section>
                 <p className="mb-2 text-[11px] font-semibold tracking-wider text-accent uppercase">
-                  1-Minute Guided Journeys
+                  Guided Journeys &amp; Bible Studies
                 </p>
+                <div
+                  className="mb-2.5 flex flex-wrap gap-1.5"
+                  role="tablist"
+                  aria-label="Journey categories"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={journeyCategory === "all"}
+                    onClick={() => setJourneyCategory("all")}
+                    className={`min-h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                      journeyCategory === "all"
+                        ? "bg-fg text-fg-inverse"
+                        : "bg-inset text-fg-soft hover:text-fg"
+                    }`}
+                  >
+                    All ({GUIDED_JOURNEYS.length})
+                  </button>
+                  {JOURNEY_CATEGORIES.map((category) => {
+                    const active = journeyCategory === category.id;
+                    const count = journeysByCategory(category.id).length;
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setJourneyCategory(category.id)}
+                        className={`min-h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                          active
+                            ? "bg-fg text-fg-inverse"
+                            : "bg-inset text-fg-soft hover:text-fg"
+                        }`}
+                      >
+                        {category.shortLabel} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="space-y-1.5">
-                  {GUIDED_JOURNEYS.map((journey) => (
+                  {journeysByCategory(journeyCategory).map((journey) => (
                     <button
                       key={journey.id}
                       type="button"
@@ -1843,6 +1948,9 @@ export function MobileShell() {
                         </span>
                         <span className="block truncate text-xs text-fg-muted">
                           {journey.subtitle}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] font-medium text-fg-muted tabular-nums">
+                          {journey.steps.length} steps · {journey.duration}
                         </span>
                       </div>
                       <Compass className="size-4 shrink-0 text-accent" aria-hidden="true" />
@@ -1877,6 +1985,13 @@ export function MobileShell() {
         </div>
       ) : null}
 
+      {sheet === "plans" ? (
+        <ReadingPlansModal
+          onClose={() => setSheet(null)}
+          onPlanStarted={() => setTab("bible")}
+        />
+      ) : null}
+
       {sheet === "auth" ? (
         <AuthModal initialMode={authInitialMode} onClose={() => setSheet(null)} />
       ) : null}
@@ -1885,6 +2000,14 @@ export function MobileShell() {
         <AdminModal
           initialTab={pendingUserCount > 0 ? "users" : "ai"}
           onClose={() => setSheet(null)}
+        />
+      ) : null}
+
+      {activeDraft ? (
+        <NoteEditor
+          presentation="fullscreen"
+          onNavigateReference={handleStudyReferenceNavigate}
+          onViewOnTimeline={handleStudyTimelineNavigate}
         />
       ) : null}
 

@@ -4,6 +4,7 @@ import { BOOKS } from "../data/books.ts";
 import {
   buildJourneyShareUrl,
   buildPassageShareUrl,
+  buildReadingPlanShareUrl,
   buildRecordShareUrl,
   buildYearShareUrl,
   parseDeepLink,
@@ -52,5 +53,28 @@ describe("deep-link URL parsing and building", () => {
 
     assert.equal(parseDeepLink(""), null);
     assert.equal(parseDeepLink("?record=does-not-exist&journey=nope&t=NIV"), null);
+  });
+
+  it("round-trips reading plan links with clamped day and rejects unknown plan IDs", () => {
+    const url = buildReadingPlanShareUrl("https://stream.example.com/", "foundations-in-7", 4);
+    assert.deepEqual(parseDeepLink(new URL(url).search), {
+      planId: "foundations-in-7",
+      planDay: 4,
+    });
+
+    const noDayUrl = buildReadingPlanShareUrl("https://stream.example.com/", "foundations-in-7");
+    assert.deepEqual(parseDeepLink(new URL(noDayUrl).search), {
+      planId: "foundations-in-7",
+    });
+
+    assert.deepEqual(parseDeepLink("?plan=foundations-in-7&day=999"), {
+      planId: "foundations-in-7",
+      planDay: 7,
+    });
+    assert.deepEqual(parseDeepLink("?plan=foundations-in-7&day=0"), {
+      planId: "foundations-in-7",
+      planDay: 1,
+    });
+    assert.equal(parseDeepLink("?plan=does-not-exist&day=2"), null);
   });
 });

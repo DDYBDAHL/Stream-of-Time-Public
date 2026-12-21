@@ -1,5 +1,6 @@
 import { BOOKS } from "../data/books.ts";
 import { journeyById } from "../data/journeys.ts";
+import { readingPlanById } from "../data/reading-plans.ts";
 import { recordById } from "../data/timeline.ts";
 import type { TranslationId } from "./bible/load.ts";
 import { parseQuranRef } from "./quran/refs.ts";
@@ -14,6 +15,8 @@ export interface DeepLinkTarget {
   translation?: TranslationId;
   quran?: { surah: number; ayahStart: number | null; ayahEnd: number | null };
   journeyId?: string;
+  planId?: string;
+  planDay?: number;
   lens?: MapLens;
 }
 
@@ -35,6 +38,22 @@ export function parseDeepLink(search: string): DeepLinkTarget | null {
   if (journeyParam && journeyById(journeyParam)) {
     target.journeyId = journeyParam;
     hasAny = true;
+  }
+
+  const planParam = params.get("plan")?.trim();
+  if (planParam) {
+    const plan = readingPlanById(planParam);
+    if (plan) {
+      target.planId = plan.id;
+      const dayParam = params.get("day")?.trim();
+      if (dayParam && /^\d+$/.test(dayParam)) {
+        const parsedDay = Number(dayParam);
+        if (Number.isInteger(parsedDay)) {
+          target.planDay = Math.min(Math.max(parsedDay, 1), plan.entries.length);
+        }
+      }
+      hasAny = true;
+    }
   }
 
   const recordParam = params.get("record")?.trim();
@@ -150,6 +169,19 @@ export function buildPassageShareUrl(
 export function buildJourneyShareUrl(baseUrl: string, journeyId: string): string {
   const params = new URLSearchParams();
   params.set("journey", journeyId);
+  return `${normalizeBaseUrl(baseUrl)}?${params.toString()}`;
+}
+
+export function buildReadingPlanShareUrl(
+  baseUrl: string,
+  planId: string,
+  day?: number,
+): string {
+  const params = new URLSearchParams();
+  params.set("plan", planId);
+  if (day != null && Number.isInteger(day) && day >= 1) {
+    params.set("day", String(day));
+  }
   return `${normalizeBaseUrl(baseUrl)}?${params.toString()}`;
 }
 

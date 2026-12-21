@@ -1,6 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Bookmark, ChevronRight, Columns2, Compass, X } from "lucide-react";
-import { GUIDED_JOURNEYS } from "@/data/journeys";
+import {
+  GUIDED_JOURNEYS,
+  JOURNEY_CATEGORIES,
+  journeysByCategory,
+  type JourneyCategory,
+} from "@/data/journeys";
 import { useStream } from "@/lib/store";
 
 const CAPABILITIES = [
@@ -30,6 +35,7 @@ export function WelcomeModal() {
   const setWelcomeDontShow = useStream((state) => state.setWelcomeDontShow);
   const closeWelcome = useStream((state) => state.closeWelcome);
   const startJourney = useStream((state) => state.startJourney);
+  const [journeyCategory, setJourneyCategory] = useState<JourneyCategory | "all">("all");
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -160,10 +166,49 @@ export function WelcomeModal() {
               id="welcome-journeys-heading"
               className="text-[11px] font-semibold tracking-wider text-accent uppercase"
             >
-              Try a 1-Minute Guided Journey
+              Guided Journeys &amp; Bible Studies
             </h3>
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {GUIDED_JOURNEYS.map((journey) => (
+            <div
+              className="mt-2 flex flex-wrap gap-1.5"
+              role="tablist"
+              aria-label="Journey categories"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={journeyCategory === "all"}
+                onClick={() => setJourneyCategory("all")}
+                className={`min-h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                  journeyCategory === "all"
+                    ? "bg-fg text-fg-inverse"
+                    : "bg-inset text-fg-soft hover:text-fg"
+                }`}
+              >
+                All ({GUIDED_JOURNEYS.length})
+              </button>
+              {JOURNEY_CATEGORIES.map((category) => {
+                const active = journeyCategory === category.id;
+                const count = journeysByCategory(category.id).length;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setJourneyCategory(category.id)}
+                    className={`min-h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-fg text-fg-inverse"
+                        : "bg-inset text-fg-soft hover:text-fg"
+                    }`}
+                  >
+                    {category.shortLabel} ({count})
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {journeysByCategory(journeyCategory).map((journey) => (
                 <button
                   key={journey.id}
                   type="button"
@@ -179,6 +224,9 @@ export function WelcomeModal() {
                       {journey.title}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-fg-soft">{journey.subtitle}</p>
+                    <p className="mt-0.5 text-[10px] font-medium text-fg-muted tabular-nums">
+                      {journey.steps.length} steps · {journey.duration}
+                    </p>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-accent" aria-hidden="true" />
                 </button>

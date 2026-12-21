@@ -83,9 +83,10 @@ function yearAt(index: number) {
 
 export interface TimelineMapProps {
   onNavigateSpot?: (spot: RecentSpot) => void;
+  onOpenBible?: () => void;
 }
 
-export function TimelineMap({ onNavigateSpot }: TimelineMapProps = {}) {
+export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = {}) {
   const stageRef = useRef<HTMLDivElement>(null);
   const panSurfaceRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1033,7 +1034,7 @@ export function TimelineMap({ onNavigateSpot }: TimelineMapProps = {}) {
               </button>
             </div>
           ) : (
-            <JourneyBar />
+            <JourneyBar onOpenBible={onOpenBible} />
           )}
 
           {!filtersOpen && pinnedYear != null ? <TimeSliceInspector /> : null}

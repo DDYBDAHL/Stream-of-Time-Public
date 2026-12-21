@@ -13,11 +13,13 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { NoteEditor } from "@/components/note-editor";
+import { STUDY_NOTE_TEMPLATES, buildNoteFromTemplate } from "@/data/study-templates";
 import { exportStudyNotes, type StudyExportFormat } from "@/lib/chart-notes";
 import { useStream } from "@/lib/store";
 import {
@@ -139,7 +141,7 @@ export interface StudyPanelContentProps {
   onNavigateTarget: (target: StudyTarget) => void;
   onNavigateReference?: (ref: StudyNoteReference) => void;
   onViewOnTimeline?: (ref: StudyNoteReference) => void;
-  editorPresentation?: "inline" | "fullscreen";
+  editorPresentation?: "inline" | "fullscreen" | "external";
 }
 
 export function StudyPanelContent({
@@ -162,19 +164,26 @@ export function StudyPanelContent({
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const [statusMessage, setStatusMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
+  const templatesMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!exportOpen) return;
+    if (!exportOpen && !templatesOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!exportMenuRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (exportOpen && !exportMenuRef.current?.contains(target)) {
         setExportOpen(false);
+      }
+      if (templatesOpen && !templatesMenuRef.current?.contains(target)) {
+        setTemplatesOpen(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setExportOpen(false);
+        setTemplatesOpen(false);
       }
     };
     document.addEventListener("pointerdown", onPointerDown);
@@ -183,7 +192,21 @@ export function StudyPanelContent({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [exportOpen]);
+  }, [exportOpen, templatesOpen]);
+
+  function startFromTemplate(templateId: string) {
+    const template = STUDY_NOTE_TEMPLATES.find((item) => item.id === templateId);
+    if (!template) return;
+    setTemplatesOpen(false);
+    const stream = useStream.getState();
+    const ref: StudyNoteReference = {
+      kind: "bible",
+      bookIndex: stream.bookIndex,
+      chapter: stream.chapter,
+      ...(stream.verse != null ? { verse: stream.verse } : {}),
+    };
+    openNewNoteEditor(buildNoteFromTemplate(template, { ref }));
+  }
 
   async function handleExport(action: StudyExportFormat | "copy-markdown") {
     setExportOpen(false);
@@ -354,6 +377,50 @@ export function StudyPanelContent({
               </button>
             ) : null}
           </div>
+          <div className="relative shrink-0" ref={templatesMenuRef}>
+            <button
+              type="button"
+              data-study-templates-toggle="true"
+              aria-haspopup="menu"
+              aria-expanded={templatesOpen}
+              onClick={() => setTemplatesOpen((prev) => !prev)}
+              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-inset px-2.5 text-xs font-semibold text-fg hover:bg-subtle/70"
+            >
+              <Sparkles className="size-3.5 text-accent" aria-hidden="true" />
+              <span className="hidden sm:inline">Templates</span>
+            </button>
+            {templatesOpen ? (
+              <div
+                role="menu"
+                aria-label="Bible study note templates"
+                data-study-templates-menu="true"
+                className="absolute right-0 z-30 mt-1.5 w-72 overflow-hidden rounded-xl border border-border bg-surface p-1.5 text-fg shadow-[var(--shadow-popover)]"
+              >
+                <p className="px-2 py-1 text-[10px] font-semibold tracking-wider text-fg-muted uppercase">
+                  Start from a Study Template
+                </p>
+                <div className="mt-0.5 max-h-72 space-y-0.5 overflow-y-auto overscroll-contain">
+                  {STUDY_NOTE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      role="menuitem"
+                      data-study-template-option={tpl.id}
+                      onClick={() => startFromTemplate(tpl.id)}
+                      className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-inset"
+                    >
+                      <span className="block font-serif text-xs font-semibold text-fg">
+                        {tpl.name}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-fg-muted">
+                        {tpl.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
           <button
             type="button"
             data-new-note="true"
@@ -377,14 +444,34 @@ export function StudyPanelContent({
                   : "No study items match that filter."}
             </p>
             {showNewNoteCta ? (
-              <button
-                type="button"
-                onClick={() => openNewNoteEditor()}
-                className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent-solid px-3.5 text-xs font-semibold text-on-accent hover:opacity-90"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-                <span>Write a new note</span>
-              </button>
+              <div className="mt-3 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => openNewNoteEditor()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent-solid px-3.5 text-xs font-semibold text-on-accent hover:opacity-90"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  <span>Write a new note</span>
+                </button>
+                <div className="pt-1">
+                  <p className="text-[11px] font-medium text-fg-muted">Or start from a study template:</p>
+                  <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                    {STUDY_NOTE_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        data-empty-template={tpl.id}
+                        onClick={() => startFromTemplate(tpl.id)}
+                        title={tpl.description}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-inset px-2.5 py-1 text-xs font-medium text-fg hover:border-accent hover:bg-highlight/60"
+                      >
+                        <Sparkles className="size-3 text-accent" aria-hidden="true" />
+                        <span>{tpl.shortLabel}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             ) : null}
           </div>
         ) : (

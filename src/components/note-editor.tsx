@@ -8,9 +8,15 @@ import {
   Link2,
   MapPin,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
+import {
+  STUDY_NOTE_TEMPLATES,
+  buildNoteFromTemplate,
+  type StudyNoteTemplate,
+} from "@/data/study-templates";
 import { recordById } from "@/data/timeline";
 import { parseRef } from "@/lib/refs";
 import { searchChart } from "@/lib/search";
@@ -175,6 +181,7 @@ export function NoteEditor({
 
   const [refPickerOpen, setRefPickerOpen] = useState(false);
   const [refQuery, setRefQuery] = useState("");
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saveIndicator, setSaveIndicator] = useState<"idle" | "saving" | "saved">("idle");
 
@@ -208,6 +215,7 @@ export function NoteEditor({
   useEffect(() => {
     setRefPickerOpen(false);
     setRefQuery("");
+    setTemplatePickerOpen(false);
     setConfirmDelete(false);
     setSaveIndicator("idle");
   }, [activeKey]);
@@ -310,6 +318,12 @@ export function NoteEditor({
           setRefPickerOpen(false);
           return;
         }
+        if (templatePickerOpen) {
+          event.stopPropagation();
+          event.stopImmediatePropagation();
+          setTemplatePickerOpen(false);
+          return;
+        }
         if (presentation === "fullscreen") {
           event.stopPropagation();
           event.stopImmediatePropagation();
@@ -319,7 +333,7 @@ export function NoteEditor({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [isEditorOpen, confirmDelete, refPickerOpen, presentation, onStatusMessage]);
+  }, [isEditorOpen, confirmDelete, refPickerOpen, templatePickerOpen, presentation, onStatusMessage]);
 
   const quickRefs = useMemo(() => {
     const list: { label: string; ref: StudyNoteReference }[] = [];
@@ -403,6 +417,33 @@ export function NoteEditor({
   function handleOpenTimeline(ref: StudyNoteReference) {
     closeActiveDraft();
     onViewOnTimeline?.(ref);
+  }
+
+  function applyTemplate(template: StudyNoteTemplate) {
+    if (!activeDraft || !isFreeform) return;
+    if (activeDraft.text.trim().length === 0) {
+      const contextRef: StudyNoteReference = activeDraft.ref ?? {
+        kind: "bible",
+        bookIndex,
+        chapter,
+        ...(verse != null ? { verse } : {}),
+      };
+      const built = buildNoteFromTemplate(template, { ref: contextRef });
+      updateActiveDraft({
+        text: built.text,
+        ...(activeDraft.title.trim().length === 0 ? { title: built.title } : {}),
+        ...(activeDraft.ref == null && built.ref ? { ref: built.ref } : {}),
+      });
+    } else {
+      const sep = activeDraft.text.endsWith("\n\n")
+        ? ""
+        : activeDraft.text.endsWith("\n")
+          ? "\n"
+          : "\n\n";
+      updateActiveDraft({ text: `${activeDraft.text}${sep}${template.body}` });
+      setTemplatePickerOpen(false);
+    }
+    requestAnimationFrame(() => bodyRef.current?.focus());
   }
 
   const containerClass =
@@ -664,6 +705,81 @@ export function NoteEditor({
               ) : null}
             </div>
           </div>
+        ) : null}
+
+        {isFreeform ? (
+          activeDraft.text.trim().length === 0 ? (
+            <div
+              data-note-templates="true"
+              className="rounded-lg border border-border bg-inset/60 p-2.5"
+            >
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                <Sparkles className="size-3 text-accent" aria-hidden="true" />
+                <span>Study templates (optional)</span>
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {STUDY_NOTE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    data-note-template={tpl.id}
+                    title={tpl.description}
+                    onClick={() => applyTemplate(tpl)}
+                    className="inline-flex min-h-8 items-center rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg transition-colors hover:border-accent hover:bg-highlight/60"
+                  >
+                    {tpl.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <button
+                type="button"
+                data-note-template-toggle="true"
+                aria-expanded={templatePickerOpen}
+                onClick={() => setTemplatePickerOpen((prev) => !prev)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-inset/60 px-2.5 py-1 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+              >
+                <Sparkles className="size-3.5 text-accent" aria-hidden="true" />
+                <span>Insert template</span>
+              </button>
+              {templatePickerOpen ? (
+                <div
+                  data-note-template-picker="true"
+                  className="rounded-lg border border-border bg-inset/70 p-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                      Append outline to note
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Close template picker"
+                      onClick={() => setTemplatePickerOpen(false)}
+                      className="inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {STUDY_NOTE_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        data-note-template-append={tpl.id}
+                        title={tpl.description}
+                        onClick={() => applyTemplate(tpl)}
+                        className="inline-flex min-h-8 items-center rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg transition-colors hover:border-accent hover:bg-highlight/60"
+                      >
+                        {tpl.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )
         ) : null}
 
         <div className="flex flex-col">

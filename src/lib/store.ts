@@ -10,6 +10,7 @@ import {
 import { journeyById } from "@/data/journeys";
 import { nearbyKinIds, kinMember } from "@/data/kinship";
 import type { ParallelBeat } from "@/data/quran";
+import { readingPlanById, readingPlanEntryByDay } from "@/data/reading-plans";
 import { SURAHS } from "@/data/surahs";
 import { atThisTime, recordById, recordsForPassage, type TimelineRecord } from "@/data/timeline";
 import type { TranslationId } from "@/lib/bible/load";
@@ -36,6 +37,12 @@ import {
   sanitizeReaderPrefs,
   type ReaderPrefs,
 } from "@/lib/reader-prefs";
+import {
+  nextUnreadDay,
+  readReadingPlanState,
+  toggleCompletedDay,
+  writeReadingPlanState,
+} from "@/lib/reading-plan-progress";
 import { parseRef } from "@/lib/refs";
 import {
   createDefaultFilters,
@@ -101,6 +108,9 @@ interface StreamState {
   pickingCompare: boolean;
   activeJourneyId: string | null;
   activeJourneyStep: number;
+  activeReadingPlanId: string | null;
+  activeReadingPlanDay: number;
+  readingPlanCompleted: Record<string, number[]>;
   recentSpots: RecentSpot[];
   welcomeOpen: boolean;
   welcomeInitialized: boolean;
@@ -183,6 +193,11 @@ interface StreamState {
   stepJourney: (delta: number) => void;
   goToJourneyStep: (index: number) => void;
   exitJourney: () => void;
+  startReadingPlan: (planId: string, day?: number) => void;
+  goToReadingPlanDay: (day: number) => void;
+  stepReadingPlan: (delta: -1 | 1) => void;
+  toggleReadingPlanDayComplete: (planId: string, day: number) => void;
+  exitReadingPlan: () => void;
   applyDeepLink: (target: DeepLinkTarget) => boolean;
   selectRecord: (
     id: string,
@@ -311,6 +326,9 @@ export const useStream = create<StreamState>((set, get) => ({
   pickingCompare: false,
   activeJourneyId: null,
   activeJourneyStep: 0,
+  activeReadingPlanId: null,
+  activeReadingPlanDay: 1,
+  readingPlanCompleted: {},
   recentSpots: [],
   welcomeOpen: false,
   welcomeInitialized: false,
@@ -351,8 +369,15 @@ export const useStream = create<StreamState>((set, get) => ({
   hydrate: () => {
     const prefs = readPrefs();
     const recentSpots = readRecentSpots();
+    const planState = readReadingPlanState();
     if (!prefs) {
-      set({ recentSpots, hydrated: true });
+      set({
+        recentSpots,
+        activeReadingPlanId: planState.activePlanId,
+        activeReadingPlanDay: planState.activeDay,
+        readingPlanCompleted: planState.completedDays,
+        hydrated: true,
+      });
       return;
     }
     const bookIndex = Math.min(Math.max(prefs.bookIndex, 0), BOOKS.length - 1);
@@ -394,6 +419,9 @@ export const useStream = create<StreamState>((set, get) => ({
       },
       mobileNavTabs: sanitizeMobileNavTabs(prefs.mobileNavTabs),
       recentSpots,
+      activeReadingPlanId: planState.activePlanId,
+      activeReadingPlanDay: planState.activeDay,
+      readingPlanCompleted: planState.completedDays,
       highlightedIds: matches.map((record) => record.id),
       highlightVerses: prefs.verse ? [prefs.verse] : [],
       bibleSelection: singleVerseSelection(prefs.verse),
@@ -930,6 +958,95 @@ export const useStream = create<StreamState>((set, get) => ({
 
   exitJourney: () => set({ activeJourneyId: null, activeJourneyStep: 0 }),
 
+  startReadingPlan: (planId, day) => {
+    const plan = readingPlanById(planId);
+    if (!plan || plan.entries.length === 0) return;
+    const state = get();
+    const targetDay =
+      day != null && Number.isInteger(day)
+        ? Math.min(Math.max(day, 1), plan.entries.length)
+        : nextUnreadDay(state.readingPlanCompleted, plan.id);
+    const entry = plan.entries[targetDay - 1];
+    set({
+      activeReadingPlanId: plan.id,
+      activeReadingPlanDay: entry.day,
+      ...(state.mode === "map" ? { mode: "split" as const } : {}),
+      ...(state.narrow ? { mobilePane: "bible" as const } : {}),
+    });
+    writeReadingPlanState({
+      activePlanId: plan.id,
+      activeDay: entry.day,
+      completedDays: state.readingPlanCompleted,
+    });
+    get().openPassage(entry.bookIndex, entry.chapter, entry.verseStart, {
+      pan: true,
+      fallbackYear: entry.year,
+    });
+    if (entry.recordId && recordById(entry.recordId)) {
+      const after = get();
+      if (!after.highlightedIds.includes(entry.recordId)) {
+        set({ highlightedIds: [entry.recordId, ...after.highlightedIds] });
+      }
+    }
+  },
+
+  goToReadingPlanDay: (day) => {
+    const state = get();
+    if (!state.activeReadingPlanId) return;
+    const plan = readingPlanById(state.activeReadingPlanId);
+    if (!plan || plan.entries.length === 0) return;
+    const clampedDay = Math.min(Math.max(Math.round(day), 1), plan.entries.length);
+    const entry = plan.entries[clampedDay - 1];
+    set({ activeReadingPlanDay: entry.day });
+    writeReadingPlanState({
+      activePlanId: plan.id,
+      activeDay: entry.day,
+      completedDays: state.readingPlanCompleted,
+    });
+    get().openPassage(entry.bookIndex, entry.chapter, entry.verseStart, {
+      pan: true,
+      fallbackYear: entry.year,
+    });
+    if (entry.recordId && recordById(entry.recordId)) {
+      const after = get();
+      if (!after.highlightedIds.includes(entry.recordId)) {
+        set({ highlightedIds: [entry.recordId, ...after.highlightedIds] });
+      }
+    }
+  },
+
+  stepReadingPlan: (delta) => {
+    const state = get();
+    if (!state.activeReadingPlanId) return;
+    const plan = readingPlanById(state.activeReadingPlanId);
+    if (!plan || plan.entries.length === 0) return;
+    const nextDay = Math.min(Math.max(state.activeReadingPlanDay + delta, 1), plan.entries.length);
+    if (nextDay === state.activeReadingPlanDay) return;
+    get().goToReadingPlanDay(nextDay);
+  },
+
+  toggleReadingPlanDayComplete: (planId, day) => {
+    const state = get();
+    const nextCompleted = toggleCompletedDay(state.readingPlanCompleted, planId, day);
+    if (nextCompleted === state.readingPlanCompleted) return;
+    set({ readingPlanCompleted: nextCompleted });
+    writeReadingPlanState({
+      activePlanId: state.activeReadingPlanId,
+      activeDay: state.activeReadingPlanDay,
+      completedDays: nextCompleted,
+    });
+  },
+
+  exitReadingPlan: () => {
+    const state = get();
+    set({ activeReadingPlanId: null });
+    writeReadingPlanState({
+      activePlanId: null,
+      activeDay: state.activeReadingPlanDay,
+      completedDays: state.readingPlanCompleted,
+    });
+  },
+
   applyDeepLink: (target) => {
     if (target.translation) {
       set({ translation: target.translation });
@@ -939,6 +1056,10 @@ export const useStream = create<StreamState>((set, get) => ({
     }
     if (target.journeyId && journeyById(target.journeyId)) {
       get().startJourney(target.journeyId);
+      return true;
+    }
+    if (target.planId && readingPlanById(target.planId)) {
+      get().startReadingPlan(target.planId, target.planDay);
       return true;
     }
 
@@ -1243,7 +1364,24 @@ export const useStream = create<StreamState>((set, get) => ({
   },
 
   stepChapter: (delta) => {
-    const { bookIndex: currentBook, chapter: currentChapter, readingOrder } = get();
+    const {
+      bookIndex: currentBook,
+      chapter: currentChapter,
+      readingOrder,
+      activeReadingPlanId,
+      activeReadingPlanDay,
+    } = get();
+    if (activeReadingPlanId) {
+      const planEntry = readingPlanEntryByDay(activeReadingPlanId, activeReadingPlanDay);
+      if (
+        planEntry &&
+        planEntry.bookIndex === currentBook &&
+        planEntry.chapter === currentChapter
+      ) {
+        get().stepReadingPlan(delta >= 0 ? 1 : -1);
+        return;
+      }
+    }
     if (readingOrder === "chronological") {
       const nextStep = nextChronologicalChapter(
         currentBook,

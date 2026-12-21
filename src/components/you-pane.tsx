@@ -87,6 +87,7 @@ export interface YouPaneProps {
   hiddenTabs?: CustomizableMobileTab[];
   onOpenTab?: (tab: MobileTab) => void;
   onOpenAdmin?: () => void;
+  editorPresentation?: "inline" | "fullscreen" | "external";
 }
 
 export function YouPane({
@@ -99,6 +100,7 @@ export function YouPane({
   hiddenTabs = [],
   onOpenTab,
   onOpenAdmin,
+  editorPresentation = "fullscreen",
 }: YouPaneProps) {
   const [subTab, setSubTab] = useState<"study" | "settings">("study");
   const [showIosTip, setShowIosTip] = useState(false);
@@ -489,7 +491,7 @@ export function YouPane({
             onNavigateTarget={onNavigateTarget}
             onNavigateReference={onNavigateReference}
             onViewOnTimeline={onViewOnTimeline}
-            editorPresentation="fullscreen"
+            editorPresentation={editorPresentation}
           />
         </div>
       ) : (
