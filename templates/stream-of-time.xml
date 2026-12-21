@@ -7,7 +7,7 @@
   <MyIP/>
   <Shell>bash</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/DDYBDAHL/Stream-of-Time-Public/issues</Support>
+  <Support>https://forums.unraid.net/topic/201688-support-ddybdahl-stream-of-time/</Support>
   <Project>https://github.com/DDYBDAHL/Stream-of-Time-Public</Project>
   <TemplateURL>https://raw.githubusercontent.com/DDYBDAHL/unraid-templates/main/templates/stream-of-time.xml</TemplateURL>
   <ReadMe>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/README.md</ReadMe>
