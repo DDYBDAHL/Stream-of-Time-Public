@@ -8,7 +8,7 @@
  * To add one later, implement fetchLicensedPassage on the server against a
  * licensed API such as API.Bible (https://scripture.api.bible/). Keep the key
  * server-side. The reader shipped here loads only local public-domain files:
- * World English Bible, American Standard Version (1901), and KJV.
+ * Berean Standard Bible (BSB), World English Bible, American Standard Version (1901), and KJV.
  */
 
 export interface LicensedPassageRequest {

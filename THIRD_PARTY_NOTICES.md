@@ -16,6 +16,7 @@ Only public-domain English Bible translations are bundled in this public reposit
 
 | File | Translation | Status / License | Notes |
 | --- | --- | --- | --- |
+| `scripture/bibles/bsb.json` | Berean Standard Bible (BSB) | Public Domain | Dedicated to the public domain as of April 30, 2023; produced in cooperation with Bible Hub, Discovery Bible, unfoldingWord, Bible Aquifer, OpenBible.com, and the Berean Bible Translation Committee ([BereanBible.com](https://berean.bible/)). |
 | `scripture/bibles/web.json` | World English Bible (WEB) | Public Domain | Dedicated to the public domain by its translators. |
 | `scripture/bibles/asv.json` | American Standard Version (1901) | Public Domain | Published in 1901; in the public domain in the United States and worldwide. |
 | `scripture/bibles/kjv.json` | King James Version (KJV) | Public Domain (US) | Public domain in the United States. |

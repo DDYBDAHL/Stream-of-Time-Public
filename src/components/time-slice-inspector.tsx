@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Crosshair, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Crosshair, Link2, X } from "lucide-react";
 import { RECORDS, type TimelineRecord } from "@/data/timeline";
+import { buildYearShareUrl, copyShareUrl, getCurrentBaseUrl } from "@/lib/deep-link";
 import { useStream } from "@/lib/store";
 import { recordsAtYear, stepSliceYear } from "@/lib/time-slice";
 import { formatAnnoMundi, formatSpan, formatYear } from "@/lib/years";
@@ -12,6 +13,7 @@ export function TimeSliceInspector() {
   const setPinnedYear = useStream((state) => state.setPinnedYear);
   const selectRecord = useStream((state) => state.selectRecord);
   const [collapsed, setCollapsed] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const snapshot = useMemo(
     () => (pinnedYear != null ? recordsAtYear(pinnedYear, RECORDS, filters) : null),
@@ -19,6 +21,14 @@ export function TimeSliceInspector() {
   );
 
   if (pinnedYear == null || !snapshot) return null;
+
+  const handleShare = async () => {
+    const ok = await copyShareUrl(buildYearShareUrl(getCurrentBaseUrl(), pinnedYear));
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    }
+  };
 
   const totalCount =
     snapshot.reigns.length +
@@ -72,6 +82,20 @@ export function TimeSliceInspector() {
               {delta > 0 ? `+${delta}` : delta}
             </button>
           ))}
+          <button
+            type="button"
+            data-slice-share="true"
+            onClick={handleShare}
+            className="inline-flex size-7 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg"
+            aria-label={copied ? "Link copied" : `Copy link to ${formatYear(pinnedYear)}`}
+            title={copied ? "Link copied!" : `Copy link to ${formatYear(pinnedYear)}`}
+          >
+            {copied ? (
+              <Check className="size-3.5 text-accent" aria-hidden="true" />
+            ) : (
+              <Link2 className="size-3.5" aria-hidden="true" />
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}

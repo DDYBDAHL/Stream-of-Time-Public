@@ -9,6 +9,7 @@ import { TopBar } from "@/components/top-bar";
 import { WelcomeModal } from "@/components/welcome-modal";
 import { useAskWindow } from "@/lib/ask-window";
 import { useAuthStore } from "@/lib/auth-store";
+import { parseDeepLink } from "@/lib/deep-link";
 import { useStream } from "@/lib/store";
 import { useStudyStore } from "@/lib/study-store";
 
@@ -32,7 +33,12 @@ export function StreamApp() {
 
   useEffect(() => {
     hydrate();
-    initWelcome();
+    const deepLink =
+      typeof window !== "undefined" ? parseDeepLink(window.location.search) : null;
+    if (deepLink) {
+      useStream.getState().applyDeepLink(deepLink);
+    }
+    initWelcome({ suppressAutoOpen: Boolean(deepLink) });
     useAskWindow.getState().hydrate();
     useStudyStore.getState().hydrate();
     void useAuthStore.getState().checkSession();

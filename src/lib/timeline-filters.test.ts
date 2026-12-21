@@ -2,12 +2,15 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { BANDS } from "../data/bands.ts";
 import { RECORDS, recordById, type TimelineRecord } from "../data/timeline.ts";
+import { parseQuranRef } from "./quran/refs.ts";
+import { parseRef } from "./refs.ts";
 import {
   categoryOfRecord,
   countActiveFilters,
   createDefaultFilters,
   filterBands,
   hasActiveFilters,
+  isFolkloreRecord,
   isQuranParallelRecord,
   isRecordVisible,
   isWorldHistoryRecord,
@@ -204,6 +207,41 @@ describe("timeline-filters", () => {
           assert.equal(scopeOfRecord(r), "biblical");
         }
       }
+    }
+  });
+
+  it("validates all folklore records, Bible refs, and Quran refs and supports toggling folklore independently", () => {
+    for (const record of RECORDS) {
+      for (const ref of record.refs) {
+        assert.ok(parseRef(ref), `Unparsed Bible ref ${ref} on ${record.id}`);
+      }
+      for (const ref of record.quran?.surahRefs ?? []) {
+        assert.ok(parseQuranRef(ref), `Unparsed Quran ref ${ref} on ${record.id}`);
+      }
+      for (const beat of record.quran?.beats ?? []) {
+        assert.ok(parseRef(beat.bibleRef), `Unparsed beat Bible ref ${beat.bibleRef} on ${record.id}`);
+        assert.ok(parseQuranRef(beat.quranRef), `Unparsed beat Quran ref ${beat.quranRef} on ${record.id}`);
+      }
+    }
+
+    const folklore = RECORDS.filter(isFolkloreRecord);
+    assert.equal(folklore.length, 12);
+
+    const hideFolklore = createDefaultFilters();
+    hideFolklore.showFolklore = false;
+    assert.equal(hasActiveFilters(hideFolklore), true);
+    assert.equal(countActiveFilters(hideFolklore), 1);
+
+    for (const rec of folklore) {
+      assert.equal(isRecordVisible(rec, hideFolklore), false);
+    }
+    assert.equal(isRecordVisible(recordById("pyramids")!, hideFolklore), true);
+    assert.equal(isRecordVisible(recordById("abraham")!, hideFolklore), true);
+
+    const hideWorld = createDefaultFilters();
+    hideWorld.showWorldHistory = false;
+    for (const rec of folklore) {
+      assert.equal(isRecordVisible(rec, hideWorld), false);
     }
   });
 });

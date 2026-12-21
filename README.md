@@ -1,8 +1,11 @@
 # Stream of Time
 
-A synchronological Bible and history study chart, from creation to the late 1800s. Colored bands carry patriarchs, Israel, Judah, and the empires, with lifespans and reigns you can click. A public-domain Bible reader (WEB, ASV, and KJV) and optional side-by-side Quran translations (Talal Itani and Marmaduke Pickthall, plus Tanzil Uthmani Arabic) sit beside the map, alongside comparative Quranic parallel tabs on matching figures and events. Ask a question and the local query engine answers directly from the chart’s chronology, kinship, and notes — no API key required.
+A synchronological Bible and history study chart, from creation to the late 1800s. Colored bands carry patriarchs, Israel, Judah, and the empires, with lifespans and reigns you can click—plus toggleable **world history** anchors and **myths, epics & folklore** (Gilgamesh, Homer, King Arthur, Beowulf, Norse Eddas, and more). A public-domain Bible reader (**BSB, WEB, ASV, and KJV**) and optional side-by-side Quran translations (Talal Itani and Marmaduke Pickthall, plus Tanzil Uthmani Arabic) sit beside the map, alongside comparative Quranic parallel tabs on matching figures and events.
 
-The chart follows the Ussher / Hebrew-text tradition. When a date is disputed, the note says so instead of quietly changing the year.
+- **Guided Journeys:** Six curated 1-minute tours (from Abraham’s contemporaries to how the Bible reached English and myths beside scripture) help first-time visitors explore the map.
+- **Shareable Deep Links:** Copy direct links to any person/event, side-by-side comparison (`?record=david&compare=confucius`), pinned time slice (`?year=-480`), passage (`?passage=Gen.1.1&t=BSB`), or guided journey.
+- **Why These Dates? Chronology Guide:** Explains how the Ussher / Hebrew-text spine interacts with Assyrian-aligned reigns, archaeology, and folklore instead of hiding disagreements.
+- **Offline Local Query Engine:** Ask a question and the local query engine answers directly from the chart’s chronology, kinship, and notes — no API key required.
 
 ## Run Locally
 
@@ -36,11 +39,15 @@ docker run --rm -p 8080:8080 -v stream_data:/app/data -e INVITE_CODE=family-code
 
 Open `http://localhost:8080`.
 
+## Contributing
+
+Contributions—new historical events, folk stories, accessibility fixes, and tests—are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, timeline record conventions, editorial guidelines, and our scripture licensing policy.
+
 ## Scripture Translations & Attribution
 
 This public repository bundles only public-domain and openly licensed scripture texts (copyrighted modern translations are intentionally excluded):
 
-- **Bible:** World English Bible (WEB, Public Domain), American Standard Version 1901 (ASV, Public Domain), King James Version (KJV, Public Domain in the US).
+- **Bible:** Berean Standard Bible (BSB, Public Domain), World English Bible (WEB, Public Domain), American Standard Version 1901 (ASV, Public Domain), King James Version (KJV, Public Domain in the US).
 - **Quran (English):**
   - *Quran in Modern English* by Talal Itani ([ClearQuran.com](https://clearquran.com)) — CC BY-ND 4.0 (verbatim, with author's explicit permissions for format conversion and redistribution).
   - *The Meaning of the Glorious Koran* (1930) by Marmaduke Pickthall — Public Domain.

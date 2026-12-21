@@ -31,6 +31,7 @@ export interface Prefs {
   readingOrder?: ReadingOrder;
   compareBibleTranslation?: TranslationId | null;
   showWorldHistory?: boolean;
+  showFolklore?: boolean;
   mobileNavTabs?: CustomizableMobileTab[];
   readingUpdatedAt?: number;
 }
@@ -38,7 +39,7 @@ export interface Prefs {
 const KEY = "stream-of-time-v1";
 
 function isTranslationId(value: unknown): value is TranslationId {
-  return value === "WEB" || value === "ASV" || value === "KJV";
+  return value === "BSB" || value === "WEB" || value === "ASV" || value === "KJV";
 }
 
 export function sanitizeSyncedReadingPrefs(raw: unknown): SyncedReadingPrefs | null {
@@ -133,6 +134,8 @@ export function readPrefs(): Prefs | null {
         : null;
     const showWorldHistory =
       typeof data.showWorldHistory === "boolean" ? data.showWorldHistory : true;
+    const showFolklore =
+      typeof data.showFolklore === "boolean" ? data.showFolklore : true;
     const mobileNavTabs = sanitizeMobileNavTabs(data.mobileNavTabs);
     const readingUpdatedAt =
       typeof data.readingUpdatedAt === "number" && Number.isFinite(data.readingUpdatedAt)
@@ -156,6 +159,7 @@ export function readPrefs(): Prefs | null {
       readingOrder: sanitizeReadingOrder(data.readingOrder),
       compareBibleTranslation,
       showWorldHistory,
+      showFolklore,
       mobileNavTabs,
       readingUpdatedAt,
     };

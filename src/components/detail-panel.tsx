@@ -1,11 +1,12 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { BookOpen, Bookmark, Compass, GitFork, Scale, StickyNote, Trash2, X } from "lucide-react";
+import { BookOpen, Bookmark, Check, Compass, GitFork, Link2, Scale, StickyNote, Trash2, X } from "lucide-react";
 import { CompareCard } from "@/components/compare-card";
 import { FamilyTree } from "@/components/family-tree";
 import { DetailParallelBeats } from "@/components/parallel-beats-bar";
 import { hasKin, kinMember } from "@/data/kinship";
 import type { ParallelBeat, QuranParallel } from "@/data/quran";
 import { RECORDS, atThisTime, recordById, type TimelineRecord } from "@/data/timeline";
+import { buildRecordShareUrl, copyShareUrl, getCurrentBaseUrl } from "@/lib/deep-link";
 import { formatQuranBadge, parseQuranRef } from "@/lib/quran/refs";
 import { parseRef, formatRefLabel } from "@/lib/refs";
 import { useStream } from "@/lib/store";
@@ -132,6 +133,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
     tab: "biblical",
   });
   const [noteOpenForId, setNoteOpenForId] = useState<string>("");
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const record = selectedId ? recordById(selectedId) : undefined;
   if (!record) return null;
@@ -314,6 +316,10 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               <span className="rounded-full border border-border bg-inset px-2 py-0.5 text-[10px] font-semibold tracking-wide text-fg-soft uppercase">
                 World history
               </span>
+            ) : record.scope === "folklore" ? (
+              <span className="rounded-full border border-dashed border-accent/60 bg-highlight/60 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent uppercase">
+                Myth &amp; folklore
+              </span>
             ) : null}
           </div>
           <h2 id="detail-title" className="font-serif text-xl leading-tight text-balance desk:text-2xl">
@@ -421,6 +427,36 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
             >
               <StickyNote className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{hasSavedNote ? "Note" : "Add note"}</span>
+            </button>
+            <button
+              type="button"
+              data-detail-share="true"
+              onClick={async () => {
+                const url = buildRecordShareUrl(
+                  getCurrentBaseUrl(),
+                  record.id,
+                  compareRecord?.id ?? null,
+                );
+                const ok = await copyShareUrl(url);
+                if (ok) {
+                  setLinkCopied(true);
+                  window.setTimeout(() => setLinkCopied(false), 1800);
+                }
+              }}
+              aria-label={linkCopied ? "Link copied" : `Copy link to ${record.name}`}
+              title={
+                compareRecord
+                  ? `Copy link comparing ${record.name} & ${compareRecord.name}`
+                  : `Copy link to ${record.name}`
+              }
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-inset/60 px-2 py-1 text-xs font-medium text-fg transition-colors hover:bg-inset"
+            >
+              {linkCopied ? (
+                <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+              ) : (
+                <Link2 className="size-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>{linkCopied ? "Copied" : "Share"}</span>
             </button>
           </div>
         </div>

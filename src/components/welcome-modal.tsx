@@ -1,24 +1,25 @@
 import { useEffect } from "react";
-import { Bookmark, Columns2, Compass, X } from "lucide-react";
+import { Bookmark, ChevronRight, Columns2, Compass, X } from "lucide-react";
+import { GUIDED_JOURNEYS } from "@/data/journeys";
 import { useStream } from "@/lib/store";
 
 const CAPABILITIES = [
   {
     title: "Follow the Timeline",
     description:
-      "Browse eras to see biblical history alongside surrounding events and world context.",
+      "Browse eras to see biblical history alongside surrounding events, world context, and ancient epics.",
     icon: Compass,
   },
   {
     title: "Read & Compare",
     description:
-      "Move between Bible translations, Quranic parallels, and side-by-side views.",
+      "Move between BSB, WEB, ASV, and KJV translations, Quranic parallels, and side-by-side views.",
     icon: Columns2,
   },
   {
     title: "Study & Save Notes",
     description:
-      "Use personal accounts, offline lookups, recent spots, and note import/export.",
+      "Use personal accounts, offline lookups, shareable links, and note import/export.",
     icon: Bookmark,
   },
 ] as const;
@@ -28,6 +29,7 @@ export function WelcomeModal() {
   const welcomeDontShow = useStream((state) => state.welcomeDontShow);
   const setWelcomeDontShow = useStream((state) => state.setWelcomeDontShow);
   const closeWelcome = useStream((state) => state.closeWelcome);
+  const startJourney = useStream((state) => state.startJourney);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -117,8 +119,9 @@ export function WelcomeModal() {
             </p>
             <p className="mt-2 text-sm leading-relaxed text-fg-soft">
               That same curiosity led to exploring how shared stories, figures, and teachings
-              compare with traditions like the Quran. What started as a personal study aid became a
-              quiet, offline-ready place to read, connect the dots, and keep your own notes.
+              compare with traditions like the Quran, alongside classic epics and folklore. What
+              started as a personal study aid became a quiet, offline-ready place to read, connect
+              the dots, and keep your own notes.
             </p>
           </section>
 
@@ -149,6 +152,37 @@ export function WelcomeModal() {
                   </article>
                 );
               })}
+            </div>
+          </section>
+
+          <section aria-labelledby="welcome-journeys-heading">
+            <h3
+              id="welcome-journeys-heading"
+              className="text-[11px] font-semibold tracking-wider text-accent uppercase"
+            >
+              Try a 1-Minute Guided Journey
+            </h3>
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {GUIDED_JOURNEYS.map((journey) => (
+                <button
+                  key={journey.id}
+                  type="button"
+                  data-welcome-journey={journey.id}
+                  onClick={() => {
+                    closeWelcome();
+                    startJourney(journey.id);
+                  }}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-accent hover:bg-highlight/60"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-serif text-sm font-semibold text-fg">
+                      {journey.title}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-fg-soft">{journey.subtitle}</p>
+                  </div>
+                  <ChevronRight className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                </button>
+              ))}
             </div>
           </section>
         </div>

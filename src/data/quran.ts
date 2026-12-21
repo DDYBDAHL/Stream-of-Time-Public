@@ -551,6 +551,122 @@ export const QURAN_PARALLELS: Record<string, QuranParallel> = {
       "The AD 33 (or AD 30) Ussher marker rests on Gospel and Roman chronology; the Quran neither dates the event nor treats it as a substitutionary atonement.",
     ],
   },
+  "cain-and-abel": {
+    quranicName: "Sons of Adam (Qabil & Habil)",
+    arabicName: "ابني آدم",
+    surahRefs: ["5:27–31"],
+    sharedTeachings: [
+      "Two sons of Adam each present a sacrifice to God; one offering is accepted while the other is rejected.",
+      "The rejected brother kills the other out of jealousy and resentment, marking humanity’s first murder.",
+      "Both texts draw a severe moral lesson about guilt and accountability for innocent blood.",
+    ],
+    distinctions: [
+      "The Quran leaves the two brothers unnamed (later Islamic tradition names them Qabil and Habil) and gives dialogue in which the righteous brother refuses to strike back (5:28).",
+      "After the killing, God sends a raven to scratch the earth and show the murderer how to bury his brother’s body (5:31), a detail absent from Genesis 4.",
+      "The Quran moves directly to the universal maxim that killing one innocent soul is like killing all humanity (5:32).",
+    ],
+    beats: [
+      {
+        label: "Two offerings presented",
+        bibleRef: "Gen.4.3-5",
+        quranRef: "5:27",
+        note: "Both accounts present two brothers bringing offerings, one accepted and one refused, stirring fatal envy.",
+      },
+      {
+        label: "The first murder",
+        bibleRef: "Gen.4.8-10",
+        quranRef: "5:28–30",
+        note: "Genesis moves swiftly to the field and Abel’s blood crying out; Surah 5 records the righteous brother’s refusal to raise his hand in return.",
+      },
+      {
+        label: "Aftermath & burial",
+        bibleRef: "Gen.4.11-16",
+        quranRef: "5:31",
+        note: "Genesis focuses on Cain’s exile and mark; Surah 5 describes a raven teaching him to bury his brother, bringing deep remorse.",
+      },
+    ],
+  },
+  "job-person": {
+    quranicName: "Ayyub",
+    arabicName: "أيوب",
+    surahRefs: ["21:83–84", "38:41–44"],
+    sharedTeachings: [
+      "Remembered as a righteous, deeply patient servant who endures severe physical suffering and family loss without abandoning God.",
+      "Calls on God in distress and is graciously restored in health, family, and mercy.",
+      "Held up as a model of steadfast endurance under trial.",
+    ],
+    distinctions: [
+      "The Quran recounts Job’s story briefly as a hymn of patience and mercy rather than the long poetic debates with Eliphaz, Bildad, and Zophar found in the biblical book.",
+      "Surah 38:42 adds a spring of cool water to bathe in and drink for Ayyub’s healing, and 38:44 mentions an oath resolved mercifully with a bundle of grass.",
+      "Neither text attaches a calendar year; the chart’s patriarchal placement around 1900 BC is purely traditional.",
+    ],
+    beats: [
+      {
+        label: "Suffering & cry for mercy",
+        bibleRef: "Job.2.7-10",
+        quranRef: "21:83",
+        note: "Both depict Ayyub/Job afflicted yet refusing to curse God, pleading in humility for mercy.",
+      },
+      {
+        label: "Healing & restoration",
+        bibleRef: "Job.42.10-17",
+        quranRef: "38:42–43",
+        note: "God restores Job’s fortunes and household in both accounts; Surah 38:42 describes a miraculous spring bringing relief.",
+      },
+    ],
+  },
+  lot: {
+    quranicName: "Lut",
+    arabicName: "لوط",
+    surahRefs: ["7:80–84", "11:77–83", "26:160–175"],
+    sharedTeachings: [
+      "A contemporary of Abraham who warns a wicked city against immorality and injustice and is rejected by the townspeople.",
+      "Angelic messengers visit Abraham and then come to warn and rescue Lot and his household before judgment falls.",
+      "The cities are overthrown by fire and stones while Lot’s wife fails to escape and looks/lingers behind.",
+    ],
+    distinctions: [
+      "The Quran explicitly names Lut a prophet and messenger sent to his people with repeated preaching calls (e.g. 26:161–166), whereas Genesis focuses mainly on his kinship with Abraham and his hospitality.",
+      "The Quran does not include the Genesis 19:30–38 cave narrative involving Lot’s daughters, upholding prophet-integrity.",
+      "Neither account names the year 1897 BC; that marker follows Ussher’s link to the announcement of Isaac.",
+    ],
+    beats: [
+      {
+        label: "Angelic visitors & threat",
+        bibleRef: "Gen.19.1-11",
+        quranRef: "11:77–80",
+        note: "Messengers arrive as guests and are threatened by the townspeople; Lut/Lot despairs until the angels reveal their mission.",
+      },
+      {
+        label: "Rescue & overthrow",
+        bibleRef: "Gen.19.15-26",
+        quranRef: "11:81–83",
+        note: "Lot departs at night with his believing household while his wife stays behind and the cities are turned upside down under a rain of stones.",
+      },
+    ],
+  },
+  "david-goliath": {
+    quranicName: "Dawud & Jalut",
+    arabicName: "داوود وجالوت",
+    surahRefs: ["2:249–251"],
+    sharedTeachings: [
+      "A smaller, faithful Israelite force confronts an intimidating champion and army under a king (Saul/Talut).",
+      "Against military odds, the young David (Dawud) kills Goliath (Jalut) and God grants victory.",
+      "The victory opens the way for David’s kingship and wisdom.",
+    ],
+    distinctions: [
+      "Surah 2:249–251 weaves Saul’s army testing (resembling Gideon’s river test in Judges 7:5–7) directly before the clash with Jalut.",
+      "The Quran summarizes David’s victory in a single concise verse (2:251) without the sling, five smooth stones, or Philistine dialogue of 1 Samuel 17.",
+      "No calendar year is stated in either text; the 1063 BC pin sits inside Saul’s Ussher reign.",
+    ],
+    beats: [
+      {
+        label: "Facing the giant champion",
+        bibleRef: "1Sam.17.32-51",
+        quranRef: "2:250–251",
+        note: "Believers pray for steadiness before confronting Jalut/Goliath, and Dawud/David kills him before receiving kingdom and wisdom.",
+      },
+    ],
+  },
 };
 
 export interface ParallelBeatStory {

@@ -7,11 +7,13 @@ import {
   sanitizeReadingOrder,
   type ReadingOrder,
 } from "@/data/chronological-plan";
+import { journeyById } from "@/data/journeys";
 import { nearbyKinIds, kinMember } from "@/data/kinship";
 import type { ParallelBeat } from "@/data/quran";
 import { SURAHS } from "@/data/surahs";
 import { atThisTime, recordById, recordsForPassage, type TimelineRecord } from "@/data/timeline";
 import type { TranslationId } from "@/lib/bible/load";
+import type { DeepLinkTarget } from "@/lib/deep-link";
 import type { QuranTranslationId } from "@/lib/quran/load";
 import { ayahsIn, parseQuranRef } from "@/lib/quran/refs";
 import type { SyncedReadingPrefs } from "@/lib/auth-types";
@@ -97,6 +99,8 @@ interface StreamState {
   pinnedYear: number | null;
   compareId: string | null;
   pickingCompare: boolean;
+  activeJourneyId: string | null;
+  activeJourneyStep: number;
   recentSpots: RecentSpot[];
   welcomeOpen: boolean;
   welcomeInitialized: boolean;
@@ -112,7 +116,7 @@ interface StreamState {
   readingRevision: number;
   readingUpdatedAt: number;
   hydrate: () => void;
-  initWelcome: () => void;
+  initWelcome: (opts?: { suppressAutoOpen?: boolean }) => void;
   openWelcome: (opts?: { firstVisit?: boolean }) => void;
   setWelcomeDontShow: (dontShow: boolean) => void;
   closeWelcome: () => void;
@@ -163,6 +167,8 @@ interface StreamState {
   setMapLens: (lens: MapLens) => void;
   setShowWorldHistory: (show: boolean) => void;
   toggleWorldHistory: () => void;
+  setShowFolklore: (show: boolean) => void;
+  toggleFolklore: () => void;
   resetFilters: () => void;
   setShowArcs: (show: boolean) => void;
   toggleShowArcs: () => void;
@@ -173,6 +179,11 @@ interface StreamState {
   clearCompare: () => void;
   swapCompare: () => void;
   fitComparison: () => void;
+  startJourney: (id: string) => void;
+  stepJourney: (delta: number) => void;
+  goToJourneyStep: (index: number) => void;
+  exitJourney: () => void;
+  applyDeepLink: (target: DeepLinkTarget) => boolean;
   selectRecord: (
     id: string,
     opts?: { keepPassage?: boolean; keepBible?: boolean; keepQuran?: boolean; pan?: boolean },
@@ -298,6 +309,8 @@ export const useStream = create<StreamState>((set, get) => ({
   pinnedYear: null,
   compareId: null,
   pickingCompare: false,
+  activeJourneyId: null,
+  activeJourneyStep: 0,
   recentSpots: [],
   welcomeOpen: false,
   welcomeInitialized: false,
@@ -313,9 +326,10 @@ export const useStream = create<StreamState>((set, get) => ({
   readingRevision: 0,
   readingUpdatedAt: 0,
 
-  initWelcome: () => {
+  initWelcome: (opts) => {
     if (get().welcomeInitialized) return;
     set({ welcomeInitialized: true });
+    if (opts?.suppressAutoOpen) return;
     if (shouldShowWelcomeOnFirstVisit()) {
       set({ welcomeOpen: true, welcomeFirstVisit: true, welcomeDontShow: true });
     }
@@ -376,6 +390,7 @@ export const useStream = create<StreamState>((set, get) => ({
       filters: {
         ...get().filters,
         showWorldHistory: prefs.showWorldHistory ?? true,
+        showFolklore: prefs.showFolklore ?? true,
       },
       mobileNavTabs: sanitizeMobileNavTabs(prefs.mobileNavTabs),
       recentSpots,
@@ -442,6 +457,7 @@ export const useStream = create<StreamState>((set, get) => ({
       mode: current.mode,
       split: current.split,
       showWorldHistory: current.filters.showWorldHistory,
+      showFolklore: current.filters.showFolklore,
       mobileNavTabs: current.mobileNavTabs,
       readingUpdatedAt: current.readingUpdatedAt,
     });
@@ -761,6 +777,22 @@ export const useStream = create<StreamState>((set, get) => ({
       },
     })),
 
+  setShowFolklore: (show) =>
+    set((state) => ({
+      filters: {
+        ...state.filters,
+        showFolklore: show,
+      },
+    })),
+
+  toggleFolklore: () =>
+    set((state) => ({
+      filters: {
+        ...state.filters,
+        showFolklore: !state.filters.showFolklore,
+      },
+    })),
+
   resetFilters: () => set({ filters: createDefaultFilters() }),
   setShowArcs: (showArcs) => set({ showArcs }),
   toggleShowArcs: () => set((state) => ({ showArcs: !state.showArcs })),
@@ -820,6 +852,167 @@ export const useStream = create<StreamState>((set, get) => ({
     set({ pendingRange: { startIndex, endIndex } });
   },
 
+  startJourney: (id) => {
+    const journey = journeyById(id);
+    if (!journey || journey.steps.length === 0) return;
+    set({ activeJourneyId: journey.id, activeJourneyStep: 0 });
+    get().goToJourneyStep(0);
+  },
+
+  stepJourney: (delta) => {
+    const state = get();
+    if (!state.activeJourneyId) return;
+    const journey = journeyById(state.activeJourneyId);
+    if (!journey) return;
+    const nextIdx = Math.min(Math.max(state.activeJourneyStep + delta, 0), journey.steps.length - 1);
+    get().goToJourneyStep(nextIdx);
+  },
+
+  goToJourneyStep: (index) => {
+    const state = get();
+    if (!state.activeJourneyId) return;
+    const journey = journeyById(state.activeJourneyId);
+    if (!journey || journey.steps.length === 0) return;
+    const clampedIdx = Math.min(Math.max(Math.round(index), 0), journey.steps.length - 1);
+    const step = journey.steps[clampedIdx];
+    const record = recordById(step.recordId);
+    if (!record) return;
+    const compareRec = step.compareId ? recordById(step.compareId) : undefined;
+
+    const needsWorld =
+      (record.scope === "world" ||
+        record.scope === "folklore" ||
+        compareRec?.scope === "world" ||
+        compareRec?.scope === "folklore") &&
+      !state.filters.showWorldHistory;
+    const needsFolklore =
+      (record.scope === "folklore" || compareRec?.scope === "folklore") &&
+      !state.filters.showFolklore;
+
+    set({
+      activeJourneyStep: clampedIdx,
+      ...(state.mode === "bible" ? { mode: "split" as const } : {}),
+      ...(state.narrow ? { mobilePane: "map" as const } : {}),
+      filters: {
+        ...state.filters,
+        ...(needsWorld ? { showWorldHistory: true } : {}),
+        ...(needsFolklore ? { showFolklore: true } : {}),
+        ...(step.lens ? { lens: step.lens } : {}),
+      },
+      pinnedYear: step.pinnedYear ?? null,
+      ...(step.zoom != null && !compareRec
+        ? { pxPerYear: Math.min(Math.max(step.zoom, 0.05), 36) }
+        : {}),
+    });
+
+    get().selectRecord(step.recordId, {
+      keepPassage: !step.passageRef,
+      pan: !compareRec,
+    });
+
+    if (step.passageRef) {
+      const parsed = parseRef(step.passageRef);
+      if (parsed) {
+        get().openPassage(parsed.bookIndex, parsed.chapter, parsed.verseStart, {
+          pan: false,
+          keepSelection: true,
+        });
+      }
+    }
+
+    if (compareRec) {
+      set({ compareId: compareRec.id, pickingCompare: false });
+      get().fitComparison();
+    } else {
+      set({ compareId: null, pickingCompare: false });
+    }
+  },
+
+  exitJourney: () => set({ activeJourneyId: null, activeJourneyStep: 0 }),
+
+  applyDeepLink: (target) => {
+    if (target.translation) {
+      set({ translation: target.translation });
+    }
+    if (target.lens) {
+      set((state) => ({ filters: { ...state.filters, lens: target.lens! } }));
+    }
+    if (target.journeyId && journeyById(target.journeyId)) {
+      get().startJourney(target.journeyId);
+      return true;
+    }
+
+    let applied = false;
+    if (target.recordId && recordById(target.recordId)) {
+      const record = recordById(target.recordId)!;
+      const compareRec =
+        target.compareId && target.compareId !== target.recordId
+          ? recordById(target.compareId)
+          : undefined;
+      if (compareRec && (compareRec.scope === "world" || compareRec.scope === "folklore")) {
+        set((state) => ({
+          filters: {
+            ...state.filters,
+            showWorldHistory: true,
+            ...(compareRec.scope === "folklore" ? { showFolklore: true } : {}),
+          },
+        }));
+      }
+      set((state) => ({
+        ...(state.mode === "bible" ? { mode: "split" as const } : {}),
+        ...(state.narrow ? { mobilePane: "map" as const } : {}),
+      }));
+      get().selectRecord(record.id, {
+        keepPassage: Boolean(target.passage || target.quran),
+        pan: !compareRec && target.year == null,
+      });
+      if (compareRec) {
+        set({ compareId: compareRec.id, pickingCompare: false });
+        get().fitComparison();
+      }
+      applied = true;
+    }
+
+    if (target.year != null) {
+      set((state) => ({
+        pinnedYear: target.year!,
+        ...(state.mode === "bible" ? { mode: "split" as const } : {}),
+      }));
+      if (!target.recordId) {
+        get().jumpToYear(target.year, 1.5);
+      }
+      applied = true;
+    }
+
+    if (target.passage) {
+      get().openPassage(
+        target.passage.bookIndex,
+        target.passage.chapter,
+        target.passage.verse,
+        { pan: !target.recordId && target.year == null },
+      );
+      if (!target.recordId && target.year == null) {
+        set((state) => ({
+          ...(state.mode === "map" ? { mode: "split" as const } : {}),
+          ...(state.narrow ? { mobilePane: "bible" as const } : {}),
+        }));
+      }
+      applied = true;
+    }
+
+    if (target.quran) {
+      get().openQuranPassage(
+        target.quran.surah,
+        target.quran.ayahStart,
+        target.quran.ayahEnd,
+        { openReader: true, keepSelection: true },
+      );
+      applied = true;
+    }
+
+    return applied || Boolean(target.lens || target.translation);
+  },
+
   selectRecord: (id, opts) => {
     const record = recordById(id);
     if (!record) return;
@@ -870,14 +1063,23 @@ export const useStream = create<StreamState>((set, get) => ({
     const bibleChanged =
       bookIndex !== state.bookIndex || chapter !== state.chapter || verse !== state.verse;
     const quranChanged = surah !== state.surah || ayah !== state.ayah;
-    const needsWorld = record.scope === "world" && !state.filters.showWorldHistory;
+    const needsWorld =
+      (record.scope === "world" || record.scope === "folklore") &&
+      !state.filters.showWorldHistory;
+    const needsFolklore = record.scope === "folklore" && !state.filters.showFolklore;
     set({
       selectedId: id,
       kinFocusId: null,
       compareId: id === state.compareId ? null : state.compareId,
       pickingCompare: false,
-      ...(needsWorld
-        ? { filters: { ...state.filters, showWorldHistory: true } }
+      ...(needsWorld || needsFolklore
+        ? {
+            filters: {
+              ...state.filters,
+              ...(needsWorld ? { showWorldHistory: true } : {}),
+              ...(needsFolklore ? { showFolklore: true } : {}),
+            },
+          }
         : {}),
       recentSpots: appendSpot(state.recentSpots, makeRecordSpot(record)),
       highlightedIds: [id, ...new Set([...household, ...beside])],
@@ -1217,7 +1419,8 @@ useStream.subscribe((state, previous) => {
     state.pxPerYear !== previous.pxPerYear ||
     state.mode !== previous.mode ||
     state.split !== previous.split ||
-    state.filters.showWorldHistory !== previous.filters.showWorldHistory;
+    state.filters.showWorldHistory !== previous.filters.showWorldHistory ||
+    state.filters.showFolklore !== previous.filters.showFolklore;
   if (!changed) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -1240,6 +1443,7 @@ useStream.subscribe((state, previous) => {
       mode: current.mode,
       split: current.split,
       showWorldHistory: current.filters.showWorldHistory,
+      showFolklore: current.filters.showFolklore,
       mobileNavTabs: current.mobileNavTabs,
       readingUpdatedAt: current.readingUpdatedAt,
     };

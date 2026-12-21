@@ -43,6 +43,7 @@ import {
   firstStepInEra,
   nextChronologicalChapter,
 } from "@/data/chronological-plan";
+import { GUIDED_JOURNEYS } from "@/data/journeys";
 import { SURAHS } from "@/data/surahs";
 import { recordsForPassage, recordsForQuranPassage } from "@/data/timeline";
 import { useAuthStore } from "@/lib/auth-store";
@@ -172,6 +173,7 @@ export function MobileShell() {
   const openPassage = useStream((state) => state.openPassage);
   const openQuranPassage = useStream((state) => state.openQuranPassage);
   const jumpToYear = useStream((state) => state.jumpToYear);
+  const startJourney = useStream((state) => state.startJourney);
   const jumpToRecentSpot = useStream((state) => state.jumpToRecentSpot);
   const clearRecentSpots = useStream((state) => state.clearRecentSpots);
   const viewBibleOnTimeline = useStream((state) => state.viewBibleOnTimeline);
@@ -1817,22 +1819,59 @@ export function MobileShell() {
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto pb-2">
-              {ERAS.map((era) => (
-                <button
-                  key={era.label}
-                  type="button"
-                  onClick={() => {
-                    jumpToYear(era.year, era.zoom, era.label);
-                    setTab("map");
-                    setSheet(null);
-                  }}
-                  className="flex min-h-12 flex-col items-start justify-center rounded-lg border border-border bg-inset px-3 py-2 text-left hover:bg-subtle/70"
-                >
-                  <span className="text-sm font-semibold text-fg">{era.label}</span>
-                  <span className="text-xs text-fg-muted">{formatYear(era.year)}</span>
-                </button>
-              ))}
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-2">
+              <section>
+                <p className="mb-2 text-[11px] font-semibold tracking-wider text-accent uppercase">
+                  1-Minute Guided Journeys
+                </p>
+                <div className="space-y-1.5">
+                  {GUIDED_JOURNEYS.map((journey) => (
+                    <button
+                      key={journey.id}
+                      type="button"
+                      data-mobile-journey={journey.id}
+                      onClick={() => {
+                        startJourney(journey.id);
+                        setTab("map");
+                        setSheet(null);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-inset/70 px-3 py-2.5 text-left hover:bg-subtle/70"
+                    >
+                      <div className="min-w-0">
+                        <span className="block truncate font-serif text-sm font-semibold text-fg">
+                          {journey.title}
+                        </span>
+                        <span className="block truncate text-xs text-fg-muted">
+                          {journey.subtitle}
+                        </span>
+                      </div>
+                      <Compass className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <p className="mb-2 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
+                  Jump to Era
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {ERAS.map((era) => (
+                    <button
+                      key={era.label}
+                      type="button"
+                      onClick={() => {
+                        jumpToYear(era.year, era.zoom, era.label);
+                        setTab("map");
+                        setSheet(null);
+                      }}
+                      className="flex min-h-12 flex-col items-start justify-center rounded-lg border border-border bg-inset px-3 py-2 text-left hover:bg-subtle/70"
+                    >
+                      <span className="text-sm font-semibold text-fg">{era.label}</span>
+                      <span className="text-xs text-fg-muted">{formatYear(era.year)}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
         </div>

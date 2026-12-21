@@ -6,6 +6,7 @@ import {
   CircleHelp,
   CloudOff,
   Columns2,
+  Compass,
   History,
   Map,
   MapPin,
@@ -18,6 +19,7 @@ import { AskToggleButton } from "@/components/ask-panel";
 import { AuthModal } from "@/components/auth-modal";
 import { StudyDrawer } from "@/components/study-drawer";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { GUIDED_JOURNEYS } from "@/data/journeys";
 import { useAuthStore } from "@/lib/auth-store";
 import { countStudyItems } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
@@ -223,10 +225,14 @@ export function TopBar() {
   const clearRecentSpots = useStream((state) => state.clearRecentSpots);
   const welcomeOpen = useStream((state) => state.welcomeOpen);
   const openWelcome = useStream((state) => state.openWelcome);
+  const startJourney = useStream((state) => state.startJourney);
+  const activeJourneyId = useStream((state) => state.activeJourneyId);
   const [active, setActive] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [journeysOpen, setJourneysOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchWrapperRef = useRef<HTMLDivElement>(null);
+  const journeysWrapperRef = useRef<HTMLDivElement>(null);
   const hits = useMemo(() => searchChart(search), [search]);
 
   useEffect(() => {
@@ -236,16 +242,19 @@ export function TopBar() {
   }, []);
 
   useEffect(() => {
-    if (!searchFocused && !searchOpen) return;
+    if (!searchFocused && !searchOpen && !journeysOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       if (searchWrapperRef.current && !searchWrapperRef.current.contains(event.target as Node)) {
         setSearchFocused(false);
         setSearchOpen(false);
       }
+      if (journeysWrapperRef.current && !journeysWrapperRef.current.contains(event.target as Node)) {
+        setJourneysOpen(false);
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [searchFocused, searchOpen, setSearchOpen]);
+  }, [searchFocused, searchOpen, journeysOpen, setSearchOpen]);
 
   useEffect(() => {
     setActive(0);
@@ -430,6 +439,58 @@ export function TopBar() {
             </option>
           ))}
         </select>
+        <div ref={journeysWrapperRef} className="relative">
+          <button
+            type="button"
+            data-journeys-toggle="true"
+            aria-expanded={journeysOpen}
+            aria-label="Guided journeys"
+            title="Start a 1-minute guided journey"
+            onClick={() => setJourneysOpen((open) => !open)}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+              journeysOpen || activeJourneyId
+                ? "border-accent bg-highlight text-accent"
+                : "border-border bg-surface text-fg hover:bg-inset"
+            }`}
+          >
+            <Compass className="size-4 shrink-0" aria-hidden="true" />
+            <span className="hidden desk:inline">Journeys</span>
+          </button>
+          {journeysOpen ? (
+            <div
+              role="menu"
+              aria-label="Guided journeys"
+              data-journeys-menu="true"
+              className="absolute right-0 z-50 mt-1 w-80 overflow-hidden rounded-xl border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)]"
+            >
+              <p className="px-2 py-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
+                1-Minute Guided Journeys
+              </p>
+              <div className="mt-1 space-y-1">
+                {GUIDED_JOURNEYS.map((journey) => (
+                  <button
+                    key={journey.id}
+                    type="button"
+                    role="menuitem"
+                    data-journey-option={journey.id}
+                    onClick={() => {
+                      setJourneysOpen(false);
+                      startJourney(journey.id);
+                    }}
+                    className={`block w-full rounded-lg px-2.5 py-2 text-left transition-colors ${
+                      activeJourneyId === journey.id ? "bg-highlight" : "hover:bg-inset"
+                    }`}
+                  >
+                    <span className="block font-serif text-sm font-semibold text-fg">
+                      {journey.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-fg-soft">{journey.subtitle}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
         <AskToggleButton />
         <StudyDrawerButton />
         <ThemeSwitcher />

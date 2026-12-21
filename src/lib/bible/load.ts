@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 
-export type TranslationId = "WEB" | "ASV" | "KJV";
+export type TranslationId = "BSB" | "WEB" | "ASV" | "KJV";
 
 export interface BibleText {
   id: TranslationId;
@@ -8,6 +8,11 @@ export interface BibleText {
 }
 
 export const TRANSLATIONS: { id: TranslationId; label: string; note: string }[] = [
+  {
+    id: "BSB",
+    label: "BSB",
+    note: "Berean Standard Bible. Modern English, public domain.",
+  },
   {
     id: "WEB",
     label: "WEB",

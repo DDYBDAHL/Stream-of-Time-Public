@@ -128,11 +128,12 @@ export function searchChart(query: string): SearchHit[] {
   scored.sort((a, b) => b.score - a.score || a.record.startYear - b.record.startYear);
   for (const { record, matchedQuran } of scored.slice(0, 16)) {
     const quranTag = matchedQuran && record.quran ? ` · Quran: ${record.quran.quranicName}` : "";
+    const scopeTag = record.scope === "folklore" ? " · Myth & folklore" : "";
     hits.push({
       kind: "record",
       id: record.id,
       title: record.name,
-      detail: `${labelType(record.type)} · ${formatYear(record.startYear)}${quranTag}`,
+      detail: `${labelType(record.type)} · ${formatYear(record.startYear)}${scopeTag}${quranTag}`,
       recordId: record.id,
     });
   }

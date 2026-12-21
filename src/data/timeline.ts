@@ -1,5 +1,6 @@
 import type { BandId } from "./bands.ts";
 import { HISTORY } from "./history.ts";
+import { FOLKLORE } from "./folklore.ts";
 import { KINGDOM } from "./kingdom.ts";
 import { BOOKS } from "./books.ts";
 import { quranParallel, type QuranParallel } from "./quran.ts";
@@ -9,7 +10,7 @@ import { formatYear } from "../lib/years.ts";
 
 export type RecordType = "person" | "event" | "nation" | "book";
 export type SpanKind = "life" | "reign" | "ministry" | "era" | "point";
-export type TimelineScope = "biblical" | "world";
+export type TimelineScope = "biblical" | "world" | "folklore";
 
 export interface YearMarker {
   year: number;
@@ -795,7 +796,168 @@ const LATER_PEOPLE: TimelineRecord[] = [
     refs: ["Acts.9.1-18", "Acts.13.1-3", "Acts.28.16"],
     relatedIds: ["paul-conversion", "jerusalem-council", "paul-rome"],
     summary:
-      "Paul is called Saul in the early chapters of Acts. His conversion is not given a calendar year; about AD 35 is the usual place if Pentecost is AD 33. His arrival in Rome is near the end of Acts, often dated about AD 60. A death under Nero about AD 67 is church tradition (2 Timothy is read as a last letter). Acts itself stops with him alive in Rome.",
+      "Paul is called Saul in the early chapters of Acts. His conversion is not given a calendar year; about AD 35 is the usual place if Pentecost is AD 33 and the early Jerusalem chapters are brief. His arrival in Rome is near the end of Acts, often dated about AD 60. A death under Nero about AD 67 is church tradition (2 Timothy is read as a last letter). Acts itself stops with him alive in Rome.",
+  }),
+  rec({
+    id: "cain-and-abel",
+    name: "Cain and Abel",
+    type: "event",
+    startYear: -3875,
+    endYear: null,
+    band: "patriarchs",
+    spanKind: "point",
+    rank: 2,
+    refs: ["Gen.4.1-16", "Heb.11.4"],
+    relatedIds: ["adam", "eve-created", "fall", "seth", "quran", "beowulf"],
+    summary:
+      "Genesis 4 tells of the first two sons born to Adam and Eve, their offerings, and Cain murdering Abel before Seth is born (AM 130 / 3874 BC on this chart). The chapter gives no calendar year.\n\nThe pin sits at 3875 BC—one year before Seth—only as a shelf inside that first generation. It is not a recorded date. The kinship tree lists Cain’s descendants from Genesis 4 separately from the Genesis 5 line.",
+  }),
+  rec({
+    id: "job-person",
+    name: "Job",
+    type: "person",
+    startYear: -1900,
+    endYear: null,
+    band: "patriarchs",
+    spanKind: "point",
+    rank: 2,
+    refs: ["Job.1.1-5", "Job.42.10-17"],
+    relatedIds: ["abraham", "book-job", "quran"],
+    summary:
+      "Job lives in the land of Uz and loses wealth, children, and health before speaking with God out of the whirlwind and seeing his fortunes restored. The book never names a king of Israel or a calendar year.\n\nThe pin at 1900 BC reflects the traditional patriarchal setting (long lifespan, family sacrifices, wealth measured in flocks). Scholars argue dates ranging from Moses’ generation to the post-exilic centuries. In the Quran he is remembered as Ayyub.",
+  }),
+  rec({
+    id: "lot",
+    name: "Lot",
+    type: "person",
+    startYear: -1897,
+    endYear: null,
+    band: "patriarchs",
+    spanKind: "point",
+    rank: 2,
+    refs: ["Gen.13.5-13", "Gen.19.1-29"],
+    relatedIds: ["abraham", "sodom", "quran"],
+    summary:
+      "Lot, Abraham’s nephew, travels from Haran to Canaan, settles in the Jordan valley near Sodom, and is rescued as the cities are overthrown. Genesis gives him no birth or death age.\n\nThe pin sits at 1897 BC beside Sodom and Gomorrah on this chart’s chronology—the year before Isaac’s birth—rather than as a full lifespan bar. In the Quran he is the prophet Lut.",
+  }),
+  rec({
+    id: "balaam",
+    name: "Balaam & Deir Alla",
+    type: "event",
+    startYear: -1452,
+    endYear: null,
+    band: "israel",
+    spanKind: "point",
+    rank: 3,
+    refs: ["Num.22.1-6", "Num.24.15-19"],
+    relatedIds: ["wilderness", "moses", "conquest"],
+    summary:
+      "Near the close of the wilderness years, King Balak of Moab hires the diviner Balaam son of Beor to curse Israel, and he speaks blessings instead (Numbers 22–24). On this chart’s 1491–1451 BC wilderness span, the pin sits at 1452 BC.\n\nCenturies later, an Aramaic plaster inscription found at Tell Deir Alla in Jordan (dated around 840–760 BC) independently names “Balaam son of Beor, a seer of the gods”—a remarkable extra-biblical echo of a non-Israelite figure from Numbers.",
+  }),
+  rec({
+    id: "ruth-and-boaz",
+    name: "Ruth and Boaz",
+    type: "event",
+    startYear: -1150,
+    endYear: null,
+    band: "israel",
+    spanKind: "point",
+    rank: 2,
+    aka: ["Ruth", "Boaz", "Naomi"],
+    refs: ["Ruth.1.1-18", "Ruth.4.13-22"],
+    relatedIds: ["judges-era", "david", "book-ruth"],
+    summary:
+      "Ruth, a Moabite widow, follows her mother-in-law Naomi back to Bethlehem and marries Boaz, a kinsman-redeemer. The book closes with a short genealogy leading straight to King David (Ruth 4:18–22).\n\nThe opening line says only “in the days when the judges ruled.” The pin at 1150 BC is a reading shelf inside the late judges era—about two generations before David—not a numbered year in the text.",
+  }),
+  rec({
+    id: "david-goliath",
+    name: "David and Goliath",
+    type: "event",
+    startYear: -1063,
+    endYear: null,
+    band: "israel",
+    spanKind: "point",
+    rank: 2,
+    aka: ["Valley of Elah"],
+    refs: ["1Sam.17.1-51"],
+    relatedIds: ["david", "saul", "quran"],
+    summary:
+      "While Saul reigns, young David kills the Philistine champion Goliath in the Valley of Elah (1 Samuel 17). The chapter gives no calendar year.\n\nThe pin sits at 1063 BC—inside Saul’s reign (1095–1055 BC) and early in David’s youth (born 1085 BC on this chart)—purely as a narrative marker. The Quran recalls the same clash concisely as Dawud and Jalut (Surah 2:249–251).",
+  }),
+  rec({
+    id: "absalom-revolt",
+    name: "Absalom’s revolt",
+    type: "event",
+    startYear: -1023,
+    endYear: null,
+    band: "israel",
+    spanKind: "point",
+    rank: 3,
+    refs: ["2Sam.15.1-14", "2Sam.18.9-15"],
+    relatedIds: ["david", "solomon"],
+    summary:
+      "Late in David’s reign his son Absalom wins hearts at the gate, marches on Jerusalem, and forces the king to flee east of the Jordan before dying in the forest of Ephraim (2 Samuel 15–18). Psalm 3 is titled as a psalm from this flight.\n\n1023 BC is a traditional placement in the last decade of David’s reign on this chart (ending 1015 BC), not a year printed in Samuel.",
+  }),
+  rec({
+    id: "mary",
+    name: "Mary",
+    type: "person",
+    startYear: -5,
+    endYear: null,
+    band: "judah",
+    spanKind: "point",
+    rank: 1,
+    aka: ["Mary of Nazareth", "Maryam"],
+    refs: ["Luke.1.26-55", "Luke.2.1-19", "John.19.25-27", "Acts.1.14"],
+    relatedIds: ["jesus", "jesus-birth", "john-baptist", "quran"],
+    summary:
+      "Mary of Nazareth is Jesus’ mother, visited by Gabriel (Luke 1), present at Bethlehem, at the cross (John 19), and praying with the disciples after the ascension (Acts 1:14). Neither the Gospels nor Acts record her birth year, age, or death.\n\nThe pin sits at 5 BC beside the birth of Jesus on this chart. In the Quran she is Maryam—the only woman named in the text, with an entire chapter (Surah 19) bearing her name.",
+  }),
+  rec({
+    id: "pontius-pilate",
+    name: "Pontius Pilate",
+    type: "person",
+    startYear: 26,
+    endYear: 36,
+    band: "rome",
+    spanKind: "reign",
+    rank: 2,
+    aka: ["Pilate", "Pilate Stone"],
+    refs: ["Matt.27.1-26", "Luke.3.1", "John.18.28-38"],
+    relatedIds: ["jesus", "crucifixion", "rome-nation"],
+    summary:
+      "Pontius Pilate serves as Roman prefect of Judea from AD 26 to 36 under Emperor Tiberius, attested by Josephus, Philo, Tacitus, and the limestone Pilate Stone discovered at Caesarea Maritima in 1961.\n\nBoth common crucifixion dates (AD 30 and this chart’s AD 33) fall squarely inside his firm ten-year term. It is one of the strongest overlaps between the Gospels and Roman provincial records.",
+  }),
+  rec({
+    id: "james-brother",
+    name: "James, brother of Jesus",
+    type: "person",
+    startYear: 33,
+    endYear: 62,
+    band: "judah",
+    spanKind: "ministry",
+    rank: 2,
+    aka: ["James the Just"],
+    refs: ["Acts.15.13-21", "Gal.1.19", "Jas.1.1"],
+    relatedIds: ["jesus", "jerusalem-council", "book-jas", "josephus"],
+    summary:
+      "James leads the Jerusalem church through the council of Acts 15 (about AD 49) and is traditionally tied to the Letter of James. Josephus records his stoning in AD 62 during a brief gap between Roman governors—a date firmer than most apostolic traditions.\n\nThe bar runs from Pentecost (AD 33) to AD 62 as his Jerusalem leadership span, not as a birth-to-death lifespan.",
+  }),
+  rec({
+    id: "josephus",
+    name: "Flavius Josephus",
+    type: "person",
+    startYear: 37,
+    endYear: 100,
+    band: "rome",
+    spanKind: "life",
+    rank: 2,
+    scope: "world",
+    aka: ["Josephus", "Jewish Antiquities", "The Jewish War"],
+    refs: [],
+    relatedIds: ["jerusalem-70", "masada", "herod-temple", "john-baptist", "james-brother"],
+    summary:
+      "Born Joseph ben Matityahu in Jerusalem around AD 37, Josephus fights in the Jewish revolt, surrenders to Rome, and writes The Jewish War and Jewish Antiquities in Rome under Flavian patronage before dying around AD 100.\n\nHe is not a biblical author, yet he is the single richest outside source for first-century Judea—providing key context for Herod the Great, John the Baptist, James, Pontius Pilate, the burning of the temple in AD 70, and the fall of Masada in AD 73.",
   }),
 ];
 
@@ -2043,6 +2205,7 @@ export const RECORDS: TimelineRecord[] = [
   ...LATER_PEOPLE,
   ...EVENTS,
   ...HISTORY,
+  ...FOLKLORE,
   ...KINGDOM,
   ...BOOKS_ON_CHART,
 ].map((record) => {

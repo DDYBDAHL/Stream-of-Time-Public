@@ -268,7 +268,7 @@ const RAW_KIN: KinMember[] = [
     id: "mary",
     name: "Mary",
     spouseIds: ["joseph-nazareth"],
-    uncharted: "Jesus’ mother (Luke 1–2). No lifespan is given.",
+    aside: "Jesus’ mother (Luke 1–2). Her marker sits at 5 BC, the birth year on this chart; no lifespan is given.",
   },
   {
     id: "joseph-nazareth",

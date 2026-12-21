@@ -10,7 +10,6 @@ import {
 import {
   BookMarked,
   BookOpen,
-  ChevronDown,
   Crosshair,
   GitFork,
   Globe,
@@ -23,7 +22,9 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { ChronologyGuideModal } from "@/components/chronology-guide-modal";
 import { DetailPanel } from "@/components/detail-panel";
+import { JourneyBar } from "@/components/journey-bar";
 import { TimeSliceInspector } from "@/components/time-slice-inspector";
 import { TimelineFiltersPopover } from "@/components/timeline-filters-popover";
 import { BANDS, RULER_H, type BandId } from "@/data/bands";
@@ -1031,7 +1032,9 @@ export function TimelineMap({ onNavigateSpot }: TimelineMapProps = {}) {
                 Cancel
               </button>
             </div>
-          ) : null}
+          ) : (
+            <JourneyBar />
+          )}
 
           {!filtersOpen && pinnedYear != null ? <TimeSliceInspector /> : null}
         </div>
@@ -1091,25 +1094,15 @@ export function TimelineMap({ onNavigateSpot }: TimelineMapProps = {}) {
               type="button"
               data-chronology-toggle="true"
               aria-expanded={chronologyOpen}
-              onClick={() => setChronologyOpen((open) => !open)}
-              className="flex min-h-9 min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1 text-left text-[11px] leading-tight text-fg-soft hover:bg-surface/60 desk:hidden"
+              onClick={() => setChronologyOpen(true)}
+              className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] leading-tight text-fg-soft hover:bg-surface/60 hover:text-fg desk:flex-none desk:text-xs"
             >
-              <Info className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-              <span className="truncate">Ussher / Hebrew-text tradition</span>
-              <ChevronDown
-                className={`size-3.5 shrink-0 text-fg-muted transition-transform duration-150 ${
-                  chronologyOpen ? "rotate-180" : ""
-                }`}
-                aria-hidden="true"
-              />
+              <Info className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+              <span className="truncate font-medium desk:hidden">Why these dates?</span>
+              <span className="hidden truncate desk:inline">
+                Ussher / Hebrew-text tradition · <span className="text-accent underline">Why these dates?</span>
+              </span>
             </button>
-            <p
-              className="hidden min-w-0 truncate text-xs text-fg-soft desk:block"
-              title="Ussher / Hebrew-text tradition — not the only chronology. Drag to pan, scroll or pinch to zoom."
-            >
-              Ussher / Hebrew-text tradition — not the only chronology. Drag to pan, scroll or pinch
-              to zoom.
-            </p>
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
@@ -1234,13 +1227,7 @@ export function TimelineMap({ onNavigateSpot }: TimelineMapProps = {}) {
             </div>
           </div>
           {chronologyOpen ? (
-            <p
-              data-chronology-note="true"
-              className="mb-1 px-1 text-[11px] leading-snug text-fg-soft desk:hidden"
-            >
-              Ussher / Hebrew-text tradition — not the only chronology. Drag to pan, scroll or pinch
-              to zoom.
-            </p>
+            <ChronologyGuideModal onClose={() => setChronologyOpen(false)} />
           ) : null}
           <div
             className="relative h-6 cursor-pointer touch-none select-none overflow-hidden rounded-md border border-border bg-chrome desk:h-7"
@@ -1536,6 +1523,7 @@ function SpanButton({
   const label = `${record.name}, ${formatSpan(record.startYear, record.endYear)}`;
   const barOffset = Math.max(0, item.barLeft - item.left);
   const barWidth = Math.max(8, item.barRight - item.barLeft);
+  const isFolklore = record.scope === "folklore";
   const tone = selected
     ? "bg-item-hover text-fg shadow-sm ring-2 ring-accent"
     : compared
@@ -1544,7 +1532,9 @@ function SpanButton({
         ? "bg-item-hover text-fg shadow-sm ring-2 ring-accent"
         : sliceActive
           ? "bg-item-hover text-fg shadow-sm ring-2 ring-accent/70"
-          : "bg-item text-fg ring-1 ring-border-strong/75 hover:bg-item-hover hover:ring-fg/40";
+          : isFolklore
+            ? "border border-dashed border-accent/65 bg-item/90 text-fg italic hover:bg-item-hover hover:border-accent"
+            : "bg-item text-fg ring-1 ring-border-strong/75 hover:bg-item-hover hover:ring-fg/40";
 
   return (
     <button
@@ -1660,6 +1650,7 @@ function PointButton({
 }) {
   const { record } = item;
   const label = `${record.name}, ${formatYear(record.startYear)}`;
+  const isFolklore = record.scope === "folklore";
   const tone = selected
     ? "bg-item-hover text-fg font-medium shadow-sm ring-2 ring-accent"
     : compared
@@ -1668,7 +1659,9 @@ function PointButton({
         ? "bg-item-hover text-fg font-medium shadow-sm ring-2 ring-accent"
         : sliceActive
           ? "bg-item-hover text-fg font-medium shadow-sm ring-2 ring-accent/70"
-          : "bg-item text-fg ring-1 ring-border-strong/80 hover:bg-item-hover hover:ring-fg/40";
+          : isFolklore
+            ? "border border-dashed border-accent/65 bg-item/90 text-fg italic hover:bg-item-hover hover:border-accent"
+            : "bg-item text-fg ring-1 ring-border-strong/80 hover:bg-item-hover hover:ring-fg/40";
 
   const posStyle =
     item.align === "right"

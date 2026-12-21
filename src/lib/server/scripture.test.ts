@@ -102,6 +102,15 @@ describe("scripture gating & delivery", () => {
     const webJson = (await webRes.json()) as { id: string };
     assert.equal(webJson.id, "WEB");
 
+    const bsbRes = await serveScriptureResponse(
+      new Request("https://bible.example.com/api/scripture/bibles/bsb"),
+      "bibles",
+      "bsb",
+    );
+    assert.equal(bsbRes.status, 200);
+    const bsbJson = (await bsbRes.json()) as { id: string };
+    assert.equal(bsbJson.id, "BSB");
+
     const notModifiedRes = await serveScriptureResponse(
       new Request("https://bible.example.com/api/scripture/bibles/web", {
         headers: { "if-none-match": etag },

@@ -6,19 +6,21 @@ import { BOOKS } from "../../data/books.ts";
 import { readPrefs } from "../prefs.ts";
 import { searchBible, TRANSLATIONS, type BibleText } from "./load.ts";
 
+const BSB_PATH = fileURLToPath(new URL("../../../scripture/bibles/bsb.json", import.meta.url));
 const WEB_PATH = fileURLToPath(new URL("../../../scripture/bibles/web.json", import.meta.url));
 const ASV_PATH = fileURLToPath(new URL("../../../scripture/bibles/asv.json", import.meta.url));
 const KJV_PATH = fileURLToPath(new URL("../../../scripture/bibles/kjv.json", import.meta.url));
 
+const bsb = JSON.parse(readFileSync(BSB_PATH, "utf8")) as BibleText;
 const web = JSON.parse(readFileSync(WEB_PATH, "utf8")) as BibleText;
 const asv = JSON.parse(readFileSync(ASV_PATH, "utf8")) as BibleText;
 const kjv = JSON.parse(readFileSync(KJV_PATH, "utf8")) as BibleText;
 
 describe("Public-domain Bible integrations", () => {
-  it("registers only WEB, ASV, and KJV in TRANSLATIONS with labels and notes", () => {
+  it("registers only BSB, WEB, ASV, and KJV in TRANSLATIONS with labels and notes", () => {
     assert.deepEqual(
       TRANSLATIONS.map((item) => item.id),
-      ["WEB", "ASV", "KJV"],
+      ["BSB", "WEB", "ASV", "KJV"],
     );
     for (const entry of TRANSLATIONS) {
       assert.equal(entry.label, entry.id);
@@ -27,6 +29,7 @@ describe("Public-domain Bible integrations", () => {
   });
 
   for (const [id, bible] of [
+    ["BSB", bsb],
     ["WEB", web],
     ["ASV", asv],
     ["KJV", kjv],
@@ -61,8 +64,8 @@ describe("Public-domain Bible integrations", () => {
     });
   }
 
-  it("supports searchBible across WEB, ASV, and KJV", () => {
-    for (const bible of [web, asv, kjv]) {
+  it("supports searchBible across BSB, WEB, ASV, and KJV", () => {
+    for (const bible of [bsb, web, asv, kjv]) {
       const hits = searchBible(bible, "In the beginning");
       assert.ok(
         hits.some((hit) => hit.bookIndex === 0 && hit.chapter === 1 && hit.verse === 1),
@@ -71,7 +74,7 @@ describe("Public-domain Bible integrations", () => {
     }
   });
 
-  it("readPrefs accepts WEB, ASV, and KJV and rejects removed translation IDs", () => {
+  it("readPrefs accepts BSB, WEB, ASV, and KJV and rejects removed translation IDs", () => {
     const originalWindow = (globalThis as { window?: unknown }).window;
     const makePrefs = (translation: string) =>
       JSON.stringify({
@@ -86,7 +89,7 @@ describe("Public-domain Bible integrations", () => {
       });
 
     try {
-      for (const id of ["WEB", "ASV", "KJV"]) {
+      for (const id of ["BSB", "WEB", "ASV", "KJV"]) {
         (globalThis as { window?: unknown }).window = {
           localStorage: {
             getItem: (key: string) => (key === "stream-of-time-v1" ? makePrefs(id) : null),

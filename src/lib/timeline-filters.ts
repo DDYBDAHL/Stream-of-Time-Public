@@ -9,6 +9,7 @@ export interface MapFilters {
   hiddenBands: BandId[];
   lens: MapLens;
   showWorldHistory: boolean;
+  showFolklore: boolean;
 }
 
 export const ALL_CATEGORIES: readonly RecordCategory[] = ["people", "reigns", "events", "books"];
@@ -24,6 +25,7 @@ export function createDefaultFilters(): MapFilters {
     hiddenBands: [],
     lens: "all",
     showWorldHistory: true,
+    showFolklore: true,
   };
 }
 
@@ -43,6 +45,10 @@ export function isWorldHistoryRecord(record: TimelineRecord): boolean {
   return scopeOfRecord(record) === "world";
 }
 
+export function isFolkloreRecord(record: TimelineRecord): boolean {
+  return scopeOfRecord(record) === "folklore";
+}
+
 export function isQuranParallelRecord(record: TimelineRecord): boolean {
   return Boolean(record.quran) || record.id === "quran";
 }
@@ -51,6 +57,7 @@ export function hasActiveFilters(filters: MapFilters): boolean {
   return (
     filters.lens !== "all" ||
     !filters.showWorldHistory ||
+    !filters.showFolklore ||
     filters.hiddenBands.length > 0 ||
     ALL_CATEGORIES.some((category) => !filters.categories[category])
   );
@@ -64,17 +71,22 @@ export function countActiveFilters(filters: MapFilters): number {
   if (filters.hiddenBands.length > 0) count += 1;
   if (filters.lens !== "all") count += 1;
   if (!filters.showWorldHistory) count += 1;
+  if (!filters.showFolklore) count += 1;
   return count;
 }
 
 export function isRecordVisible(record: TimelineRecord, filters: MapFilters): boolean {
   if (filters.hiddenBands.includes(record.band)) return false;
   if (record.type === "nation") return true;
+  const scope = scopeOfRecord(record);
   if (
+    scope === "world" &&
     !filters.showWorldHistory &&
-    scopeOfRecord(record) === "world" &&
     !(filters.lens === "quran" && isQuranParallelRecord(record))
   ) {
+    return false;
+  }
+  if (scope === "folklore" && (!filters.showFolklore || !filters.showWorldHistory)) {
     return false;
   }
   const category = categoryOfRecord(record);

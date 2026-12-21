@@ -5,6 +5,7 @@ import { useStream } from "@/lib/store";
 import {
   ALL_CATEGORIES,
   hasActiveFilters,
+  isFolkloreRecord,
   isQuranParallelRecord,
   isWorldHistoryRecord,
   type RecordCategory,
@@ -19,6 +20,7 @@ const CATEGORY_LABELS: Record<RecordCategory, string> = {
 
 const QURAN_PARALLEL_COUNT = RECORDS.filter(isQuranParallelRecord).length;
 const WORLD_HISTORY_COUNT = RECORDS.filter(isWorldHistoryRecord).length;
+const FOLKLORE_COUNT = RECORDS.filter(isFolkloreRecord).length;
 
 export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
   const filters = useStream((state) => state.filters);
@@ -27,6 +29,7 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
   const soloBand = useStream((state) => state.soloBand);
   const setMapLens = useStream((state) => state.setMapLens);
   const setShowWorldHistory = useStream((state) => state.setShowWorldHistory);
+  const setShowFolklore = useStream((state) => state.setShowFolklore);
   const resetFilters = useStream((state) => state.resetFilters);
 
   const visibleBandsCount = BANDS.length - filters.hiddenBands.length;
@@ -145,11 +148,39 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
               Biblical only
             </button>
           </div>
+          <button
+            type="button"
+            data-folklore-toggle="true"
+            disabled={!filters.showWorldHistory}
+            aria-pressed={filters.showWorldHistory && filters.showFolklore}
+            onClick={() => setShowFolklore(!filters.showFolklore)}
+            className={`mt-2 flex min-h-9 w-full items-center justify-between rounded-md border border-dashed px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              filters.showWorldHistory && filters.showFolklore
+                ? "border-accent/60 bg-highlight text-fg"
+                : "border-border bg-inset/60 text-fg-muted hover:bg-inset hover:text-fg"
+            }`}
+          >
+            <span>Myths, Epics &amp; Folklore ({FOLKLORE_COUNT})</span>
+            <span
+              className={`size-2 rounded-full ${
+                filters.showWorldHistory && filters.showFolklore ? "bg-accent" : "bg-border-strong"
+              }`}
+              aria-hidden="true"
+            />
+          </button>
           {!filters.showWorldHistory ? (
             <p className="mt-1.5 text-[11px] leading-snug text-fg-muted">
-              Hides broader non-biblical world history milestones to keep focus on the biblical spine.
+              Hides broader non-biblical world history and folklore to keep focus on the biblical spine.
             </p>
-          ) : null}
+          ) : !filters.showFolklore ? (
+            <p className="mt-1.5 text-[11px] leading-snug text-fg-muted">
+              Hides ancient epics, myths, and folk stories while keeping dated world history visible.
+            </p>
+          ) : (
+            <p className="mt-1.5 text-[11px] leading-snug text-fg-muted">
+              Dashed italic entries mark literary epics and folklore separately from dated history.
+            </p>
+          )}
         </section>
 
         <section>

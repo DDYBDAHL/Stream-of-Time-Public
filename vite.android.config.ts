@@ -5,12 +5,14 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 const ANDROID_SCRIPTURE_FILES: Record<string, string> = {
+  "/bibles/bsb.json": "scripture/bibles/bsb.json",
   "/bibles/web.json": "scripture/bibles/web.json",
   "/bibles/asv.json": "scripture/bibles/asv.json",
   "/bibles/kjv.json": "scripture/bibles/kjv.json",
   "/quran/itani.json": "scripture/quran/itani.json",
   "/quran/pickthall.json": "scripture/quran/pickthall.json",
   "/quran/arabic.json": "scripture/quran/arabic.json",
+  "/api/scripture/bibles/bsb": "scripture/bibles/bsb.json",
   "/api/scripture/bibles/web": "scripture/bibles/web.json",
   "/api/scripture/bibles/asv": "scripture/bibles/asv.json",
   "/api/scripture/bibles/kjv": "scripture/bibles/kjv.json",

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
   Columns2,
   Compass,
+  Link2,
   Search,
   StickyNote,
   X,
@@ -33,6 +35,7 @@ import {
   type BibleText,
   type TranslationId,
 } from "@/lib/bible/load";
+import { buildPassageShareUrl, copyShareUrl, getCurrentBaseUrl } from "@/lib/deep-link";
 import { readerTypographyClasses } from "@/lib/reader-prefs";
 import {
   formatBiblePassageCopy,
@@ -114,6 +117,7 @@ export function BibleReader({
   const [typographyOpen, setTypographyOpen] = useState(false);
   const [compareModalVerses, setCompareModalVerses] = useState<number[] | null>(null);
   const [dockOpen, setDockOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [narrowReaderTab, setNarrowReaderTab] = useState<"stacked" | "primary" | "secondary">(
     "stacked",
   );
@@ -558,6 +562,34 @@ export function BibleReader({
                 </button>
               </div>
               <ReaderTypographyPopover onOpenChange={setTypographyOpen} />
+              <button
+                type="button"
+                data-bible-share="true"
+                onClick={async () => {
+                  const url = buildPassageShareUrl(
+                    getCurrentBaseUrl(),
+                    bookIndex,
+                    chapter,
+                    anchorVerse ?? null,
+                    translation,
+                  );
+                  const ok = await copyShareUrl(url);
+                  if (ok) {
+                    setLinkCopied(true);
+                    window.setTimeout(() => setLinkCopied(false), 1800);
+                  }
+                }}
+                aria-label={linkCopied ? "Passage link copied" : "Copy link to this passage"}
+                title={linkCopied ? "Link copied!" : "Copy shareable link to this passage"}
+                className="inline-flex min-h-10 items-center gap-1 rounded-md border border-border bg-inset px-2 text-xs font-medium text-fg hover:bg-subtle/70"
+              >
+                {linkCopied ? (
+                  <Check className="size-3.5 text-accent" aria-hidden="true" />
+                ) : (
+                  <Link2 className="size-3.5" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">{linkCopied ? "Copied" : "Share"}</span>
+              </button>
               {!showQuranSplit && !hideQuranSplit ? (
                 <select
                   aria-label="Parallel Bible translation"

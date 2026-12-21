@@ -41,7 +41,7 @@ describe("bible comparison and word diff", () => {
     assert.ok(tokens.some((t) => !t.changed && t.text === "word0"));
   });
 
-  it("compares all 3 bundled Bible translations and omits unavailable translations cleanly", () => {
+  it("compares all 4 bundled Bible translations and omits unavailable translations cleanly", () => {
     const bibles = {} as Partial<Record<TranslationId, BibleText>>;
     for (const meta of TRANSLATIONS) {
       const url = new URL(`../../../scripture/bibles/${meta.id.toLowerCase()}.json`, import.meta.url);
@@ -56,7 +56,7 @@ describe("bible comparison and word diff", () => {
       verse: 1,
     });
 
-    assert.equal(gen1.length, 3);
+    assert.equal(gen1.length, 4);
     assert.equal(gen1[0].id, "KJV");
     assert.equal(gen1[0].isPrimary, true);
     assert.ok(gen1[0].tokens.every((t) => !t.changed));
@@ -78,7 +78,7 @@ describe("bible comparison and word diff", () => {
     assert.deepEqual(kjvEntry.tokens, []);
   });
 
-  it("compares multi-verse passages across all 3 translations with per-verse diffs", () => {
+  it("compares multi-verse passages across all 4 translations with per-verse diffs", () => {
     const bibles = {} as Partial<Record<TranslationId, BibleText>>;
     for (const meta of TRANSLATIONS) {
       const url = new URL(`../../../scripture/bibles/${meta.id.toLowerCase()}.json`, import.meta.url);
@@ -93,7 +93,7 @@ describe("bible comparison and word diff", () => {
       verses: [4, 7, 5, 6],
     });
 
-    assert.equal(passage.length, 3);
+    assert.equal(passage.length, 4);
     assert.equal(passage[0].id, "WEB");
     assert.equal(passage[0].isPrimary, true);
     for (const entry of passage) {

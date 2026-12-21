@@ -9,7 +9,7 @@ import { authenticateRequest, corsHeaders, isHttpsRequest } from "./auth.ts";
 import { AuthError, getBaseSecurityHeaders } from "./security.ts";
 
 const SCRIPTURE_ALLOWLIST: Record<"bibles" | "quran", ReadonlySet<string>> = {
-  bibles: new Set(["web", "asv", "kjv"]),
+  bibles: new Set(["bsb", "web", "asv", "kjv"]),
   quran: new Set(["itani", "pickthall", "arabic"]),
 };
 
