@@ -26,14 +26,30 @@ import { getPublicAiConfig } from "./ai-config.ts";
 import {
   AuthError,
   SlidingWindowRateLimiter,
+  areNativeClientsAllowed,
   getBaseSecurityHeaders,
   getClientIp,
+  isTrustedProxyMode,
+  logSecurityEvent,
+  resetSecurityLogThrottleForTests,
 } from "./security.ts";
 
-export { AuthError, logActivity };
+export { AuthError, logActivity, logSecurityEvent };
 
 export const SESSION_COOKIE_NAME = "sot_session";
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const MEMBER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const SESSION_TTL_MS = MEMBER_SESSION_TTL_MS;
+export const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const MEMBER_SESSION_IDLE_MS = 14 * 24 * 60 * 60 * 1000;
+export const ADMIN_SESSION_IDLE_MS = 24 * 60 * 60 * 1000;
+
+export function getSessionTtlMs(role: "admin" | "member"): number {
+  return role === "admin" ? ADMIN_SESSION_TTL_MS : MEMBER_SESSION_TTL_MS;
+}
+
+export function getSessionIdleMs(role: "admin" | "member"): number {
+  return role === "admin" ? ADMIN_SESSION_IDLE_MS : MEMBER_SESSION_IDLE_MS;
+}
 
 const SCRYPT_N = 32768;
 const SCRYPT_R = 8;
@@ -46,6 +62,137 @@ const MAX_PENDING_USERS = 100;
 const MAX_SESSIONS_PER_USER = 20;
 const MAX_SYNC_STUDY_BYTES = 2 * 1024 * 1024;
 
+const COMMON_WEAK_PASSWORDS = new Set([
+  "password",
+  "password1",
+  "password12",
+  "password123",
+  "password1234",
+  "password!",
+  "password@123",
+  "passw0rd",
+  "passw0rd1",
+  "passw0rd123",
+  "p@ssword",
+  "p@ssword1",
+  "p@ssword123",
+  "p@ssw0rd",
+  "p@ssw0rd1",
+  "12345678",
+  "123456789",
+  "1234567890",
+  "123456789a",
+  "1234567890a",
+  "0987654321",
+  "87654321",
+  "987654321",
+  "11111111",
+  "00000000",
+  "22222222",
+  "12341234",
+  "12344321",
+  "11223344",
+  "12121212",
+  "qwerty123",
+  "qwerty1234",
+  "qwerty12",
+  "qwertyui",
+  "qwertyuiop",
+  "asdfghjk",
+  "asdfghjkl",
+  "zxcvbnm1",
+  "zxcvbnm123",
+  "abc12345",
+  "abc123456",
+  "abcd1234",
+  "abcdefgh",
+  "admin123",
+  "admin1234",
+  "adminadmin",
+  "administrator",
+  "root1234",
+  "letmein1",
+  "letmein123",
+  "welcome1",
+  "welcome123",
+  "changeme",
+  "changeme1",
+  "changeme123",
+  "iloveyou",
+  "iloveyou1",
+  "iloveyou123",
+  "football",
+  "baseball",
+  "sunshine",
+  "princess",
+  "trustno1",
+  "master123",
+  "monkey123",
+  "dragon123",
+  "shadow123",
+  "superman",
+  "starwars",
+  "whatever",
+  "default1",
+  "guest123",
+  "test1234",
+  "testing1",
+  "testing123",
+  "streamoftime",
+  "stream-of-time",
+  "bible123",
+  "bible1234",
+  "scripture",
+  "christian",
+  "jesus123",
+  "god12345",
+  "unraid123",
+  "homelab1",
+  "homelab123",
+]);
+
+export function validatePasswordStrength(
+  password: string,
+  context?: { username?: string; displayName?: string; email?: string | null },
+): void {
+  if (typeof password !== "string" || password.length < 8 || password.length > 128) {
+    throw new AuthError(400, "Password must be between 8 and 128 characters.", "WEAK_PASSWORD");
+  }
+  if (password.trim().length === 0) {
+    throw new AuthError(400, "Password cannot be only spaces.", "WEAK_PASSWORD");
+  }
+  if (/^(.)\1+$/.test(password)) {
+    throw new AuthError(
+      400,
+      "Choose a stronger password rather than repeating a single character.",
+      "WEAK_PASSWORD",
+    );
+  }
+  const lower = password.toLowerCase();
+  if (COMMON_WEAK_PASSWORDS.has(lower)) {
+    throw new AuthError(
+      400,
+      "That password is too common. Please choose a more unique password or passphrase.",
+      "WEAK_PASSWORD",
+    );
+  }
+  const usernameLower = context?.username?.trim().toLowerCase() ?? "";
+  if (usernameLower.length >= 3 && lower === usernameLower) {
+    throw new AuthError(400, "Password cannot be the same as your username.", "WEAK_PASSWORD");
+  }
+  const displayLower = context?.displayName?.trim().toLowerCase() ?? "";
+  if (displayLower.length >= 4 && lower === displayLower) {
+    throw new AuthError(400, "Password cannot be the same as your display name.", "WEAK_PASSWORD");
+  }
+  const emailLower = context?.email?.trim().toLowerCase() ?? "";
+  if (emailLower) {
+    const localPart = emailLower.split("@")[0] ?? "";
+    if (lower === emailLower || (localPart.length >= 3 && lower === localPart)) {
+      throw new AuthError(400, "Password cannot be the same as your email address.", "WEAK_PASSWORD");
+    }
+  }
+}
+
 const authIpLimiter = new SlidingWindowRateLimiter({
   windowMs: 10 * 60 * 1000,
   maxAttempts: 20,
@@ -55,6 +202,12 @@ const authIpLimiter = new SlidingWindowRateLimiter({
 const loginAccountLimiter = new SlidingWindowRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxAttempts: 10,
+  maxBuckets: 5000,
+});
+
+const loginAccountGlobalLimiter = new SlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxAttempts: 40,
   maxBuckets: 5000,
 });
 
@@ -302,16 +455,14 @@ export async function registerUser(
     );
   }
 
-  const password = typeof input.password === "string" ? input.password : "";
-  if (password.length < 8 || password.length > 128) {
-    throw new AuthError(400, "Password must be between 8 and 128 characters.");
-  }
-
   const displayName = (
     typeof input.displayName === "string" && input.displayName.trim()
       ? input.displayName.trim()
       : username
   ).slice(0, 60);
+
+  const password = typeof input.password === "string" ? input.password : "";
+  validatePasswordStrength(password, { username, displayName });
 
   const requestNote =
     typeof input.requestNote === "string" && input.requestNote.trim()
@@ -415,8 +566,17 @@ export async function loginUser(
 export function createSession(
   db: DatabaseSync,
   userId: string,
-): { token: string; expiresAt: number } {
+  role?: "admin" | "member",
+): { token: string; expiresAt: number; ttlMs: number } {
   const now = Date.now();
+  let resolvedRole: "admin" | "member" = role === "admin" ? "admin" : role === "member" ? "member" : "member";
+  if (role === undefined) {
+    const userRow = db.prepare("SELECT role FROM users WHERE id = ? LIMIT 1").get(userId) as
+      | { role?: string }
+      | undefined;
+    resolvedRole = userRow?.role === "admin" ? "admin" : "member";
+  }
+
   db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
   db.prepare(
     `DELETE FROM sessions
@@ -431,19 +591,165 @@ export function createSession(
 
   const token = randomBytes(32).toString("base64url");
   const tokenHash = sha256Hex(token);
-  const expiresAt = now + SESSION_TTL_MS;
+  const ttlMs = getSessionTtlMs(resolvedRole);
+  const expiresAt = now + ttlMs;
 
   db.prepare(
     `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at)
      VALUES (?, ?, ?, ?, ?)`,
   ).run(tokenHash, userId, expiresAt, now, now);
 
-  return { token, expiresAt };
+  return { token, expiresAt, ttlMs };
 }
 
 export function deleteSession(db: DatabaseSync, token: string | null | undefined): void {
   if (!token) return;
   db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256Hex(token));
+}
+
+export interface UserSessionSummary {
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  current: boolean;
+}
+
+function getUserIdleCutoff(db: DatabaseSync, userId: string, now: number): number {
+  const userRow = db.prepare("SELECT role FROM users WHERE id = ? LIMIT 1").get(userId) as
+    | { role?: string }
+    | undefined;
+  const role: "admin" | "member" = userRow?.role === "admin" ? "admin" : "member";
+  return now - getSessionIdleMs(role);
+}
+
+export function countUserActiveSessions(db: DatabaseSync, userId: string): number {
+  const now = Date.now();
+  const idleCutoff = getUserIdleCutoff(db, userId, now);
+  db.prepare("DELETE FROM sessions WHERE user_id = ? AND (expires_at <= ? OR last_seen_at < ?)").run(
+    userId,
+    now,
+    idleCutoff,
+  );
+  const row = db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM sessions WHERE user_id = ? AND expires_at > ? AND last_seen_at >= ?",
+    )
+    .get(userId, now, idleCutoff) as { count: number } | undefined;
+  return Number(row?.count || 0);
+}
+
+export function listUserSessions(
+  db: DatabaseSync,
+  userId: string,
+  currentToken: string | null,
+): UserSessionSummary[] {
+  const now = Date.now();
+  const idleCutoff = getUserIdleCutoff(db, userId, now);
+  db.prepare("DELETE FROM sessions WHERE user_id = ? AND (expires_at <= ? OR last_seen_at < ?)").run(
+    userId,
+    now,
+    idleCutoff,
+  );
+  const currentHash = currentToken ? sha256Hex(currentToken) : null;
+  const rows = db
+    .prepare(
+      `SELECT token_hash, created_at, last_seen_at, expires_at
+       FROM sessions
+       WHERE user_id = ? AND expires_at > ? AND last_seen_at >= ?
+       ORDER BY last_seen_at DESC, created_at DESC`,
+    )
+    .all(userId, now, idleCutoff) as unknown as {
+    token_hash: string;
+    created_at: number;
+    last_seen_at: number;
+    expires_at: number;
+  }[];
+
+  return rows.map((row) => ({
+    createdAt: Number(row.created_at),
+    lastSeenAt: Number(row.last_seen_at),
+    expiresAt: Number(row.expires_at),
+    current: Boolean(currentHash && row.token_hash === currentHash),
+  }));
+}
+
+export function revokeOtherUserSessions(
+  db: DatabaseSync,
+  userId: string,
+  currentToken: string | null,
+): number {
+  if (!currentToken) return 0;
+  const currentHash = sha256Hex(currentToken);
+  const result = db
+    .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+    .run(userId, currentHash);
+  return Number(result.changes || 0);
+}
+
+export async function changeUserPassword(
+  db: DatabaseSync,
+  userId: string,
+  input: { currentPassword?: string; newPassword?: string },
+): Promise<{
+  user: PublicUser;
+  token: string;
+  expiresAt: number;
+  ttlMs: number;
+  revokedSessions: number;
+}> {
+  const row = db.prepare("SELECT * FROM users WHERE id = ? LIMIT 1").get(userId) as unknown as
+    | RawUserRow
+    | undefined;
+  if (!row || sanitizeUserStatus(row.status) !== "approved") {
+    throw new AuthError(401, "Authentication required.");
+  }
+  if (!row.password_hash) {
+    throw new AuthError(
+      400,
+      "Accounts without a local password cannot change passwords here.",
+      "NO_LOCAL_PASSWORD",
+    );
+  }
+
+  const currentPassword = typeof input.currentPassword === "string" ? input.currentPassword : "";
+  if (!currentPassword) {
+    throw new AuthError(400, "Current password is required.");
+  }
+  const currentValid = await verifyPassword(currentPassword, row.password_hash);
+  if (!currentValid) {
+    throw new AuthError(401, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
+  }
+
+  const newPassword = typeof input.newPassword === "string" ? input.newPassword : "";
+  if (newPassword === currentPassword) {
+    throw new AuthError(400, "New password must be different from your current password.");
+  }
+  validatePasswordStrength(newPassword, {
+    username: row.username,
+    displayName: row.display_name,
+    email: row.email,
+  });
+
+  const nextHash = await hashPassword(newPassword);
+  const now = Date.now();
+  const role: "admin" | "member" = row.role === "admin" ? "admin" : "member";
+
+  db.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").run(
+    nextHash,
+    now,
+    row.id,
+  );
+  const deleted = db.prepare("DELETE FROM sessions WHERE user_id = ?").run(row.id);
+  const revokedSessions = Number(deleted.changes || 0);
+  const session = createSession(db, row.id, role);
+
+  return {
+    user: toPublicUser(row),
+    token: session.token,
+    expiresAt: session.expiresAt,
+    ttlMs: session.ttlMs,
+    revokedSessions,
+  };
 }
 
 export function extractSessionToken(request: Request): string | null {
@@ -530,7 +836,9 @@ export function authenticateRequest(db: DatabaseSync, request: Request): PublicU
       .get(tokenHash) as unknown as (RawUserRow & { expires_at: number; last_seen_at: number }) | undefined;
 
     if (row) {
-      if (row.expires_at < now || sanitizeUserStatus(row.status) !== "approved") {
+      const role: "admin" | "member" = row.role === "admin" ? "admin" : "member";
+      const idleExpired = now - Number(row.last_seen_at || 0) > getSessionIdleMs(role);
+      if (row.expires_at < now || idleExpired || sanitizeUserStatus(row.status) !== "approved") {
         db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
       } else {
         if (now - row.last_seen_at > 15 * 60 * 1000) {
@@ -554,9 +862,19 @@ export function authenticateRequest(db: DatabaseSync, request: Request): PublicU
 export function requireAdmin(db: DatabaseSync, request: Request): PublicUser {
   const user = authenticateRequest(db, request);
   if (!user) {
+    logSecurityEvent(db, request, {
+      action: "security_admin_denied",
+      detail: "Unauthenticated request to admin endpoint",
+    });
     throw new AuthError(401, "Sign in as an administrator.");
   }
   if (user.role !== "admin") {
+    logSecurityEvent(db, request, {
+      action: "security_admin_denied",
+      userId: user.id,
+      username: user.username,
+      detail: "Non-admin user attempted admin endpoint",
+    });
     throw new AuthError(403, "Admin privileges required.");
   }
   return user;
@@ -682,12 +1000,19 @@ export function isHttpsRequest(request: Request): boolean {
   } catch {
     // Ignore invalid request URL
   }
+  if (!isTrustedProxyMode()) {
+    return false;
+  }
   const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
   return proto === "https";
 }
 
-export function buildSessionCookie(token: string, secure: boolean): string {
-  const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+export function buildSessionCookie(
+  token: string,
+  secure: boolean,
+  ttlMs = SESSION_TTL_MS,
+): string {
+  const maxAge = Math.max(60, Math.floor(ttlMs / 1000));
   return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
 
@@ -699,9 +1024,10 @@ function allowedCorsOrigin(request: Request): string | null {
   const origin = request.headers.get("origin");
   if (!origin) return null;
   if (
-    origin === "capacitor://localhost" ||
-    origin === "http://localhost" ||
-    origin === "https://localhost"
+    areNativeClientsAllowed() &&
+    (origin === "capacitor://localhost" ||
+      origin === "http://localhost" ||
+      origin === "https://localhost")
   ) {
     return origin;
   }
@@ -755,25 +1081,46 @@ export function checkAuthRateLimit(request: Request): number | null {
   return authIpLimiter.checkAndRecord(getClientIp(request));
 }
 
-export function checkLoginAccountRateLimit(identifier: string): number | null {
+export function checkLoginAccountRateLimit(identifier: string, clientIp?: string): number | null {
   const normalized = identifier.trim().toLowerCase();
   if (!normalized) return null;
+  if (clientIp !== undefined) {
+    const ipKey = `${clientIp.trim() || "unknown"}::${normalized}`;
+    const ipRetry = loginAccountLimiter.check(ipKey);
+    const globalRetry = loginAccountGlobalLimiter.check(normalized);
+    if (ipRetry === null) return globalRetry;
+    if (globalRetry === null) return ipRetry;
+    return Math.max(ipRetry, globalRetry);
+  }
   return loginAccountLimiter.check(normalized);
 }
 
-export function recordLoginAccountFailure(identifier: string): void {
+export function recordLoginAccountFailure(identifier: string, clientIp?: string): void {
   const normalized = identifier.trim().toLowerCase();
   if (!normalized) return;
+  if (clientIp !== undefined) {
+    const ipKey = `${clientIp.trim() || "unknown"}::${normalized}`;
+    loginAccountLimiter.record(ipKey);
+    loginAccountGlobalLimiter.record(normalized);
+    return;
+  }
   loginAccountLimiter.record(normalized);
 }
 
-export function clearLoginAccountFailures(identifier: string): void {
+export function clearLoginAccountFailures(identifier: string, clientIp?: string): void {
   const normalized = identifier.trim().toLowerCase();
   if (!normalized) return;
+  if (clientIp !== undefined) {
+    const ipKey = `${clientIp.trim() || "unknown"}::${normalized}`;
+    loginAccountLimiter.clearKey(ipKey);
+    return;
+  }
   loginAccountLimiter.clearKey(normalized);
 }
 
 export function resetRateLimitForTests(): void {
   authIpLimiter.reset();
   loginAccountLimiter.reset();
+  loginAccountGlobalLimiter.reset();
+  resetSecurityLogThrottleForTests();
 }

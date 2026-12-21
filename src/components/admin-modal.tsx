@@ -1570,6 +1570,7 @@ export function AdminModal({ onClose, initialTab = "ai" }: AdminModalProps) {
                     { id: "all", label: "All" },
                     { id: "ask_ai", label: "AI Ask" },
                     { id: "auth", label: "Auth" },
+                    { id: "security", label: "Security" },
                     { id: "sync", label: "Sync" },
                     { id: "admin", label: "Admin" },
                   ] as const
@@ -1639,6 +1640,11 @@ export function AdminModal({ onClose, initialTab = "ai" }: AdminModalProps) {
                     ) : null}
                     {entry.meta ? (
                       <div className="flex flex-wrap gap-1.5 text-[10px] text-fg-muted">
+                        {typeof entry.meta.ip === "string" ? (
+                          <span className="rounded bg-inset px-1.5 py-0.5 font-mono">
+                            {entry.meta.ip}
+                          </span>
+                        ) : null}
                         {typeof entry.meta.model === "string" ? (
                           <span className="rounded bg-inset px-1.5 py-0.5">{entry.meta.model}</span>
                         ) : null}

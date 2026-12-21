@@ -1,3 +1,6 @@
+import type { DatabaseSync } from "node:sqlite";
+import { logActivity } from "./activity.ts";
+
 export class AuthError extends Error {
   status: number;
   code?: string;
@@ -10,6 +13,18 @@ export class AuthError extends Error {
 
 function isTruthyEnv(value: string | undefined): boolean {
   return value?.trim().toLowerCase() === "true";
+}
+
+export function isTrustedProxyMode(): boolean {
+  return (
+    isTruthyEnv(process.env.TRUST_PROXY) ||
+    isTruthyEnv(process.env.TRUST_CF_HEADERS) ||
+    isTruthyEnv(process.env.TRUST_CF_ACCESS)
+  );
+}
+
+export function areNativeClientsAllowed(): boolean {
+  return process.env.ALLOW_NATIVE_CLIENTS?.trim().toLowerCase() !== "false";
 }
 
 function readDirectPeerIp(request: Request): string | null {
@@ -145,7 +160,11 @@ export class SlidingWindowRateLimiter {
 
 export function assertSameOriginForCookieAuth(request: Request, isHttps: boolean): void {
   const authHeader = request.headers.get("authorization");
-  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+  if (
+    authHeader &&
+    authHeader.toLowerCase().startsWith("bearer ") &&
+    authHeader.slice(7).trim().length > 0
+  ) {
     return;
   }
 
@@ -169,11 +188,7 @@ export function assertSameOriginForCookieAuth(request: Request, isHttps: boolean
     allowedHosts.add(hostHeader);
   }
 
-  if (
-    isTruthyEnv(process.env.TRUST_PROXY) ||
-    isTruthyEnv(process.env.TRUST_CF_HEADERS) ||
-    isTruthyEnv(process.env.TRUST_CF_ACCESS)
-  ) {
+  if (isTrustedProxyMode()) {
     const forwardedHost = request.headers
       .get("x-forwarded-host")
       ?.split(",")[0]
@@ -220,6 +235,11 @@ export function assertSameOriginForCookieAuth(request: Request, isHttps: boolean
     ) {
       throw new AuthError(403, "Cross-site request blocked.", "CSRF_BLOCKED");
     }
+    return;
+  }
+
+  if (request.headers.has("cookie") && secFetchSite !== "same-origin") {
+    throw new AuthError(403, "Cross-site request blocked.", "CSRF_BLOCKED");
   }
 }
 
@@ -283,6 +303,9 @@ export async function readJsonBody<T = Record<string, unknown>>(
 }
 
 export function isNativeClientRequest(request: Request): boolean {
+  if (!areNativeClientsAllowed()) {
+    return false;
+  }
   if (request.headers.get("x-auth-client")?.trim().toLowerCase() === "native") {
     return true;
   }
@@ -292,6 +315,93 @@ export function isNativeClientRequest(request: Request): boolean {
     origin === "http://localhost" ||
     origin === "https://localhost"
   );
+}
+
+const SECURITY_LOG_MAX_KEYS = 2000;
+const securityLogLastWritten = new Map<string, number>();
+
+export interface SecurityEventInput {
+  action: string;
+  userId?: string | null;
+  username?: string | null;
+  detail?: string | null;
+  meta?: Record<string, unknown> | null;
+  throttleMs?: number;
+}
+
+export function logSecurityEvent(
+  db: DatabaseSync | null,
+  request: Request | null,
+  input: SecurityEventInput,
+): void {
+  const action = input.action.trim().slice(0, 64);
+  if (!action) return;
+  const ip = request ? getClientIp(request) : "unknown";
+  let path = "";
+  if (request) {
+    try {
+      path = new URL(request.url).pathname;
+    } catch {
+      path = "";
+    }
+  }
+  const username = input.username?.trim().slice(0, 64) || null;
+  const detail = input.detail ? String(input.detail).trim().slice(0, 300) : null;
+  const throttleMs = input.throttleMs ?? 60_000;
+  const key = `${action}:${ip}:${username ?? ""}`;
+  const now = Date.now();
+
+  const last = securityLogLastWritten.get(key);
+  if (last !== undefined && throttleMs > 0 && now - last < throttleMs) {
+    return;
+  }
+  if (!securityLogLastWritten.has(key) && securityLogLastWritten.size >= SECURITY_LOG_MAX_KEYS) {
+    for (const [k, ts] of securityLogLastWritten.entries()) {
+      if (now - ts >= 60_000) {
+        securityLogLastWritten.delete(k);
+      }
+    }
+    while (securityLogLastWritten.size >= SECURITY_LOG_MAX_KEYS) {
+      const oldest = securityLogLastWritten.keys().next().value;
+      if (oldest === undefined) break;
+      securityLogLastWritten.delete(oldest);
+    }
+  }
+  securityLogLastWritten.set(key, now);
+
+  console.warn(
+    "[security]",
+    JSON.stringify({
+      ts: new Date(now).toISOString(),
+      action,
+      ip,
+      ...(path ? { path } : {}),
+      ...(username ? { username } : {}),
+      ...(detail ? { detail } : {}),
+    }),
+  );
+
+  if (db) {
+    try {
+      logActivity(db, {
+        userId: input.userId ?? null,
+        username,
+        action,
+        detail,
+        meta: {
+          ip,
+          ...(path ? { path } : {}),
+          ...(input.meta ?? {}),
+        },
+      });
+    } catch {
+      // Never break request handling due to audit logging errors
+    }
+  }
+}
+
+export function resetSecurityLogThrottleForTests(): void {
+  securityLogLastWritten.clear();
 }
 
 const PRODUCTION_CSP =

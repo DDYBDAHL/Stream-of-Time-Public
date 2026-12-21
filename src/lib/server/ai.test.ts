@@ -114,7 +114,7 @@ describe("AI config, endpoint masking, and DB overrides", () => {
   it("saves DB settings, masks and preserves API keys, clears keys on request, and resets to env", async () => {
     process.env.AI_BASE_URL = "http://ollama-env:11434";
     process.env.AI_MODEL = "qwen3.5:9b";
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
 
     assert.throws(
       () => normalizeHttpUrl("ftp://bad-host"),
@@ -213,7 +213,7 @@ describe("AI config, endpoint masking, and DB overrides", () => {
     process.env.AI_MAX_TOKENS = "16384";
     assert.equal(getEffectiveAiConfig(db).config.maxTokens, 8192);
 
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
     const saved8192 = saveAdminAiSettings(db, admin, {
       enabled: true,
       activeEndpointId: "ollama",
@@ -246,7 +246,7 @@ describe("AI config, endpoint masking, and DB overrides", () => {
   });
 
   it("refuses to reuse stored API keys across origins and enforces SSRF/host allowlist guards", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
     saveAdminAiSettings(db, admin, {
       enabled: true,
       activeEndpointId: "litellm",

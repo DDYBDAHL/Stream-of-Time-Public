@@ -56,8 +56,8 @@ afterEach(() => {
 
 describe("Admin auth guards, user management, and activity logs", () => {
   it("enforces admin role in requireAdmin", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
-    const member = await registerUser(db, { username: "member", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
+    const member = await registerUser(db, { username: "member", password: "berean-study-2026" });
     adminSetUserStatus(db, admin, member.id, "approved");
 
     assert.throws(
@@ -88,8 +88,8 @@ describe("Admin auth guards, user management, and activity logs", () => {
   });
 
   it("aggregates user study counts, active sessions, and AI ask counts", async () => {
-    const admin = await registerUser(db, { username: "derek", password: "password123" });
-    const friend = await registerUser(db, { username: "sarah", password: "password123" });
+    const admin = await registerUser(db, { username: "derek", password: "berean-study-2026" });
+    const friend = await registerUser(db, { username: "sarah", password: "berean-study-2026" });
 
     createSession(db, admin.id);
     createSession(db, friend.id);
@@ -123,8 +123,8 @@ describe("Admin auth guards, user management, and activity logs", () => {
   });
 
   it("manages roles, passwords, sessions, and deletion while protecting self and last admin", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
-    const member = await registerUser(db, { username: "ruth", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
+    const member = await registerUser(db, { username: "ruth", password: "berean-study-2026" });
     adminSetUserStatus(db, admin, member.id, "approved");
     createSession(db, member.id);
 
@@ -153,7 +153,7 @@ describe("Admin auth guards, user management, and activity logs", () => {
   });
 
   it("throttles repeated sync activity and filters logs by category", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
 
     logActivity(db, { userId: admin.id, username: admin.username, action: "login", detail: "In" });
     logActivity(db, {
@@ -183,10 +183,10 @@ describe("Admin auth guards, user management, and activity logs", () => {
   });
 
   it("approves and denies pending users, revokes denied sessions, and blocks unapproved promotion", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
     const applicant = await registerUser(db, {
       username: "noah",
-      password: "password123",
+      password: "berean-study-2026",
       requestNote: "Family study access",
     });
 
@@ -204,7 +204,7 @@ describe("Admin auth guards, user management, and activity logs", () => {
     const approved = adminSetUserStatus(db, admin, applicant.id, "approved");
     assert.equal(approved.status, "approved");
     assert.equal(listUsersWithStats(db).overview.pendingUsers, 0);
-    assert.equal((await loginUser(db, { username: "noah", password: "password123" })).id, applicant.id);
+    assert.equal((await loginUser(db, { username: "noah", password: "berean-study-2026" })).id, applicant.id);
 
     const { token } = createSession(db, applicant.id);
     const activeReq = new Request("https://bible.example.com/api/sync", {
@@ -216,7 +216,7 @@ describe("Admin auth guards, user management, and activity logs", () => {
     assert.equal(denied.status, "denied");
     assert.equal(authenticateRequest(db, activeReq), null);
     await assert.rejects(
-      () => loginUser(db, { username: "noah", password: "password123" }),
+      () => loginUser(db, { username: "noah", password: "berean-study-2026" }),
       (err: unknown) =>
         err instanceof AuthError && err.status === 403 && err.code === "ACCOUNT_DENIED",
     );
@@ -232,7 +232,7 @@ describe("Admin auth guards, user management, and activity logs", () => {
   });
 
   it("persists admin access settings over env defaults and gates public AI endpoint visibility", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
     process.env.AI_ENABLED = "true";
     process.env.AI_BASE_URL = "http://127.0.0.1:11434";
     process.env.AI_MODEL = "llama3.2";
@@ -274,5 +274,57 @@ describe("Admin auth guards, user management, and activity logs", () => {
       delete process.env.AI_BASE_URL;
       delete process.env.AI_MODEL;
     }
+  });
+
+  it("rejects weak passwords in adminResetUserPassword and filters security/auth activity logs", async () => {
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
+    const member = await registerUser(db, { username: "lidia", password: "berean-study-2026" });
+
+    await assert.rejects(
+      () => adminResetUserPassword(db, admin, member.id, "password123"),
+      (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "WEAK_PASSWORD",
+    );
+    await assert.rejects(
+      () => adminResetUserPassword(db, admin, member.id, "lidia"),
+      (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "WEAK_PASSWORD",
+    );
+
+    logActivity(db, {
+      userId: member.id,
+      username: member.username,
+      action: "password_change",
+      detail: "Changed password",
+    });
+    logActivity(db, {
+      userId: member.id,
+      username: member.username,
+      action: "sessions_revoked_others",
+      detail: "Revoked 2 other sessions",
+    });
+    logActivity(db, {
+      userId: null,
+      username: "attacker",
+      action: "security_login_failed",
+      detail: "Failed sign-in attempt",
+      meta: { ip: "203.0.113.10" },
+    });
+
+    assert.equal(listActivityLogs(db, { action: "auth" }).length, 2);
+    const securityLogs = listActivityLogs(db, { action: "security" });
+    assert.equal(securityLogs.length, 1);
+    assert.equal(securityLogs[0]?.meta?.ip, "203.0.113.10");
+
+    assert.throws(
+      () =>
+        requireAdmin(
+          db,
+          new Request("https://bible.example.com/api/admin/users"),
+        ),
+      (err: unknown) => err instanceof AuthError && err.status === 401,
+    );
+    assert.equal(
+      listActivityLogs(db, { action: "security" }).some((l) => l.action === "security_admin_denied"),
+      true,
+    );
   });
 });

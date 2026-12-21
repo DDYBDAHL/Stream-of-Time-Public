@@ -4,12 +4,14 @@ import {
   buildSessionCookie,
   checkAuthRateLimit,
   countPendingUsers,
+  countUserActiveSessions,
   createSession,
   getAuthServerConfig,
   handleCorsPreflight,
   isHttpsRequest,
   jsonResponse,
   logActivity,
+  logSecurityEvent,
   registerUser,
 } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -26,6 +28,17 @@ export const Route = createFileRoute("/api/auth/register")({
       POST: async ({ request }) => {
         const retryAfter = checkAuthRateLimit(request);
         if (retryAfter != null) {
+          let dbForLog = null;
+          try {
+            dbForLog = getDb();
+          } catch {
+            dbForLog = null;
+          }
+          logSecurityEvent(dbForLog, request, {
+            action: "security_rate_limited",
+            detail: "Rate limited registration attempts from IP",
+            meta: { retryAfter },
+          });
           return jsonResponse(
             request,
             { error: "Too many sign-up attempts. Please try again shortly." },
@@ -33,14 +46,16 @@ export const Route = createFileRoute("/api/auth/register")({
           );
         }
 
+        const https = isHttpsRequest(request);
+        let db = null;
         try {
           const isNative = isNativeClientRequest(request);
-          if (!isNative) {
-            assertSameOriginForCookieAuth(request, isHttpsRequest(request));
+          if (!isNative || request.headers.has("cookie")) {
+            assertSameOriginForCookieAuth(request, https);
           }
 
           const body = await readJsonBody(request, 16 * 1024);
-          const db = getDb();
+          db = getDb();
           const user = await registerUser(db, {
             username: typeof body.username === "string" ? body.username : undefined,
             displayName: typeof body.displayName === "string" ? body.displayName : undefined,
@@ -70,8 +85,9 @@ export const Route = createFileRoute("/api/auth/register")({
             );
           }
 
-          const { token } = createSession(db, user.id);
+          const { token, ttlMs } = createSession(db, user.id, user.role);
           const pendingUserCount = user.role === "admin" ? countPendingUsers(db) : 0;
+          const activeSessionCount = countUserActiveSessions(db, user.id);
           logActivity(db, {
             userId: user.id,
             username: user.username,
@@ -86,17 +102,36 @@ export const Route = createFileRoute("/api/auth/register")({
               user,
               ...(isNative ? { token } : {}),
               pendingUserCount,
+              activeSessionCount,
               config: getAuthServerConfig(db, { authenticated: true }),
             },
             {
               status: 201,
               headers: {
-                "Set-Cookie": buildSessionCookie(token, isHttpsRequest(request)),
+                "Set-Cookie": buildSessionCookie(token, https, ttlMs),
               },
             },
           );
         } catch (error) {
           if (error instanceof AuthError) {
+            if (error.code === "CSRF_BLOCKED") {
+              if (!db) {
+                try {
+                  db = getDb();
+                } catch {
+                  db = null;
+                }
+              }
+              logSecurityEvent(db, request, {
+                action: "security_csrf_blocked",
+                detail: "Blocked cross-site registration request",
+              });
+            } else if (error.code === "INVALID_INVITE") {
+              logSecurityEvent(db, request, {
+                action: "security_invite_failed",
+                detail: "Invalid or missing invite code during sign-up",
+              });
+            }
             return jsonResponse(
               request,
               { error: error.message, ...(error.code ? { code: error.code } : {}) },

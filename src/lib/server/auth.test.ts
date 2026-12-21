@@ -8,25 +8,37 @@ import { createRequire } from "node:module";
 import type { DatabaseSync } from "node:sqlite";
 import { bibleVerseKey, createEmptyStudyData, freeformNoteKey, recordKey } from "../study-data.ts";
 import {
+  ADMIN_SESSION_IDLE_MS,
+  ADMIN_SESSION_TTL_MS,
   AuthError,
+  MEMBER_SESSION_IDLE_MS,
+  MEMBER_SESSION_TTL_MS,
   SESSION_COOKIE_NAME,
   authenticateRequest,
+  buildSessionCookie,
+  changeUserPassword,
   checkLoginAccountRateLimit,
   clearLoginAccountFailures,
+  corsHeaders,
+  countUserActiveSessions,
   createSession,
   deleteSession,
   extractSessionToken,
   getAuthServerConfig,
   getUserSync,
   isHttpsRequest,
+  listUserSessions,
+  logSecurityEvent,
   loginUser,
   putUserSync,
   recordLoginAccountFailure,
   registerUser,
   resetRateLimitForTests,
+  revokeOtherUserSessions,
+  validatePasswordStrength,
   verifyPassword,
 } from "./auth.ts";
-import { adminSetUserStatus } from "./admin.ts";
+import { adminSetUserStatus, listActivityLogs } from "./admin.ts";
 import { createDb } from "./db.ts";
 import {
   SlidingWindowRateLimiter,
@@ -46,6 +58,7 @@ const origTrustCfHeaders = process.env.TRUST_CF_HEADERS;
 const origTrustProxy = process.env.TRUST_PROXY;
 const origTrustProxyHops = process.env.TRUST_PROXY_HOPS;
 const origForceSecure = process.env.FORCE_SECURE_COOKIES;
+const origAllowNative = process.env.ALLOW_NATIVE_CLIENTS;
 const origRequireLogin = process.env.REQUIRE_LOGIN;
 const origRequireApproval = process.env.REQUIRE_APPROVAL;
 const origAllowRegistration = process.env.ALLOW_REGISTRATION;
@@ -58,6 +71,7 @@ beforeEach(() => {
   delete process.env.TRUST_PROXY;
   delete process.env.TRUST_PROXY_HOPS;
   delete process.env.FORCE_SECURE_COOKIES;
+  delete process.env.ALLOW_NATIVE_CLIENTS;
   delete process.env.REQUIRE_LOGIN;
   delete process.env.REQUIRE_APPROVAL;
   delete process.env.ALLOW_REGISTRATION;
@@ -78,6 +92,8 @@ afterEach(() => {
   else delete process.env.TRUST_PROXY_HOPS;
   if (origForceSecure !== undefined) process.env.FORCE_SECURE_COOKIES = origForceSecure;
   else delete process.env.FORCE_SECURE_COOKIES;
+  if (origAllowNative !== undefined) process.env.ALLOW_NATIVE_CLIENTS = origAllowNative;
+  else delete process.env.ALLOW_NATIVE_CLIENTS;
   if (origRequireLogin !== undefined) process.env.REQUIRE_LOGIN = origRequireLogin;
   else delete process.env.REQUIRE_LOGIN;
   if (origRequireApproval !== undefined) process.env.REQUIRE_APPROVAL = origRequireApproval;
@@ -91,7 +107,7 @@ describe("SQLite auth, invite codes, Cloudflare Access, and sync", () => {
     process.env.INVITE_CODE = "grace-2026";
 
     await assert.rejects(
-      () => registerUser(db, { username: "david", password: "password123" }),
+      () => registerUser(db, { username: "david", password: "berean-study-2026" }),
       (err: unknown) => err instanceof AuthError && err.status === 403,
     );
 
@@ -99,7 +115,7 @@ describe("SQLite auth, invite codes, Cloudflare Access, and sync", () => {
       () =>
         registerUser(db, {
           username: "david",
-          password: "password123",
+          password: "berean-study-2026",
           inviteCode: "wrong-code",
         }),
       (err: unknown) => err instanceof AuthError && err.status === 403,
@@ -108,7 +124,7 @@ describe("SQLite auth, invite codes, Cloudflare Access, and sync", () => {
     const first = await registerUser(db, {
       username: "david",
       displayName: "David",
-      password: "password123",
+      password: "berean-study-2026",
       inviteCode: "grace-2026",
     });
     assert.equal(first.role, "admin");
@@ -286,20 +302,20 @@ describe("SQLite auth, invite codes, Cloudflare Access, and sync", () => {
   });
 
   it("holds subsequent signups in pending approval and blocks pending sessions until approved", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
     assert.equal(admin.status, "approved");
 
     const applicant = await registerUser(db, {
       username: "hannah",
       displayName: "Hannah",
-      password: "password123",
+      password: "berean-study-2026",
       requestNote: "Small group Bible study",
     });
     assert.equal(applicant.role, "member");
     assert.equal(applicant.status, "pending");
 
     await assert.rejects(
-      () => loginUser(db, { username: "hannah", password: "password123" }),
+      () => loginUser(db, { username: "hannah", password: "berean-study-2026" }),
       (err: unknown) =>
         err instanceof AuthError && err.status === 403 && err.code === "ACCOUNT_PENDING",
     );
@@ -311,7 +327,7 @@ describe("SQLite auth, invite codes, Cloudflare Access, and sync", () => {
     assert.equal(authenticateRequest(db, pendingReq), null);
 
     adminSetUserStatus(db, admin, applicant.id, "approved");
-    const approvedLogin = await loginUser(db, { username: "hannah", password: "password123" });
+    const approvedLogin = await loginUser(db, { username: "hannah", password: "berean-study-2026" });
     assert.equal(approvedLogin.status, "approved");
 
     const freshSession = createSession(db, applicant.id);
@@ -323,22 +339,22 @@ describe("SQLite auth, invite codes, Cloudflare Access, and sync", () => {
 
   it("honors REQUIRE_APPROVAL=false and ALLOW_REGISTRATION=false while allowing first admin setup", async () => {
     process.env.ALLOW_REGISTRATION = "false";
-    const firstAdmin = await registerUser(db, { username: "founder", password: "password123" });
+    const firstAdmin = await registerUser(db, { username: "founder", password: "berean-study-2026" });
     assert.equal(firstAdmin.role, "admin");
     assert.equal(firstAdmin.status, "approved");
 
     await assert.rejects(
-      () => registerUser(db, { username: "stranger", password: "password123" }),
+      () => registerUser(db, { username: "stranger", password: "berean-study-2026" }),
       (err: unknown) =>
         err instanceof AuthError && err.status === 403 && err.code === "REGISTRATION_DISABLED",
     );
 
     process.env.ALLOW_REGISTRATION = "true";
     process.env.REQUIRE_APPROVAL = "false";
-    const autoApproved = await registerUser(db, { username: "timothy", password: "password123" });
+    const autoApproved = await registerUser(db, { username: "timothy", password: "berean-study-2026" });
     assert.equal(autoApproved.status, "approved");
     assert.equal(
-      (await loginUser(db, { username: "timothy", password: "password123" })).id,
+      (await loginUser(db, { username: "timothy", password: "berean-study-2026" })).id,
       autoApproved.id,
     );
   });
@@ -611,7 +627,7 @@ describe("Security hardening: IP extraction, rate limiting, CSRF, cookies, JSON 
   });
 
   it("caps active sessions per user, enforces sync 2 MB limit, and honors HTTPS cookie rules", async () => {
-    const user = await registerUser(db, { username: "caleb", password: "password123" });
+    const user = await registerUser(db, { username: "caleb", password: "berean-study-2026" });
     for (let i = 0; i < 25; i += 1) {
       createSession(db, user.id);
     }
@@ -646,5 +662,285 @@ describe("Security hardening: IP extraction, rate limiting, CSRF, cookies, JSON 
     assert.equal(isHttpsRequest(new Request("http://bible.example.com/api/auth/login")), false);
     process.env.FORCE_SECURE_COOKIES = "true";
     assert.equal(isHttpsRequest(new Request("http://bible.example.com/api/auth/login")), true);
+  });
+});
+
+describe("Auth, session, and account hygiene", () => {
+  it("rejects common, repeated, short, and identity-matching passwords", async () => {
+    for (const weak of ["short", "        ", "aaaaaaaa", "password123", "12345678", "streamoftime"]) {
+      assert.throws(
+        () => validatePasswordStrength(weak, { username: "ezekiel", displayName: "Ezekiel" }),
+        (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "WEAK_PASSWORD",
+      );
+    }
+
+    assert.throws(
+      () => validatePasswordStrength("Ezekiel", { username: "ezekiel" }),
+      (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "WEAK_PASSWORD",
+    );
+    assert.throws(
+      () =>
+        validatePasswordStrength("pastorjohn", {
+          username: "pjohns",
+          email: "pastorjohn@example.com",
+        }),
+      (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "WEAK_PASSWORD",
+    );
+
+    await assert.rejects(
+      () => registerUser(db, { username: "solomon", password: "password123" }),
+      (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "WEAK_PASSWORD",
+    );
+    assert.doesNotThrow(() =>
+      validatePasswordStrength("Cedar-Scroll-4004!", { username: "solomon" }),
+    );
+  });
+
+  it("enforces role-aware session TTLs and idle timeout expiration", async () => {
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
+    const member = await registerUser(db, { username: "martha", password: "berean-study-2026" });
+    adminSetUserStatus(db, admin, member.id, "approved");
+
+    const adminSess = createSession(db, admin.id, admin.role);
+    const memberSess = createSession(db, member.id, member.role);
+    assert.equal(adminSess.ttlMs, ADMIN_SESSION_TTL_MS);
+    assert.equal(memberSess.ttlMs, MEMBER_SESSION_TTL_MS);
+
+    const adminCookie = buildSessionCookie(adminSess.token, true, adminSess.ttlMs);
+    assert.match(adminCookie, new RegExp(`Max-Age=${Math.floor(ADMIN_SESSION_TTL_MS / 1000)}`));
+
+    // Simulate admin session idle past ADMIN_SESSION_IDLE_MS (24h)
+    db.prepare("UPDATE sessions SET last_seen_at = ?").run(Date.now() - ADMIN_SESSION_IDLE_MS - 1000);
+    const adminReq = new Request("https://bible.example.com/api/auth/me", {
+      headers: { cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(adminSess.token)}` },
+    });
+    const memberReq = new Request("https://bible.example.com/api/auth/me", {
+      headers: { cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(memberSess.token)}` },
+    });
+    assert.equal(authenticateRequest(db, adminReq), null);
+    assert.equal(authenticateRequest(db, memberReq)?.id, member.id);
+
+    // Simulate member session idle past MEMBER_SESSION_IDLE_MS (14d)
+    db.prepare("UPDATE sessions SET last_seen_at = ?").run(Date.now() - MEMBER_SESSION_IDLE_MS - 1000);
+    assert.equal(authenticateRequest(db, memberReq), null);
+  });
+
+  it("supports self-service password change with rotation and revocation of prior sessions", async () => {
+    const user = await registerUser(db, { username: "daniel", password: "first-strong-pass-1" });
+    const old1 = createSession(db, user.id, user.role);
+    const old2 = createSession(db, user.id, user.role);
+    assert.equal(countUserActiveSessions(db, user.id), 2);
+
+    await assert.rejects(
+      () =>
+        changeUserPassword(db, user.id, {
+          currentPassword: "wrong-password-1",
+          newPassword: "second-strong-pass-2",
+        }),
+      (err: unknown) =>
+        err instanceof AuthError && err.status === 401 && err.code === "INVALID_CURRENT_PASSWORD",
+    );
+
+    await assert.rejects(
+      () =>
+        changeUserPassword(db, user.id, {
+          currentPassword: "first-strong-pass-1",
+          newPassword: "first-strong-pass-1",
+        }),
+      (err: unknown) => err instanceof AuthError && err.status === 400,
+    );
+
+    await assert.rejects(
+      () =>
+        changeUserPassword(db, user.id, {
+          currentPassword: "first-strong-pass-1",
+          newPassword: "password123",
+        }),
+      (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "WEAK_PASSWORD",
+    );
+
+    const rotated = await changeUserPassword(db, user.id, {
+      currentPassword: "first-strong-pass-1",
+      newPassword: "second-strong-pass-2",
+    });
+    assert.equal(rotated.revokedSessions, 2);
+    assert.equal(countUserActiveSessions(db, user.id), 1);
+
+    const oldReq1 = new Request("https://bible.example.com/api/sync", {
+      headers: { authorization: `Bearer ${old1.token}` },
+    });
+    const oldReq2 = new Request("https://bible.example.com/api/sync", {
+      headers: { authorization: `Bearer ${old2.token}` },
+    });
+    const rotatedReq = new Request("https://bible.example.com/api/sync", {
+      headers: { authorization: `Bearer ${rotated.token}` },
+    });
+    assert.equal(authenticateRequest(db, oldReq1), null);
+    assert.equal(authenticateRequest(db, oldReq2), null);
+    assert.equal(authenticateRequest(db, rotatedReq)?.id, user.id);
+    assert.equal((await loginUser(db, { username: "daniel", password: "second-strong-pass-2" })).id, user.id);
+
+    // Cloudflare Access users without local passwords cannot change password here
+    process.env.TRUST_CF_ACCESS = "true";
+    const cfUser = authenticateRequest(
+      db,
+      new Request("https://bible.example.com/api/auth/me", {
+        headers: { "cf-access-authenticated-user-email": "cf@example.com" },
+      }),
+    );
+    assert.ok(cfUser);
+    await assert.rejects(
+      () =>
+        changeUserPassword(db, cfUser.id, {
+          currentPassword: "anything-at-all",
+          newPassword: "second-strong-pass-2",
+        }),
+      (err: unknown) => err instanceof AuthError && err.status === 400 && err.code === "NO_LOCAL_PASSWORD",
+    );
+  });
+
+  it("lists active sessions without hashes and revokes only other devices", async () => {
+    const user = await registerUser(db, { username: "luke", password: "berean-study-2026" });
+    const s1 = createSession(db, user.id, user.role);
+    const s2 = createSession(db, user.id, user.role);
+    const s3 = createSession(db, user.id, user.role);
+
+    const listed = listUserSessions(db, user.id, s2.token);
+    assert.equal(listed.length, 3);
+    assert.equal(listed.filter((s) => s.current).length, 1);
+    assert.equal("token_hash" in (listed[0] as unknown as Record<string, unknown>), false);
+
+    assert.equal(revokeOtherUserSessions(db, user.id, null), 0);
+    const revoked = revokeOtherUserSessions(db, user.id, s2.token);
+    assert.equal(revoked, 2);
+    assert.equal(countUserActiveSessions(db, user.id), 1);
+
+    assert.equal(
+      authenticateRequest(
+        db,
+        new Request("https://bible.example.com/api/sync", {
+          headers: { authorization: `Bearer ${s1.token}` },
+        }),
+      ),
+      null,
+    );
+    assert.equal(
+      authenticateRequest(
+        db,
+        new Request("https://bible.example.com/api/sync", {
+          headers: { authorization: `Bearer ${s3.token}` },
+        }),
+      ),
+      null,
+    );
+    assert.equal(
+      authenticateRequest(
+        db,
+        new Request("https://bible.example.com/api/sync", {
+          headers: { authorization: `Bearer ${s2.token}` },
+        }),
+      )?.id,
+      user.id,
+    );
+  });
+
+  it("prevents single-IP account lockout DoS while enforcing global ceiling", () => {
+    for (let i = 0; i < 10; i += 1) {
+      recordLoginAccountFailure("admin", "198.51.100.1");
+    }
+    assert.ok((checkLoginAccountRateLimit("admin", "198.51.100.1") ?? 0) >= 1);
+    assert.equal(checkLoginAccountRateLimit("admin", "203.0.113.5"), null);
+
+    // Clearing the legitimate IP or attacker IP works independently
+    clearLoginAccountFailures("admin", "198.51.100.1");
+    assert.equal(checkLoginAccountRateLimit("admin", "198.51.100.1"), null);
+
+    // Distributed attempts hit global threshold (40)
+    for (let i = 0; i < 30; i += 1) {
+      recordLoginAccountFailure("admin", `192.0.2.${i}`);
+    }
+    assert.ok((checkLoginAccountRateLimit("admin", "198.51.100.99") ?? 0) >= 1);
+  });
+
+  it("gates X-Forwarded-Proto, tightens CSRF edge cases, honors ALLOW_NATIVE_CLIENTS, and throttles security logs", () => {
+    // Untrusted X-Forwarded-Proto: https is ignored
+    const spoofedHttps = new Request("http://bible.example.com/api/auth/login", {
+      headers: { "x-forwarded-proto": "https" },
+    });
+    assert.equal(isHttpsRequest(spoofedHttps), false);
+    process.env.TRUST_PROXY = "true";
+    assert.equal(isHttpsRequest(spoofedHttps), true);
+    delete process.env.TRUST_PROXY;
+
+    // Empty Bearer header must NOT bypass CSRF checks
+    assert.throws(
+      () =>
+        assertSameOriginForCookieAuth(
+          new Request("https://bible.example.com/api/sync", {
+            method: "PUT",
+            headers: {
+              authorization: "Bearer    ",
+              "sec-fetch-site": "cross-site",
+              origin: "https://evil.example.com",
+            },
+          }),
+          true,
+        ),
+      (err: unknown) => err instanceof AuthError && err.status === 403 && err.code === "CSRF_BLOCKED",
+    );
+
+    // Cookie-authenticated mutation missing Origin, Referer, and Sec-Fetch-Site fails closed
+    assert.throws(
+      () =>
+        assertSameOriginForCookieAuth(
+          new Request("https://bible.example.com/api/sync", {
+            method: "PUT",
+            headers: { cookie: `${SESSION_COOKIE_NAME}=abc` },
+          }),
+          true,
+        ),
+      (err: unknown) => err instanceof AuthError && err.status === 403 && err.code === "CSRF_BLOCKED",
+    );
+
+    // Allowed when Sec-Fetch-Site: same-origin
+    assert.doesNotThrow(() =>
+      assertSameOriginForCookieAuth(
+        new Request("https://bible.example.com/api/sync", {
+          method: "PUT",
+          headers: {
+            cookie: `${SESSION_COOKIE_NAME}=abc`,
+            "sec-fetch-site": "same-origin",
+          },
+        }),
+        true,
+      ),
+    );
+
+    // ALLOW_NATIVE_CLIENTS=false disables native client header & localhost CORS origins
+    const nativeReq = new Request("https://bible.example.com/api/auth/login", {
+      headers: { "x-auth-client": "native", origin: "http://localhost" },
+    });
+    assert.equal(isNativeClientRequest(nativeReq), true);
+    assert.equal(corsHeaders(nativeReq)["Access-Control-Allow-Origin"], "http://localhost");
+    process.env.ALLOW_NATIVE_CLIENTS = "false";
+    assert.equal(isNativeClientRequest(nativeReq), false);
+    assert.equal(corsHeaders(nativeReq)["Access-Control-Allow-Origin"], undefined);
+
+    // Throttled structured security audit logging
+    const secReq = new Request("https://bible.example.com/api/auth/login");
+    logSecurityEvent(db, secReq, {
+      action: "security_login_failed",
+      username: "admin",
+      detail: "First failure",
+    });
+    logSecurityEvent(db, secReq, {
+      action: "security_login_failed",
+      username: "admin",
+      detail: "Throttled failure",
+    });
+    const secLogs = listActivityLogs(db, { action: "security" });
+    assert.equal(secLogs.length, 1);
+    assert.equal(secLogs[0]?.detail, "First failure");
+    assert.equal(secLogs[0]?.meta?.path, "/api/auth/login");
   });
 });

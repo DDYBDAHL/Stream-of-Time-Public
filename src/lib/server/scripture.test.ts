@@ -34,7 +34,7 @@ afterEach(() => {
 
 describe("scripture gating & delivery", () => {
   it("enforces login by default, allows cookie/Bearer auth, blocks cross-site cookies, and respects requireLogin=false", async () => {
-    const admin = await registerUser(db, { username: "admin", password: "password123" });
+    const admin = await registerUser(db, { username: "admin", password: "berean-study-2026" });
     const { token } = createSession(db, admin.id);
 
     assert.throws(

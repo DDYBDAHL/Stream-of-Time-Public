@@ -20,7 +20,9 @@ import { Route as ApiAdminUsersRouteImport } from './routes/api.admin.users'
 import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api.auth.logout'
 import { Route as ApiAuthMeRouteImport } from './routes/api.auth.me'
+import { Route as ApiAuthPasswordRouteImport } from './routes/api.auth.password'
 import { Route as ApiAuthRegisterRouteImport } from './routes/api.auth.register'
+import { Route as ApiAuthSessionsRouteImport } from './routes/api.auth.sessions'
 import { Route as ApiScriptureCollectionIdRouteImport } from './routes/api.scripture.$collection.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -78,9 +80,19 @@ const ApiAuthMeRoute = ApiAuthMeRouteImport.update({
   path: '/api/auth/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthPasswordRoute = ApiAuthPasswordRouteImport.update({
+  id: '/api/auth/password',
+  path: '/api/auth/password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthRegisterRoute = ApiAuthRegisterRouteImport.update({
   id: '/api/auth/register',
   path: '/api/auth/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSessionsRoute = ApiAuthSessionsRouteImport.update({
+  id: '/api/auth/sessions',
+  path: '/api/auth/sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiScriptureCollectionIdRoute =
@@ -102,7 +114,9 @@ export interface FileRoutesByFullPath {
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/me': typeof ApiAuthMeRoute
+  '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
+  '/api/auth/sessions': typeof ApiAuthSessionsRoute
   '/api/scripture/$collection/$id': typeof ApiScriptureCollectionIdRoute
 }
 export interface FileRoutesByTo {
@@ -117,7 +131,9 @@ export interface FileRoutesByTo {
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/me': typeof ApiAuthMeRoute
+  '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
+  '/api/auth/sessions': typeof ApiAuthSessionsRoute
   '/api/scripture/$collection/$id': typeof ApiScriptureCollectionIdRoute
 }
 export interface FileRoutesById {
@@ -133,7 +149,9 @@ export interface FileRoutesById {
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/me': typeof ApiAuthMeRoute
+  '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
+  '/api/auth/sessions': typeof ApiAuthSessionsRoute
   '/api/scripture/$collection/$id': typeof ApiScriptureCollectionIdRoute
 }
 export interface FileRouteTypes {
@@ -150,7 +168,9 @@ export interface FileRouteTypes {
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/me'
+    | '/api/auth/password'
     | '/api/auth/register'
+    | '/api/auth/sessions'
     | '/api/scripture/$collection/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -165,7 +185,9 @@ export interface FileRouteTypes {
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/me'
+    | '/api/auth/password'
     | '/api/auth/register'
+    | '/api/auth/sessions'
     | '/api/scripture/$collection/$id'
   id:
     | '__root__'
@@ -180,7 +202,9 @@ export interface FileRouteTypes {
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/me'
+    | '/api/auth/password'
     | '/api/auth/register'
+    | '/api/auth/sessions'
     | '/api/scripture/$collection/$id'
   fileRoutesById: FileRoutesById
 }
@@ -196,7 +220,9 @@ export interface RootRouteChildren {
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
   ApiAuthMeRoute: typeof ApiAuthMeRoute
+  ApiAuthPasswordRoute: typeof ApiAuthPasswordRoute
   ApiAuthRegisterRoute: typeof ApiAuthRegisterRoute
+  ApiAuthSessionsRoute: typeof ApiAuthSessionsRoute
   ApiScriptureCollectionIdRoute: typeof ApiScriptureCollectionIdRoute
 }
 
@@ -279,11 +305,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthMeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/password': {
+      id: '/api/auth/password'
+      path: '/api/auth/password'
+      fullPath: '/api/auth/password'
+      preLoaderRoute: typeof ApiAuthPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/register': {
       id: '/api/auth/register'
       path: '/api/auth/register'
       fullPath: '/api/auth/register'
       preLoaderRoute: typeof ApiAuthRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/sessions': {
+      id: '/api/auth/sessions'
+      path: '/api/auth/sessions'
+      fullPath: '/api/auth/sessions'
+      preLoaderRoute: typeof ApiAuthSessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/scripture/$collection/$id': {
@@ -308,7 +348,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
   ApiAuthMeRoute: ApiAuthMeRoute,
+  ApiAuthPasswordRoute: ApiAuthPasswordRoute,
   ApiAuthRegisterRoute: ApiAuthRegisterRoute,
+  ApiAuthSessionsRoute: ApiAuthSessionsRoute,
   ApiScriptureCollectionIdRoute: ApiScriptureCollectionIdRoute,
 }
 export const routeTree = rootRouteImport

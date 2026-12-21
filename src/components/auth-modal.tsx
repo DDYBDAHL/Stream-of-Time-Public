@@ -25,6 +25,7 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
   const user = useAuthStore((state) => state.user);
   const config = useAuthStore((state) => state.config);
   const pendingUserCount = useAuthStore((state) => state.pendingUserCount);
+  const activeSessionCount = useAuthStore((state) => state.activeSessionCount);
   const syncState = useAuthStore((state) => state.syncState);
   const lastSyncedAt = useAuthStore((state) => state.lastSyncedAt);
   const syncError = useAuthStore((state) => state.syncError);
@@ -33,6 +34,8 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
   const login = useAuthStore((state) => state.login);
   const register = useAuthStore((state) => state.register);
   const logout = useAuthStore((state) => state.logout);
+  const changePassword = useAuthStore((state) => state.changePassword);
+  const revokeOtherSessions = useAuthStore((state) => state.revokeOtherSessions);
   const syncNow = useAuthStore((state) => state.syncNow);
 
   const [mode, setMode] = useState<"login" | "register">(initialMode);
@@ -48,6 +51,13 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
     message: string;
   } | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [passwordFormOpen, setPasswordFormOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [securityBusy, setSecurityBusy] = useState(false);
+  const [securityError, setSecurityError] = useState<string | null>(null);
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
 
   const registrationAllowed = config.hasUsers === false || config.allowRegistration;
   const effectiveMode: "login" | "register" = registrationAllowed ? mode : "login";
@@ -111,6 +121,56 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
     }
   }
 
+  async function handleChangePassword(event: React.FormEvent) {
+    event.preventDefault();
+    setSecurityError(null);
+    setSecurityNotice(null);
+    if (newPassword !== confirmNewPassword) {
+      setSecurityError("New passwords do not match.");
+      return;
+    }
+    setSecurityBusy(true);
+    try {
+      const result = await changePassword(currentPassword, newPassword);
+      if (!result.ok) {
+        setSecurityError(result.error);
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setPasswordFormOpen(false);
+      const otherCount = Math.max(0, result.revokedSessions - 1);
+      setSecurityNotice(
+        otherCount > 0
+          ? `Password updated and ${otherCount} other session${otherCount === 1 ? "" : "s"} signed out.`
+          : "Password updated and this session was rotated.",
+      );
+    } finally {
+      setSecurityBusy(false);
+    }
+  }
+
+  async function handleRevokeOthers() {
+    setSecurityError(null);
+    setSecurityNotice(null);
+    setSecurityBusy(true);
+    try {
+      const result = await revokeOtherSessions();
+      if (!result.ok) {
+        setSecurityError(result.error);
+        return;
+      }
+      setSecurityNotice(
+        result.revoked > 0
+          ? `Signed out ${result.revoked} other device${result.revoked === 1 ? "" : "s"}.`
+          : "No other active sessions found.",
+      );
+    } finally {
+      setSecurityBusy(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-0 desk:items-center desk:p-4"
@@ -129,9 +189,9 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
         }
         data-auth-modal="true"
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-t-2xl border border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:rounded-2xl"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:rounded-2xl"
       >
-        <header className="flex items-center justify-between border-b border-border bg-chrome/70 px-4 py-3">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-chrome/95 px-4 py-3 backdrop-blur">
           <div className="flex items-center gap-2">
             <User className="size-4 text-accent" aria-hidden="true" />
             <h2 className="font-serif text-xl leading-tight">
@@ -225,17 +285,146 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
             ) : null}
 
             {user.authProvider !== "cloudflare" ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  await logout();
-                  onClose();
-                }}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-inset text-sm font-medium text-fg hover:bg-subtle/70"
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                Sign out
-              </button>
+              <>
+                <div className="space-y-2.5 rounded-xl border border-border bg-canvas/60 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
+                      <KeyRound className="size-3.5 text-accent" aria-hidden="true" />
+                      <span>Account Security</span>
+                    </div>
+                    <span className="text-[11px] text-fg-muted">
+                      {activeSessionCount === 1
+                        ? "1 active session"
+                        : `${Math.max(1, activeSessionCount)} active sessions`}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 desk:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={securityBusy}
+                      onClick={() => {
+                        setPasswordFormOpen((prev) => !prev);
+                        setSecurityError(null);
+                        setSecurityNotice(null);
+                      }}
+                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-fg hover:bg-inset disabled:opacity-50"
+                    >
+                      <KeyRound className="size-3.5" aria-hidden="true" />
+                      {passwordFormOpen ? "Cancel password" : "Change password"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={securityBusy || activeSessionCount <= 1}
+                      onClick={() => void handleRevokeOthers()}
+                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-fg hover:bg-inset disabled:opacity-50"
+                    >
+                      <LogOut className="size-3.5" aria-hidden="true" />
+                      Sign out other devices
+                    </button>
+                  </div>
+
+                  {passwordFormOpen ? (
+                    <form
+                      onSubmit={handleChangePassword}
+                      className="space-y-2.5 border-t border-border/70 pt-2.5"
+                    >
+                      <div>
+                        <label
+                          htmlFor="auth-current-password"
+                          className="block text-[11px] font-medium text-fg-soft"
+                        >
+                          Current password
+                        </label>
+                        <input
+                          id="auth-current-password"
+                          type="password"
+                          autoComplete="current-password"
+                          required
+                          value={currentPassword}
+                          onChange={(event) => setCurrentPassword(event.target.value)}
+                          className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-1.5 text-xs text-fg"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="auth-new-password"
+                          className="block text-[11px] font-medium text-fg-soft"
+                        >
+                          New password
+                        </label>
+                        <input
+                          id="auth-new-password"
+                          type="password"
+                          autoComplete="new-password"
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          value={newPassword}
+                          onChange={(event) => setNewPassword(event.target.value)}
+                          placeholder="At least 8 characters"
+                          className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-1.5 text-xs text-fg placeholder:text-fg-muted"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="auth-confirm-new-password"
+                          className="block text-[11px] font-medium text-fg-soft"
+                        >
+                          Confirm new password
+                        </label>
+                        <input
+                          id="auth-confirm-new-password"
+                          type="password"
+                          autoComplete="new-password"
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          value={confirmNewPassword}
+                          onChange={(event) => setConfirmNewPassword(event.target.value)}
+                          className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-1.5 text-xs text-fg"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={securityBusy}
+                        className="min-h-9 w-full rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-95 disabled:opacity-50"
+                      >
+                        {securityBusy ? "Updating password…" : "Update password"}
+                      </button>
+                    </form>
+                  ) : null}
+
+                  {securityError ? (
+                    <p
+                      role="alert"
+                      className="rounded-md border border-accent/40 bg-highlight/60 px-2.5 py-1.5 text-xs text-accent"
+                    >
+                      {securityError}
+                    </p>
+                  ) : null}
+                  {securityNotice ? (
+                    <p
+                      role="status"
+                      className="rounded-md border border-border bg-inset px-2.5 py-1.5 text-xs text-fg-soft"
+                    >
+                      {securityNotice}
+                    </p>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    onClose();
+                  }}
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-inset text-sm font-medium text-fg hover:bg-subtle/70"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  Sign out
+                </button>
+              </>
             ) : (
               <p className="text-xs text-fg-muted">
                 Signed in via Cloudflare Access. Notes, highlights, bookmarks, and reading place

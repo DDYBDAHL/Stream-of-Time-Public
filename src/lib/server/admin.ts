@@ -6,7 +6,13 @@ import type {
 } from "../ai-types.ts";
 import type { PublicUser, UserStatus } from "../auth-types.ts";
 import { parseStudyData } from "../study-data.ts";
-import { AuthError, hashPassword, logActivity, sanitizeUserStatus } from "./auth.ts";
+import {
+  AuthError,
+  hashPassword,
+  logActivity,
+  sanitizeUserStatus,
+  validatePasswordStrength,
+} from "./auth.ts";
 
 interface RawAdminUserRow {
   id: string;
@@ -136,7 +142,11 @@ export function listActivityLogs(
   const action = opts.action?.trim();
   if (action && action !== "all") {
     if (action === "auth") {
-      clauses.push("action IN ('login', 'register', 'logout')");
+      clauses.push(
+        "action IN ('login', 'register', 'logout', 'password_change', 'sessions_revoked_others')",
+      );
+    } else if (action === "security") {
+      clauses.push("action LIKE 'security_%'");
     } else if (action === "admin") {
       clauses.push("action LIKE 'admin_%'");
     } else {
@@ -325,10 +335,12 @@ export async function adminResetUserPassword(
   userId: string,
   newPassword: string,
 ): Promise<void> {
-  if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) {
-    throw new AuthError(400, "New password must be between 8 and 128 characters.");
-  }
   const target = getTargetUser(db, userId);
+  validatePasswordStrength(newPassword, {
+    username: target.username,
+    displayName: target.display_name,
+    email: target.email,
+  });
   const nextHash = await hashPassword(newPassword);
   const now = Date.now();
 

@@ -9,6 +9,7 @@ import {
   isHttpsRequest,
   jsonResponse,
   logActivity,
+  logSecurityEvent,
 } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { assertSameOriginForCookieAuth } from "@/lib/server/security";
@@ -18,9 +19,10 @@ export const Route = createFileRoute("/api/auth/logout")({
     handlers: {
       OPTIONS: ({ request }) => handleCorsPreflight(request),
       POST: ({ request }) => {
+        let db = null;
         try {
           assertSameOriginForCookieAuth(request, isHttpsRequest(request));
-          const db = getDb();
+          db = getDb();
           const user = authenticateRequest(db, request);
           const token = extractSessionToken(request);
           deleteSession(db, token);
@@ -44,6 +46,19 @@ export const Route = createFileRoute("/api/auth/logout")({
           );
         } catch (error) {
           if (error instanceof AuthError) {
+            if (error.code === "CSRF_BLOCKED") {
+              if (!db) {
+                try {
+                  db = getDb();
+                } catch {
+                  db = null;
+                }
+              }
+              logSecurityEvent(db, request, {
+                action: "security_csrf_blocked",
+                detail: "Blocked cross-site logout request",
+              });
+            }
             return jsonResponse(request, { error: error.message }, { status: error.status });
           }
           return jsonResponse(request, { error: "Could not sign out." }, { status: 500 });

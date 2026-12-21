@@ -9,6 +9,7 @@ import {
   CircleHelp,
   Cloud,
   CloudOff,
+  KeyRound,
   LogOut,
   MessageCircle,
   RefreshCw,
@@ -107,6 +108,7 @@ export function YouPane({
   const user = useAuthStore((state) => state.user);
   const config = useAuthStore((state) => state.config);
   const pendingUserCount = useAuthStore((state) => state.pendingUserCount);
+  const activeSessionCount = useAuthStore((state) => state.activeSessionCount);
   const syncState = useAuthStore((state) => state.syncState);
   const lastSyncedAt = useAuthStore((state) => state.lastSyncedAt);
   const syncError = useAuthStore((state) => state.syncError);
@@ -327,6 +329,26 @@ export function YouPane({
                         className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent-solid px-1.5 py-0.5 text-[10px] leading-none font-semibold text-on-accent"
                       >
                         {pendingUserCount}
+                      </span>
+                    ) : null}
+                  </span>
+                  <ChevronRight className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+
+              {user.authProvider !== "cloudflare" ? (
+                <button
+                  type="button"
+                  data-you-account-security="true"
+                  onClick={() => onOpenAuth("login")}
+                  className="flex min-h-9 w-full items-center justify-between rounded-lg border border-border bg-inset/60 px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <KeyRound className="size-3.5 text-accent" aria-hidden="true" />
+                    <span>Account security &amp; password</span>
+                    {activeSessionCount > 1 ? (
+                      <span className="inline-flex items-center rounded-full border border-border bg-surface px-1.5 py-0.5 text-[10px] leading-none font-semibold text-fg-muted">
+                        {activeSessionCount} devices
                       </span>
                     ) : null}
                   </span>

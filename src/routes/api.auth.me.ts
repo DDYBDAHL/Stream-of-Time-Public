@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   authenticateRequest,
   countPendingUsers,
+  countUserActiveSessions,
   getAuthServerConfig,
   handleCorsPreflight,
   jsonResponse,
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/api/auth/me")({
           const user = authenticateRequest(db, request);
           const config = getAuthServerConfig(db, { authenticated: Boolean(user) });
           const pendingUserCount = user?.role === "admin" ? countPendingUsers(db) : 0;
-          return jsonResponse(request, { user, config, pendingUserCount });
+          const activeSessionCount = user ? countUserActiveSessions(db, user.id) : 0;
+          return jsonResponse(request, { user, config, pendingUserCount, activeSessionCount });
         } catch (error) {
           const fallbackConfig = getAuthServerConfig(undefined, { authenticated: false });
           console.error(`[api/auth/me] Failed to open SQLite database at ${resolveDbPath()}:`, error);

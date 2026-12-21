@@ -70,6 +70,7 @@ interface AuthState {
   user: PublicUser | null;
   config: AuthServerConfig;
   pendingUserCount: number;
+  activeSessionCount: number;
   checked: boolean;
   syncState: SyncStatus;
   lastSyncedAt: number | null;
@@ -93,6 +94,13 @@ interface AuthState {
     | { ok: false; error: string; code?: string }
   >;
   logout: () => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<{ ok: true; revokedSessions: number } | { ok: false; error: string; code?: string }>;
+  revokeOtherSessions: () => Promise<
+    { ok: true; revoked: number; activeSessionCount: number } | { ok: false; error: string }
+  >;
   syncNow: () => Promise<void>;
   setServerUrl: (url: string) => void;
 }
@@ -184,6 +192,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   config: DEFAULT_CONFIG,
   pendingUserCount: 0,
+  activeSessionCount: 0,
   checked: false,
   syncState: "idle",
   lastSyncedAt: null,
@@ -200,6 +209,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user: null,
         config: { ...DEFAULT_CONFIG, accountsEnabled: false },
         pendingUserCount: 0,
+        activeSessionCount: 0,
         checked: true,
         syncState: "offline",
         serverError: null,
@@ -214,6 +224,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           user: null,
           config: { ...DEFAULT_CONFIG, accountsEnabled: false },
           pendingUserCount: 0,
+          activeSessionCount: 0,
           checked: true,
           syncState: "offline",
           serverError: null,
@@ -228,6 +239,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           user: null,
           config: { ...DEFAULT_CONFIG, accountsEnabled: false },
           pendingUserCount: 0,
+          activeSessionCount: 0,
           checked: true,
           syncState: isServerFailure ? "error" : "offline",
           serverError: isServerFailure
@@ -242,6 +254,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user?: PublicUser | null;
         config?: AuthServerConfig;
         pendingUserCount?: number;
+        activeSessionCount?: number;
       };
       const config = data.config ?? { ...DEFAULT_CONFIG, accountsEnabled: true };
       const user = data.user ?? null;
@@ -253,6 +266,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user,
         config,
         pendingUserCount: typeof data.pendingUserCount === "number" ? data.pendingUserCount : 0,
+        activeSessionCount:
+          user && typeof data.activeSessionCount === "number" ? data.activeSessionCount : 0,
         checked: true,
         syncState: "idle",
         syncError: null,
@@ -267,6 +282,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user: null,
         config: { ...DEFAULT_CONFIG, accountsEnabled: false },
         pendingUserCount: 0,
+        activeSessionCount: 0,
         checked: true,
         syncState: "offline",
         serverError: wasLocked ? "Offline — reconnect to the server to sign in." : null,
@@ -288,6 +304,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user?: PublicUser;
         token?: string;
         pendingUserCount?: number;
+        activeSessionCount?: number;
         config?: AuthServerConfig;
         error?: string;
         code?: string;
@@ -310,6 +327,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         config: nextConfig,
         pendingUserCount:
           typeof payload.pendingUserCount === "number" ? payload.pendingUserCount : 0,
+        activeSessionCount:
+          typeof payload.activeSessionCount === "number" ? payload.activeSessionCount : 1,
         checked: true,
         syncError: null,
         serverError: null,
@@ -337,6 +356,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user?: PublicUser;
         token?: string;
         pendingUserCount?: number;
+        activeSessionCount?: number;
         config?: AuthServerConfig;
         error?: string;
         code?: string;
@@ -346,6 +366,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({
           config: nextConfig,
           pendingUserCount: 0,
+          activeSessionCount: 0,
           checked: true,
           serverError: null,
         });
@@ -380,6 +401,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         config: nextConfig,
         pendingUserCount:
           typeof payload.pendingUserCount === "number" ? payload.pendingUserCount : 0,
+        activeSessionCount:
+          typeof payload.activeSessionCount === "number" ? payload.activeSessionCount : 1,
         checked: true,
         syncError: null,
         serverError: null,
@@ -406,10 +429,83 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({
       user: null,
       pendingUserCount: 0,
+      activeSessionCount: 0,
       syncState: "idle",
       lastSyncedAt: null,
       syncError: null,
     });
+  },
+
+  changePassword: async (currentPassword, newPassword) => {
+    const serverUrl = get().serverUrl;
+    try {
+      const res = await apiRequest("/api/auth/password", serverUrl, {
+        method: "POST",
+        body: { currentPassword, newPassword },
+      });
+      if (!res) {
+        return { ok: false, error: "Configure your server URL first." };
+      }
+      const payload = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        token?: string;
+        revokedSessions?: number;
+        activeSessionCount?: number;
+        error?: string;
+        code?: string;
+      };
+      if (!res.ok || !payload.ok) {
+        return {
+          ok: false,
+          error: payload.error || "Could not change password.",
+          code: payload.code,
+        };
+      }
+      if (isNativeCapacitor() && payload.token) {
+        writeStoredString(BEARER_TOKEN_KEY, payload.token);
+      }
+      set({
+        activeSessionCount:
+          typeof payload.activeSessionCount === "number" ? payload.activeSessionCount : 1,
+      });
+      return {
+        ok: true,
+        revokedSessions: typeof payload.revokedSessions === "number" ? payload.revokedSessions : 0,
+      };
+    } catch {
+      return { ok: false, error: "Could not reach the server." };
+    }
+  },
+
+  revokeOtherSessions: async () => {
+    const serverUrl = get().serverUrl;
+    try {
+      const res = await apiRequest("/api/auth/sessions", serverUrl, {
+        method: "DELETE",
+      });
+      if (!res) {
+        return { ok: false, error: "Configure your server URL first." };
+      }
+      const payload = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        revoked?: number;
+        activeSessionCount?: number;
+        error?: string;
+      };
+      if (!res.ok || !payload.ok) {
+        return { ok: false, error: payload.error || "Could not revoke other sessions." };
+      }
+      const activeSessionCount =
+        typeof payload.activeSessionCount === "number" ? payload.activeSessionCount : 1;
+      set({ activeSessionCount });
+      return {
+        ok: true,
+        revoked: typeof payload.revoked === "number" ? payload.revoked : 0,
+        activeSessionCount,
+      };
+    } catch {
+      return { ok: false, error: "Could not reach the server." };
+    }
   },
 
   syncNow: async () => {
@@ -436,10 +532,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       if (res.status === 401 || res.status === 403) {
+        clearPendingSyncTimers();
         writeStoredString(BEARER_TOKEN_KEY, "");
+        clearBibleCache();
+        clearQuranCache();
+        useStudyStore.getState().resetLocalState();
         set({
           user: null,
           pendingUserCount: 0,
+          activeSessionCount: 0,
           syncState: "error",
           syncError: "Your session expired. Sign in again to sync.",
         });
