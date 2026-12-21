@@ -9,18 +9,28 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/DDYBDAHL/Stream-of-Time-Public/issues</Support>
   <Project>https://github.com/DDYBDAHL/Stream-of-Time-Public</Project>
-  <TemplateURL>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/templates/stream-of-time.xml</TemplateURL>
+  <TemplateURL>https://raw.githubusercontent.com/DDYBDAHL/unraid-templates/main/templates/stream-of-time.xml</TemplateURL>
   <ReadMe>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/README.md</ReadMe>
-  <Overview>A self-hosted synchronological Bible and world history study chart (creation to the late 1800s) with public-domain Scripture translations (WEB, ASV, KJV), Quranic parallels (Talal Itani, Marmaduke Pickthall, and Tanzil Uthmani Arabic), personal accounts with multi-device note/highlight sync, installable iOS/Android PWA, and optional Admin Console integration for local AI (Ollama, LiteLLM, SearXNG). First registered user automatically becomes admin; data is stored in a single SQLite file under /app/data.</Overview>
+  <Overview>A self-hosted synchronological Bible and world history study chart (creation to the late 1800s) with public-domain Scripture translations (BSB, WEB, ASV, KJV), Quranic parallels, toggleable myths &amp; folklore, guided journeys, shareable deep links, personal accounts with multi-device sync, installable PWA, and optional local AI (Ollama, LiteLLM, SearXNG).</Overview>
+  <Description>Stream of Time puts a clickable, synchronological Bible and world history chart right beside an offline-first Scripture reader.
+
+Highlights:
+- Public-domain Bibles: Berean Standard Bible (BSB), World English Bible (WEB), American Standard Version 1901 (ASV), and King James Version (KJV).
+- Side-by-side Quran translations: Talal Itani, Marmaduke Pickthall, and Tanzil Uthmani Arabic, plus comparative parallel tabs on matching figures and events.
+- Toggleable World History and Myths, Epics &amp; Folklore layers (Gilgamesh, Homer, King Arthur, Beowulf, Norse Eddas, and more) with candid dating notes and a "Why These Dates?" Chronology Guide.
+- Six 1-minute Guided Journeys and shareable deep links for entries, comparisons, pinned years, passages, and tours.
+- Self-hosted SQLite accounts with admin approval queue, multi-device highlight/bookmark/note sync, Markdown export, installable iOS/Android PWA, and optional local AI/SearXNG integration.
+
+First registered user automatically becomes admin. All data is stored in a single SQLite file under /app/data.</Description>
   <Category>MediaApp:Books Productivity: Other:</Category>
-  <ExtraSearchTerms>bible quran scripture timeline history ussher study reader notes pwa</ExtraSearchTerms>
+  <ExtraSearchTerms>bible bsb web asv kjv quran scripture timeline history ussher folklore mythology study reader notes pwa</ExtraSearchTerms>
   <WebUI>http://[IP]:[PORT:8080]</WebUI>
   <Icon>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/public/icons/icon-512.png</Icon>
   <Screenshot>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/public/og.jpg</Screenshot>
   <Date>2026-12-21</Date>
   <MinVer>6.10</MinVer>
   <License>MIT</License>
-  <Changes>Initial public release with public-domain/openly licensed Scripture texts and Unraid Community Applications template.</Changes>
+  <Changes>2026-12-21: Added public-domain Berean Standard Bible (BSB), toggleable Myths/Epics/Folklore layer (12 entries), 11 biblical/first-century entries, 4 Quranic parallels, 14 world history/archaeology anchors, shareable deep links, 6 guided journeys, and the 'Why These Dates?' Chronology Guide.</Changes>
   <Config Name="WebUI" Target="8080" Default="8085" Mode="tcp" Description="HTTP port for the Stream of Time WebUI." Type="Port" Display="always" Required="true" Mask="false">8085</Config>
   <Config Name="Appdata" Target="/app/data" Default="/mnt/user/appdata/stream-of-time" Mode="rw" Description="Persistent storage for the SQLite database (accounts, approvals, settings, highlights, bookmarks, and notes)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/stream-of-time</Config>
   <Config Name="REQUIRE_LOGIN" Target="REQUIRE_LOGIN" Default="true" Mode="" Description="Require sign-in before accessing the reader, timeline, scripture API, or AI tools (true/false). Configurable live in Admin Console." Type="Variable" Display="always" Required="false" Mask="false">true</Config>

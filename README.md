@@ -18,7 +18,7 @@ npm run dev
 
 Stream of Time includes built-in SQLite accounts with admin approval, multi-device study sync, optional Cloudflare Access header support, optional local AI integration (Ollama, LiteLLM, SearXNG), and an installable iOS/Android PWA (`Add to Home Screen`).
 
-- **Unraid Community Applications template:** [`templates/stream-of-time.xml`](templates/stream-of-time.xml) (with repository profile [`ca_profile.xml`](ca_profile.xml)).
+- **Unraid Community Applications template repo:** [`DDYBDAHL/unraid-templates`](https://github.com/DDYBDAHL/unraid-templates) (mirrored in [`templates/stream-of-time.xml`](templates/stream-of-time.xml) and [`ca_profile.xml`](ca_profile.xml)).
 - **Container image:** `ghcr.io/ddybdahl/stream-of-time-public:latest`
 - **Full setup & hardening guide:** See [UNRAID.md](UNRAID.md) for Unraid installation, manual template XML installation, Cloudflare Tunnel / Proxy hardening, and account management.
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <CommunityApplications>
   <Profile>
-    Self-hosted applications maintained by DDYBDAHL, including Stream of Time — an offline-first synchronological Bible and world history study chart with public-domain Scripture translations (WEB, ASV, KJV), Quranic parallels (Talal Itani, Marmaduke Pickthall, and Tanzil Uthmani Arabic), personal study notes, multi-device sync, PWA support, and optional local AI integration (Ollama, LiteLLM, SearXNG). For support or bug reports, open an issue on GitHub.
+    Self-hosted applications maintained by DDYBDAHL, including Stream of Time — an offline-first synchronological Bible and world history study chart with public-domain Scripture translations (BSB, WEB, ASV, KJV), Quranic parallels (Talal Itani, Marmaduke Pickthall, and Tanzil Uthmani Arabic), toggleable myths, epics &amp; folklore, 1-minute guided journeys, shareable deep links, chronology guide, personal study notes, multi-device sync, PWA support, and optional local AI integration (Ollama, LiteLLM, SearXNG). For support or bug reports, open an issue on GitHub.
   </Profile>
   <Icon>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/public/icons/icon-512.png</Icon>
   <WebPage>https://github.com/DDYBDAHL/Stream-of-Time-Public</WebPage>
