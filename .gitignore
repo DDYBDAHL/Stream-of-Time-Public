@@ -13,7 +13,7 @@ dist-android/
 .env.*
 .node_modules.lock
 AGENTS.md
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
