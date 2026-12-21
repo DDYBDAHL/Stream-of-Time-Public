@@ -1,0 +1,471 @@
+@import "tailwindcss";
+@import "@fontsource/source-serif-4/400.css";
+@import "@fontsource/source-serif-4/600.css";
+@import "@fontsource/source-serif-4/700.css";
+@import "@fontsource/source-serif-4/400-italic.css";
+@import "@fontsource/source-sans-3/400.css";
+@import "@fontsource/source-sans-3/600.css";
+
+@theme inline {
+  --font-sans: "Source Sans 3", "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4", Palatino, "Palatino Linotype", serif;
+  --breakpoint-desk: 52.5rem;
+
+  --color-canvas: var(--bg-canvas);
+  --color-chrome: var(--bg-chrome);
+  --color-surface: var(--bg-surface);
+  --color-inset: var(--bg-inset);
+  --color-subtle: var(--bg-subtle);
+  --color-highlight: var(--bg-highlight);
+  --color-item: var(--bg-item);
+  --color-item-hover: var(--bg-item-hover);
+  --color-scrim: var(--bg-scrim);
+
+  --color-fg: var(--text-primary);
+  --color-fg-soft: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-fg-inverse: var(--text-inverse);
+  --color-on-accent: var(--text-on-accent);
+
+  --color-border: var(--border-default);
+  --color-border-strong: var(--border-strong);
+
+  --color-accent: var(--accent);
+  --color-accent-solid: var(--accent-solid);
+  --color-compare: var(--compare-accent);
+}
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: #f7f4eb;
+  --bg-chrome: #f4ead7;
+  --bg-surface: #fbf6ea;
+  --bg-inset: #f4ead7;
+  --bg-subtle: #e5d7bc;
+  --bg-highlight: #efe0b8;
+  --bg-item: rgba(251, 246, 234, 0.9);
+  --bg-item-hover: #fbf6ea;
+  --bg-scrim: rgba(28, 22, 18, 0.4);
+
+  --text-primary: #1c1612;
+  --text-secondary: #4a3f35;
+  --text-muted: #6f6256;
+  --text-inverse: #fbf6ea;
+  --text-on-accent: #fbf6ea;
+
+  --border-default: #d3c4ab;
+  --border-strong: #b8a485;
+
+  --accent: #7a2e24;
+  --accent-solid: #7a2e24;
+  --compare-accent: #1f5f8b;
+  --compare-highlight: rgba(31, 95, 139, 0.14);
+  --slice-line: color-mix(in srgb, var(--accent) 72%, transparent);
+  --slice-glow: color-mix(in srgb, var(--accent) 16%, transparent);
+  --hl-amber-bg: rgba(235, 179, 52, 0.24);
+  --hl-amber-border: #c58b12;
+  --hl-sage-bg: rgba(58, 148, 92, 0.2);
+  --hl-sage-border: #2a7a49;
+  --hl-sky-bg: rgba(52, 130, 206, 0.19);
+  --hl-sky-border: #2466a8;
+  --hl-rose-bg: rgba(204, 78, 92, 0.19);
+  --hl-rose-border: #a63744;
+
+  --stream-bar: #1a1614;
+  --ruler-tick-major: #1a1614;
+  --ruler-tick-minor: rgba(26, 22, 20, 0.45);
+  --grid-line: rgba(26, 22, 20, 0.07);
+  --canvas-sheen: rgba(255, 252, 245, 0.7);
+  --canvas-grain: rgba(74, 63, 53, 0.015);
+  --shadow-popover: 0 10px 25px -5px rgba(28, 22, 18, 0.14), 0 4px 10px -4px rgba(28, 22, 18, 0.08);
+
+  --band-fill-pct: 20%;
+  --band-ribbon-pct: 16%;
+  --band-ribbon-border-pct: 0%;
+  --band-ribbon-edge-pct: 45%;
+  --band-border-mix: 0%;
+  --band-stem-pct: 35%;
+  --band-bar-pct: 85%;
+  --band-era-pct: 20%;
+
+  --band-patriarchs-tint: #1f8a45;
+  --band-patriarchs-accent: #1f8a45;
+  --band-israel-tint: #1a73c7;
+  --band-israel-accent: #1a73c7;
+  --band-judah-tint: #d23b3b;
+  --band-judah-accent: #d23b3b;
+  --band-egypt-tint: #e2a30b;
+  --band-egypt-accent: #e2a30b;
+  --band-assyria-tint: #7b45c9;
+  --band-assyria-accent: #7b45c9;
+  --band-babylon-tint: #e06a12;
+  --band-babylon-accent: #e06a12;
+  --band-persia-tint: #14956a;
+  --band-persia-accent: #14956a;
+  --band-greece-tint: #2f6fe0;
+  --band-greece-accent: #2f6fe0;
+  --band-rome-tint: #c4253c;
+  --band-rome-accent: #c4253c;
+  --band-later-tint: #0e8c8c;
+  --band-later-accent: #0e8c8c;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #121417;
+  --bg-chrome: #16191e;
+  --bg-surface: #1a1d21;
+  --bg-inset: #22262e;
+  --bg-subtle: #292e38;
+  --bg-highlight: #2e291d;
+  --bg-item: rgba(26, 29, 33, 0.94);
+  --bg-item-hover: #242931;
+  --bg-scrim: rgba(0, 0, 0, 0.65);
+
+  --text-primary: #e6e4dd;
+  --text-secondary: #b9b6ad;
+  --text-muted: #939088;
+  --text-inverse: #121417;
+  --text-on-accent: #faf7f2;
+
+  --border-default: #2c313a;
+  --border-strong: #434b59;
+
+  --accent: #e08264;
+  --accent-solid: #a94435;
+  --compare-accent: #64b5e0;
+  --compare-highlight: rgba(100, 181, 224, 0.16);
+  --slice-line: color-mix(in srgb, var(--accent) 72%, transparent);
+  --slice-glow: color-mix(in srgb, var(--accent) 18%, transparent);
+  --hl-amber-bg: rgba(235, 179, 52, 0.2);
+  --hl-amber-border: #dfb04a;
+  --hl-sage-bg: rgba(78, 184, 115, 0.18);
+  --hl-sage-border: #4eb873;
+  --hl-sky-bg: rgba(86, 163, 232, 0.18);
+  --hl-sky-border: #56a3e8;
+  --hl-rose-bg: rgba(224, 107, 107, 0.19);
+  --hl-rose-border: #e06b6b;
+
+  --stream-bar: #2a303a;
+  --ruler-tick-major: #7b8494;
+  --ruler-tick-minor: rgba(230, 228, 221, 0.28);
+  --grid-line: rgba(230, 228, 221, 0.06);
+  --canvas-sheen: rgba(255, 255, 255, 0.015);
+  --canvas-grain: transparent;
+  --shadow-popover: 0 12px 28px -4px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+
+  --band-fill-pct: 12%;
+  --band-ribbon-pct: 8%;
+  --band-ribbon-border-pct: 28%;
+  --band-ribbon-edge-pct: 48%;
+  --band-border-mix: 30%;
+  --band-stem-pct: 42%;
+  --band-bar-pct: 90%;
+  --band-era-pct: 22%;
+
+  --band-patriarchs-tint: #4e9468;
+  --band-patriarchs-accent: #4eb873;
+  --band-israel-tint: #4e84b8;
+  --band-israel-accent: #56a3e8;
+  --band-judah-tint: #b05858;
+  --band-judah-accent: #e06b6b;
+  --band-egypt-tint: #b08e4a;
+  --band-egypt-accent: #dfb04a;
+  --band-assyria-tint: #8666b4;
+  --band-assyria-accent: #a782df;
+  --band-babylon-tint: #b27246;
+  --band-babylon-accent: #e38b4f;
+  --band-persia-tint: #44967c;
+  --band-persia-accent: #47be98;
+  --band-greece-tint: #567abc;
+  --band-greece-accent: #6b9df0;
+  --band-rome-tint: #ac5262;
+  --band-rome-accent: #de6478;
+  --band-later-tint: #428e90;
+  --band-later-accent: #4bb4b6;
+}
+
+:root[data-theme="darker"] {
+  color-scheme: dark;
+
+  --bg-canvas: #000000;
+  --bg-chrome: #000000;
+  --bg-surface: #0a0b0d;
+  --bg-inset: #13161c;
+  --bg-subtle: #1a1e26;
+  --bg-highlight: #241f14;
+  --bg-item: rgba(10, 11, 13, 0.95);
+  --bg-item-hover: #15181f;
+  --bg-scrim: rgba(0, 0, 0, 0.8);
+
+  --text-primary: #e6e4dd;
+  --text-secondary: #b5b2a8;
+  --text-muted: #8b8880;
+  --text-inverse: #000000;
+  --text-on-accent: #ffffff;
+
+  --border-default: #1e222a;
+  --border-strong: #323845;
+
+  --accent: #e88c6e;
+  --accent-solid: #b64a39;
+  --compare-accent: #70c2f0;
+  --compare-highlight: rgba(112, 194, 240, 0.18);
+  --slice-line: color-mix(in srgb, var(--accent) 75%, transparent);
+  --slice-glow: color-mix(in srgb, var(--accent) 20%, transparent);
+  --hl-amber-bg: rgba(229, 184, 84, 0.22);
+  --hl-amber-border: #e5b854;
+  --hl-sage-bg: rgba(86, 194, 123, 0.2);
+  --hl-sage-border: #56c27b;
+  --hl-sky-bg: rgba(96, 172, 240, 0.2);
+  --hl-sky-border: #60acf0;
+  --hl-rose-bg: rgba(232, 116, 116, 0.22);
+  --hl-rose-border: #e87474;
+
+  --stream-bar: #1a1e26;
+  --ruler-tick-major: #68707f;
+  --ruler-tick-minor: rgba(230, 228, 221, 0.24);
+  --grid-line: rgba(255, 255, 255, 0.06);
+  --canvas-sheen: transparent;
+  --canvas-grain: transparent;
+  --shadow-popover: 0 12px 32px -4px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+  --band-fill-pct: 10%;
+  --band-ribbon-pct: 8%;
+  --band-ribbon-border-pct: 26%;
+  --band-ribbon-edge-pct: 46%;
+  --band-border-mix: 26%;
+  --band-stem-pct: 40%;
+  --band-bar-pct: 92%;
+  --band-era-pct: 20%;
+
+  --band-patriarchs-tint: #488a60;
+  --band-patriarchs-accent: #56c27b;
+  --band-israel-tint: #487cae;
+  --band-israel-accent: #60acf0;
+  --band-judah-tint: #a65252;
+  --band-judah-accent: #e87474;
+  --band-egypt-tint: #a68644;
+  --band-egypt-accent: #e5b854;
+  --band-assyria-tint: #7e5eaa;
+  --band-assyria-accent: #b18ce8;
+  --band-babylon-tint: #a86a40;
+  --band-babylon-accent: #ea9458;
+  --band-persia-tint: #3e8c72;
+  --band-persia-accent: #50c7a1;
+  --band-greece-tint: #5072b2;
+  --band-greece-accent: #75a6f5;
+  --band-rome-tint: #a24c5c;
+  --band-rome-accent: #e66e82;
+  --band-later-tint: #3c8486;
+  --band-later-accent: #54bec0;
+}
+
+:root,
+[data-theme] {
+  --band-patriarchs-fill: color-mix(in srgb, var(--band-patriarchs-tint) var(--band-fill-pct), transparent);
+  --band-patriarchs-ribbon: color-mix(in srgb, var(--band-patriarchs-tint) var(--band-ribbon-pct), transparent);
+  --band-patriarchs-ribbon-border: color-mix(in srgb, var(--band-patriarchs-tint) var(--band-ribbon-border-pct), transparent);
+  --band-patriarchs-ribbon-edge: color-mix(in srgb, var(--band-patriarchs-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-patriarchs-border: color-mix(in srgb, var(--band-patriarchs-tint) var(--band-border-mix), var(--border-default));
+  --band-patriarchs-stem: color-mix(in srgb, var(--band-patriarchs-accent) var(--band-stem-pct), transparent);
+  --band-patriarchs-bar: color-mix(in srgb, var(--band-patriarchs-accent) var(--band-bar-pct), transparent);
+  --band-patriarchs-era: color-mix(in srgb, var(--band-patriarchs-accent) var(--band-era-pct), transparent);
+
+  --band-israel-fill: color-mix(in srgb, var(--band-israel-tint) var(--band-fill-pct), transparent);
+  --band-israel-ribbon: color-mix(in srgb, var(--band-israel-tint) var(--band-ribbon-pct), transparent);
+  --band-israel-ribbon-border: color-mix(in srgb, var(--band-israel-tint) var(--band-ribbon-border-pct), transparent);
+  --band-israel-ribbon-edge: color-mix(in srgb, var(--band-israel-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-israel-border: color-mix(in srgb, var(--band-israel-tint) var(--band-border-mix), var(--border-default));
+  --band-israel-stem: color-mix(in srgb, var(--band-israel-accent) var(--band-stem-pct), transparent);
+  --band-israel-bar: color-mix(in srgb, var(--band-israel-accent) var(--band-bar-pct), transparent);
+  --band-israel-era: color-mix(in srgb, var(--band-israel-accent) var(--band-era-pct), transparent);
+
+  --band-judah-fill: color-mix(in srgb, var(--band-judah-tint) var(--band-fill-pct), transparent);
+  --band-judah-ribbon: color-mix(in srgb, var(--band-judah-tint) var(--band-ribbon-pct), transparent);
+  --band-judah-ribbon-border: color-mix(in srgb, var(--band-judah-tint) var(--band-ribbon-border-pct), transparent);
+  --band-judah-ribbon-edge: color-mix(in srgb, var(--band-judah-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-judah-border: color-mix(in srgb, var(--band-judah-tint) var(--band-border-mix), var(--border-default));
+  --band-judah-stem: color-mix(in srgb, var(--band-judah-accent) var(--band-stem-pct), transparent);
+  --band-judah-bar: color-mix(in srgb, var(--band-judah-accent) var(--band-bar-pct), transparent);
+  --band-judah-era: color-mix(in srgb, var(--band-judah-accent) var(--band-era-pct), transparent);
+
+  --band-egypt-fill: color-mix(in srgb, var(--band-egypt-tint) var(--band-fill-pct), transparent);
+  --band-egypt-ribbon: color-mix(in srgb, var(--band-egypt-tint) var(--band-ribbon-pct), transparent);
+  --band-egypt-ribbon-border: color-mix(in srgb, var(--band-egypt-tint) var(--band-ribbon-border-pct), transparent);
+  --band-egypt-ribbon-edge: color-mix(in srgb, var(--band-egypt-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-egypt-border: color-mix(in srgb, var(--band-egypt-tint) var(--band-border-mix), var(--border-default));
+  --band-egypt-stem: color-mix(in srgb, var(--band-egypt-accent) var(--band-stem-pct), transparent);
+  --band-egypt-bar: color-mix(in srgb, var(--band-egypt-accent) var(--band-bar-pct), transparent);
+  --band-egypt-era: color-mix(in srgb, var(--band-egypt-accent) var(--band-era-pct), transparent);
+
+  --band-assyria-fill: color-mix(in srgb, var(--band-assyria-tint) var(--band-fill-pct), transparent);
+  --band-assyria-ribbon: color-mix(in srgb, var(--band-assyria-tint) var(--band-ribbon-pct), transparent);
+  --band-assyria-ribbon-border: color-mix(in srgb, var(--band-assyria-tint) var(--band-ribbon-border-pct), transparent);
+  --band-assyria-ribbon-edge: color-mix(in srgb, var(--band-assyria-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-assyria-border: color-mix(in srgb, var(--band-assyria-tint) var(--band-border-mix), var(--border-default));
+  --band-assyria-stem: color-mix(in srgb, var(--band-assyria-accent) var(--band-stem-pct), transparent);
+  --band-assyria-bar: color-mix(in srgb, var(--band-assyria-accent) var(--band-bar-pct), transparent);
+  --band-assyria-era: color-mix(in srgb, var(--band-assyria-accent) var(--band-era-pct), transparent);
+
+  --band-babylon-fill: color-mix(in srgb, var(--band-babylon-tint) var(--band-fill-pct), transparent);
+  --band-babylon-ribbon: color-mix(in srgb, var(--band-babylon-tint) var(--band-ribbon-pct), transparent);
+  --band-babylon-ribbon-border: color-mix(in srgb, var(--band-babylon-tint) var(--band-ribbon-border-pct), transparent);
+  --band-babylon-ribbon-edge: color-mix(in srgb, var(--band-babylon-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-babylon-border: color-mix(in srgb, var(--band-babylon-tint) var(--band-border-mix), var(--border-default));
+  --band-babylon-stem: color-mix(in srgb, var(--band-babylon-accent) var(--band-stem-pct), transparent);
+  --band-babylon-bar: color-mix(in srgb, var(--band-babylon-accent) var(--band-bar-pct), transparent);
+  --band-babylon-era: color-mix(in srgb, var(--band-babylon-accent) var(--band-era-pct), transparent);
+
+  --band-persia-fill: color-mix(in srgb, var(--band-persia-tint) var(--band-fill-pct), transparent);
+  --band-persia-ribbon: color-mix(in srgb, var(--band-persia-tint) var(--band-ribbon-pct), transparent);
+  --band-persia-ribbon-border: color-mix(in srgb, var(--band-persia-tint) var(--band-ribbon-border-pct), transparent);
+  --band-persia-ribbon-edge: color-mix(in srgb, var(--band-persia-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-persia-border: color-mix(in srgb, var(--band-persia-tint) var(--band-border-mix), var(--border-default));
+  --band-persia-stem: color-mix(in srgb, var(--band-persia-accent) var(--band-stem-pct), transparent);
+  --band-persia-bar: color-mix(in srgb, var(--band-persia-accent) var(--band-bar-pct), transparent);
+  --band-persia-era: color-mix(in srgb, var(--band-persia-accent) var(--band-era-pct), transparent);
+
+  --band-greece-fill: color-mix(in srgb, var(--band-greece-tint) var(--band-fill-pct), transparent);
+  --band-greece-ribbon: color-mix(in srgb, var(--band-greece-tint) var(--band-ribbon-pct), transparent);
+  --band-greece-ribbon-border: color-mix(in srgb, var(--band-greece-tint) var(--band-ribbon-border-pct), transparent);
+  --band-greece-ribbon-edge: color-mix(in srgb, var(--band-greece-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-greece-border: color-mix(in srgb, var(--band-greece-tint) var(--band-border-mix), var(--border-default));
+  --band-greece-stem: color-mix(in srgb, var(--band-greece-accent) var(--band-stem-pct), transparent);
+  --band-greece-bar: color-mix(in srgb, var(--band-greece-accent) var(--band-bar-pct), transparent);
+  --band-greece-era: color-mix(in srgb, var(--band-greece-accent) var(--band-era-pct), transparent);
+
+  --band-rome-fill: color-mix(in srgb, var(--band-rome-tint) var(--band-fill-pct), transparent);
+  --band-rome-ribbon: color-mix(in srgb, var(--band-rome-tint) var(--band-ribbon-pct), transparent);
+  --band-rome-ribbon-border: color-mix(in srgb, var(--band-rome-tint) var(--band-ribbon-border-pct), transparent);
+  --band-rome-ribbon-edge: color-mix(in srgb, var(--band-rome-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-rome-border: color-mix(in srgb, var(--band-rome-tint) var(--band-border-mix), var(--border-default));
+  --band-rome-stem: color-mix(in srgb, var(--band-rome-accent) var(--band-stem-pct), transparent);
+  --band-rome-bar: color-mix(in srgb, var(--band-rome-accent) var(--band-bar-pct), transparent);
+  --band-rome-era: color-mix(in srgb, var(--band-rome-accent) var(--band-era-pct), transparent);
+
+  --band-later-fill: color-mix(in srgb, var(--band-later-tint) var(--band-fill-pct), transparent);
+  --band-later-ribbon: color-mix(in srgb, var(--band-later-tint) var(--band-ribbon-pct), transparent);
+  --band-later-ribbon-border: color-mix(in srgb, var(--band-later-tint) var(--band-ribbon-border-pct), transparent);
+  --band-later-ribbon-edge: color-mix(in srgb, var(--band-later-tint) var(--band-ribbon-edge-pct), transparent);
+  --band-later-border: color-mix(in srgb, var(--band-later-tint) var(--band-border-mix), var(--border-default));
+  --band-later-stem: color-mix(in srgb, var(--band-later-accent) var(--band-stem-pct), transparent);
+  --band-later-bar: color-mix(in srgb, var(--band-later-accent) var(--band-bar-pct), transparent);
+  --band-later-era: color-mix(in srgb, var(--band-later-accent) var(--band-era-pct), transparent);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+  }
+
+  button,
+  [role="button"],
+  select,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--bg-highlight);
+    color: var(--text-primary);
+  }
+}
+
+.timeline-canvas {
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(180deg, var(--canvas-sheen), transparent 5rem),
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--canvas-grain) 3px
+    );
+}
+
+.map-stage {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.swimlane-row {
+  transition: height 200ms ease-out;
+}
+
+.swimlane-label {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    height 200ms ease-out,
+    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.split-handle {
+  width: 0.55rem;
+  background: var(--bg-subtle);
+  position: relative;
+}
+
+.split-handle::after {
+  content: "";
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  left: 50%;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transform: translateX(-50%);
+}
+
+.font-arabic {
+  font-family: "Amiri", "Scheherazade New", "Traditional Arabic", "Geeza Pro", "Noto Naskh Arabic", serif;
+  line-height: 2;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+@media (pointer: coarse) {
+  .verse-touch-target {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

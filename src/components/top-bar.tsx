@@ -1,0 +1,478 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  BookMarked,
+  BookOpen,
+  Bookmark,
+  CircleHelp,
+  CloudOff,
+  Columns2,
+  History,
+  Map,
+  MapPin,
+  Search,
+  Shield,
+  User,
+} from "lucide-react";
+import { AdminModal } from "@/components/admin-modal";
+import { AskToggleButton } from "@/components/ask-panel";
+import { AuthModal } from "@/components/auth-modal";
+import { StudyDrawer } from "@/components/study-drawer";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { useAuthStore } from "@/lib/auth-store";
+import { countStudyItems } from "@/lib/study-data";
+import { useStudyStore } from "@/lib/study-store";
+import { TRANSLATIONS, type TranslationId } from "@/lib/bible/load";
+import { QURAN_TRANSLATIONS, type QuranTranslationId } from "@/lib/quran/load";
+import { searchChart } from "@/lib/search";
+import { useStream } from "@/lib/store";
+import type { ViewMode } from "@/lib/prefs";
+
+function AccountButton() {
+  const [open, setOpen] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const config = useAuthStore((state) => state.config);
+  const syncState = useAuthStore((state) => state.syncState);
+  const serverError = useAuthStore((state) => state.serverError);
+
+  if (!config.accountsEnabled && !user && !serverError) return null;
+
+  const isServerError = !user && !config.accountsEnabled && Boolean(serverError);
+
+  return (
+    <>
+      <button
+        type="button"
+        data-account-toggle="true"
+        aria-expanded={open}
+        aria-label={
+          user
+            ? `Account (${user.displayName})`
+            : isServerError
+              ? "Account server error"
+              : "Sign in or create account"
+        }
+        title={
+          user
+            ? `${user.displayName} (@${user.username})`
+            : isServerError
+              ? (serverError ?? "Account server error")
+              : "Sign in to sync study notes"
+        }
+        onClick={() => setOpen(true)}
+        className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+          open
+            ? "border-accent bg-highlight text-accent"
+            : "border-border bg-surface text-fg hover:bg-inset"
+        }`}
+      >
+        {user ? (
+          <>
+            <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-solid font-serif text-xs font-semibold text-on-accent uppercase">
+              {(user.displayName || user.username).slice(0, 1)}
+            </span>
+            <span className="hidden max-w-24 truncate xl:inline">{user.displayName}</span>
+            {syncState === "synced" ? (
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-accent"
+              />
+            ) : null}
+          </>
+        ) : isServerError ? (
+          <>
+            <CloudOff className="size-4 shrink-0 text-accent" aria-hidden="true" />
+            <span className="hidden desk:inline">Sync error</span>
+          </>
+        ) : (
+          <>
+            <User className="size-4 shrink-0" aria-hidden="true" />
+            <span className="hidden desk:inline">Sign in</span>
+          </>
+        )}
+      </button>
+      {open ? <AuthModal onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function AdminButton() {
+  const [open, setOpen] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const pendingUserCount = useAuthStore((state) => state.pendingUserCount);
+  if (user?.role !== "admin") return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        data-admin-toggle="true"
+        aria-expanded={open}
+        aria-label={
+          pendingUserCount > 0
+            ? `Open Admin Console (${pendingUserCount} pending approvals)`
+            : "Open Admin Console"
+        }
+        title="Admin Console"
+        onClick={() => setOpen(true)}
+        className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+          open
+            ? "border-accent bg-highlight text-accent"
+            : "border-border bg-surface text-fg hover:bg-inset"
+        }`}
+      >
+        <Shield className="size-4 shrink-0 text-accent" aria-hidden="true" />
+        <span className="hidden xl:inline">Admin</span>
+        {pendingUserCount > 0 ? (
+          <span
+            data-admin-pending-count="true"
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent-solid px-1.5 py-0.5 text-[11px] leading-none font-semibold text-on-accent"
+          >
+            {pendingUserCount}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <AdminModal
+          initialTab={pendingUserCount > 0 ? "users" : "ai"}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function StudyDrawerButton() {
+  const [open, setOpen] = useState(false);
+  const studyData = useStudyStore((state) => state.data);
+  const itemCount = useMemo(() => countStudyItems(studyData), [studyData]);
+
+  return (
+    <>
+      <button
+        type="button"
+        data-study-toggle="true"
+        aria-expanded={open}
+        aria-label={
+          itemCount > 0 ? `Study notes and bookmarks (${itemCount})` : "Study notes and bookmarks"
+        }
+        onClick={() => setOpen(true)}
+        className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+          open
+            ? "border-accent bg-highlight text-accent"
+            : "border-border bg-surface text-fg hover:bg-inset"
+        }`}
+      >
+        <Bookmark className="size-4 shrink-0" aria-hidden="true" />
+        <span className="hidden desk:inline">Study</span>
+        {itemCount > 0 ? (
+          <span
+            data-study-count="true"
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] leading-none font-semibold text-fg-inverse"
+          >
+            {itemCount}
+          </span>
+        ) : null}
+      </button>
+      {open ? <StudyDrawer onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+const ERAS: { label: string; year: number; zoom?: number }[] = [
+  { label: "Creation", year: -4004 },
+  { label: "Flood", year: -2348 },
+  { label: "Abraham", year: -1996 },
+  { label: "Exodus", year: -1491 },
+  { label: "Judges", year: -1250, zoom: 2.4 },
+  { label: "Monarchy", year: -1055 },
+  { label: "Divided kingdom", year: -860, zoom: 3.2 },
+  { label: "Exile", year: -588, zoom: 3.2 },
+  { label: "Greece", year: -490 },
+  { label: "Gospels", year: -5 },
+  { label: "Early church", year: 33 },
+  { label: "Crusades", year: 1095 },
+  { label: "Reformation", year: 1517 },
+  { label: "Awakening", year: 1741 },
+  { label: "1800s", year: 1800 },
+];
+
+const MODES: { id: ViewMode; label: string; quranLabel?: string; icon: typeof Map }[] = [
+  { id: "map", label: "Map only", icon: Map },
+  { id: "split", label: "Split", icon: Columns2 },
+  { id: "bible", label: "Bible only", quranLabel: "Text only", icon: BookOpen },
+];
+
+export function TopBar() {
+  const search = useStream((state) => state.search);
+  const searchOpen = useStream((state) => state.searchOpen);
+  const setSearch = useStream((state) => state.setSearch);
+  const setSearchOpen = useStream((state) => state.setSearchOpen);
+  const translation = useStream((state) => state.translation);
+  const setTranslation = useStream((state) => state.setTranslation);
+  const quranOpen = useStream((state) => state.quranOpen);
+  const quranTranslation = useStream((state) => state.quranTranslation);
+  const setQuranTranslation = useStream((state) => state.setQuranTranslation);
+  const openQuranPassage = useStream((state) => state.openQuranPassage);
+  const mode = useStream((state) => state.mode);
+  const setMode = useStream((state) => state.setMode);
+  const selectRecord = useStream((state) => state.selectRecord);
+  const openPassage = useStream((state) => state.openPassage);
+  const jumpToYear = useStream((state) => state.jumpToYear);
+  const recentSpots = useStream((state) => state.recentSpots);
+  const jumpToRecentSpot = useStream((state) => state.jumpToRecentSpot);
+  const clearRecentSpots = useStream((state) => state.clearRecentSpots);
+  const welcomeOpen = useStream((state) => state.welcomeOpen);
+  const openWelcome = useStream((state) => state.openWelcome);
+  const [active, setActive] = useState(0);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const searchWrapperRef = useRef<HTMLDivElement>(null);
+  const hits = useMemo(() => searchChart(search), [search]);
+
+  useEffect(() => {
+    const onFocusSearch = () => inputRef.current?.focus();
+    window.addEventListener("stream-focus-search", onFocusSearch);
+    return () => window.removeEventListener("stream-focus-search", onFocusSearch);
+  }, []);
+
+  useEffect(() => {
+    if (!searchFocused && !searchOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (searchWrapperRef.current && !searchWrapperRef.current.contains(event.target as Node)) {
+        setSearchFocused(false);
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [searchFocused, searchOpen, setSearchOpen]);
+
+  useEffect(() => {
+    setActive(0);
+  }, [search]);
+
+  function choose(index: number) {
+    const hit = hits[index];
+    if (!hit) return;
+    if (hit.kind === "passage" && hit.bookIndex != null && hit.chapter != null) {
+      openPassage(hit.bookIndex, hit.chapter, hit.verse ?? null, { pan: true });
+    } else if (hit.kind === "quran-passage" && hit.surah != null) {
+      openQuranPassage(hit.surah, hit.ayahStart ?? null, hit.ayahEnd ?? null);
+    } else if (hit.kind === "year" && hit.year != null) {
+      jumpToYear(hit.year, undefined, hit.title);
+    } else if (hit.recordId) {
+      selectRecord(hit.recordId);
+    }
+    setSearchOpen(false);
+    setSearchFocused(false);
+  }
+
+  return (
+    <header className="z-40 border-b border-border bg-chrome">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+        <div className="mr-1 min-w-32">
+          <h1 className="font-serif text-xl leading-none text-fg">Stream of Time</h1>
+          <p className="mt-1 hidden text-xs text-fg-muted desk:block">Ussher / Hebrew-text tradition</p>
+        </div>
+        <div ref={searchWrapperRef} className="relative min-w-48 flex-1">
+          <label className="sr-only" htmlFor="chart-search">
+            Search names, nations, dates, and events
+          </label>
+          <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-fg-muted" aria-hidden="true" />
+          <input
+            id="chart-search"
+            ref={inputRef}
+            value={search}
+            role="combobox"
+            aria-expanded={(searchOpen && hits.length > 0) || (searchFocused && search.trim().length < 2 && recentSpots.length > 0)}
+            aria-controls="chart-search-list"
+            aria-autocomplete="list"
+            placeholder="Search names, dates, passages"
+            className="w-full rounded-md border border-border bg-surface py-2 pr-3 pl-9 text-sm text-fg placeholder:text-fg-muted"
+            onChange={(event) => setSearch(event.target.value)}
+            onFocus={() => {
+              setSearchFocused(true);
+              if (search.trim().length >= 2) setSearchOpen(true);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setActive((value) => Math.min(value + 1, Math.max(hits.length - 1, 0)));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setActive((value) => Math.max(value - 1, 0));
+              } else if (event.key === "Enter") {
+                event.preventDefault();
+                choose(active);
+              } else if (event.key === "Escape") {
+                setSearchOpen(false);
+                setSearchFocused(false);
+              }
+            }}
+          />
+          {searchOpen && hits.length > 0 ? (
+            <ul id="chart-search-list" role="listbox" className="absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-md border border-border bg-surface shadow-[var(--shadow-popover)]">
+              {hits.map((hit, index) => (
+                <li key={hit.id} role="option" aria-selected={index === active}>
+                  <button
+                    type="button"
+                    className={`block w-full px-3 py-2 text-left text-fg ${index === active ? "bg-highlight" : "hover:bg-inset"}`}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => choose(index)}
+                  >
+                    <span className="block text-sm font-semibold">{hit.title}</span>
+                    <span className="block text-xs text-fg-muted">{hit.detail}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : searchOpen && search.trim().length >= 2 ? (
+            <p className="absolute top-full right-0 left-0 z-50 mt-1 rounded-md border border-border bg-surface px-3 py-3 text-sm text-fg-muted shadow-[var(--shadow-popover)]">
+              Nothing on the chart matches that.
+            </p>
+          ) : searchFocused && recentSpots.length > 0 ? (
+            <div
+              data-recent-spots="true"
+              className="absolute top-full right-0 left-0 z-50 mt-1 rounded-md border border-border bg-surface p-2.5 text-fg shadow-[var(--shadow-popover)]"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                  <History className="size-3.5" aria-hidden="true" />
+                  Recent spots
+                </span>
+                <button
+                  type="button"
+                  onClick={() => clearRecentSpots()}
+                  className="text-xs text-fg-muted hover:text-fg"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {recentSpots.map((spot) => (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    data-recent-spot-chip={spot.kind}
+                    onClick={() => {
+                      jumpToRecentSpot(spot);
+                      setSearchFocused(false);
+                      setSearchOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-inset px-2.5 py-1 text-xs text-fg hover:bg-subtle/70"
+                  >
+                    {spot.kind === "bible" ? (
+                      <BookOpen className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                    ) : spot.kind === "quran" ? (
+                      <BookMarked className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                    ) : (
+                      <MapPin className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                    )}
+                    <span className="font-medium">{spot.label}</span>
+                    {spot.sublabel ? (
+                      <span className="text-[11px] text-fg-muted">· {spot.sublabel}</span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <label className="sr-only" htmlFor="translation">
+          Translation
+        </label>
+        <select
+          id="translation"
+          value={translation}
+          onChange={(event) => setTranslation(event.target.value as TranslationId)}
+          className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
+        >
+          {TRANSLATIONS.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="quran-translation">
+          Quran translation
+        </label>
+        <select
+          id="quran-translation"
+          value={quranOpen ? quranTranslation : "OFF"}
+          onChange={(event) => setQuranTranslation(event.target.value as QuranTranslationId | "OFF")}
+          className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
+        >
+          <option value="OFF">Quran: Off</option>
+          {QURAN_TRANSLATIONS.map((item) => (
+            <option key={item.id} value={item.id}>
+              Quran: {item.shortLabel}
+            </option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="era-jump">
+          Jump to an era
+        </label>
+        <select
+          id="era-jump"
+          value=""
+          onChange={(event) => {
+            if (!event.target.value) return;
+            const era = ERAS.find((item) => String(item.year) === event.target.value);
+            if (!era) return;
+            jumpToYear(era.year, era.zoom, era.label);
+          }}
+          className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
+        >
+          <option value="">Jump to era</option>
+          {ERAS.map((era) => (
+            <option key={era.label} value={era.year}>
+              {era.label}
+            </option>
+          ))}
+        </select>
+        <AskToggleButton />
+        <StudyDrawerButton />
+        <ThemeSwitcher />
+        <AccountButton />
+        <AdminButton />
+        <button
+          type="button"
+          data-about-toggle="true"
+          aria-expanded={welcomeOpen}
+          aria-label="About Stream of Time"
+          title="About Stream of Time"
+          onClick={() => openWelcome()}
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+            welcomeOpen
+              ? "border-accent bg-highlight text-accent"
+              : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
+          }`}
+        >
+          <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
+          <span className="hidden 2xl:inline">About</span>
+        </button>
+        <div role="radiogroup" aria-label="Layout" className="flex rounded-md border border-border bg-surface p-0.5">
+          {MODES.map((item) => {
+            const Icon = item.icon;
+            const checked = mode === item.id;
+            const text = quranOpen && item.quranLabel ? item.quranLabel : item.label;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                className={`inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm transition-colors ${checked ? "bg-fg text-fg-inverse" : "text-fg hover:bg-inset"}`}
+                onClick={() => setMode(item.id)}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                <span className="hidden desk:inline">{text}</span>
+                <span className="sr-only desk:hidden">{text}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </header>
+  );
+}

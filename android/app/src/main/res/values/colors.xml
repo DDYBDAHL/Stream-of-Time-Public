@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#7A2E24</color>
+    <color name="colorPrimaryDark">#E5D7BC</color>
+    <color name="colorAccent">#7A2E24</color>
+    <color name="stream_parchment">#F4EAD7</color>
+</resources>

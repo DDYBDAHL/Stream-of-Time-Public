@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Stream of Time</string>
+    <string name="title_activity_main">Stream of Time</string>
+    <string name="package_name">com.streamoftime.app</string>
+    <string name="custom_url_scheme">com.streamoftime.app</string>
+</resources>

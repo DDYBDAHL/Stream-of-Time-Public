@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" class="antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Stream of Time</title>
+    <meta name="theme-color" content="#f4ead7" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var v = localStorage.getItem("stream-of-time-theme");
+          var t =
+            v === "light" || v === "dark" || v === "darker"
+              ? v
+              : window.matchMedia &&
+                  window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          document.documentElement.dataset.theme = t;
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m)
+            m.setAttribute(
+              "content",
+              t === "darker" ? "#000000" : t === "dark" ? "#121417" : "#f4ead7",
+            );
+        } catch (e) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/android/main.tsx"></script>
+  </body>
+</html>

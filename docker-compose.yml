@@ -1,0 +1,42 @@
+services:
+  app:
+    build:
+      context: .
+    container_name: stream-of-time
+    restart: unless-stopped
+    ports:
+      # Use "127.0.0.1:${PORT:-8080}:8080" if only a same-host reverse proxy should reach this port
+      - "${PORT:-8080}:8080"
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data:/app/data
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8080
+      DATA_DIR: /app/data
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      REQUIRE_LOGIN: "${REQUIRE_LOGIN:-true}"
+      REQUIRE_APPROVAL: "${REQUIRE_APPROVAL:-true}"
+      ALLOW_REGISTRATION: "${ALLOW_REGISTRATION:-true}"
+      INVITE_CODE: "${INVITE_CODE:-}"
+      TRUST_CF_ACCESS: "${TRUST_CF_ACCESS:-false}"
+      TRUST_CF_HEADERS: "${TRUST_CF_HEADERS:-false}"
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      FORCE_SECURE_COOKIES: "${FORCE_SECURE_COOKIES:-false}"
+      AI_ALLOWED_HOSTS: "${AI_ALLOWED_HOSTS:-}"
+      AI_ENABLED: "${AI_ENABLED:-}"
+      AI_PROVIDER: "${AI_PROVIDER:-}"
+      AI_BASE_URL: "${AI_BASE_URL:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      AI_THINKING: "${AI_THINKING:-}"
+      AI_MAX_TOKENS: "${AI_MAX_TOKENS:-1024}"
+      AI_SECONDARY_PROVIDER: "${AI_SECONDARY_PROVIDER:-}"
+      AI_SECONDARY_BASE_URL: "${AI_SECONDARY_BASE_URL:-}"
+      AI_SECONDARY_MODEL: "${AI_SECONDARY_MODEL:-}"
+      AI_SECONDARY_API_KEY: "${AI_SECONDARY_API_KEY:-}"
+      AI_ALLOW_ENDPOINT_SWITCH: "${AI_ALLOW_ENDPOINT_SWITCH:-false}"
+      AI_SEARXNG_URL: "${AI_SEARXNG_URL:-}"
+      AI_REQUIRE_AUTH: "${AI_REQUIRE_AUTH:-true}"

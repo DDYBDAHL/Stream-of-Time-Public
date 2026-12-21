@@ -1,0 +1,747 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  BookMarked,
+  BookOpen,
+  Check,
+  Compass,
+  Link2,
+  MapPin,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
+import { recordById } from "@/data/timeline";
+import { parseRef } from "@/lib/refs";
+import { searchChart } from "@/lib/search";
+import { useStream } from "@/lib/store";
+import {
+  deriveNoteTitle,
+  formatStudyNoteReference,
+  formatStudyTargetTitle,
+  parseStudyKey,
+  sanitizeNoteTitle,
+  sanitizeStudyNoteReference,
+  type StudyNoteReference,
+  type StudyTarget,
+} from "@/lib/study-data";
+import { useStudyStore } from "@/lib/study-store";
+
+export interface NoteEditorProps {
+  presentation: "inline" | "fullscreen";
+  onNavigateReference?: (ref: StudyNoteReference) => void;
+  onViewOnTimeline?: (ref: StudyNoteReference) => void;
+  onStatusMessage?: (msg: { ok: boolean; text: string }) => void;
+}
+
+interface ReferenceMatch {
+  id: string;
+  label: string;
+  detail: string;
+  ref: StudyNoteReference;
+}
+
+function refIdentityKey(ref: StudyNoteReference): string {
+  if (ref.kind === "bible") {
+    return `bible:${ref.bookIndex}:${ref.chapter}:${ref.verse ?? ""}:${ref.verseEnd ?? ""}`;
+  }
+  if (ref.kind === "quran") {
+    return `quran:${ref.surah}:${ref.ayah ?? ""}:${ref.ayahEnd ?? ""}`;
+  }
+  if (ref.kind === "record") {
+    return `record:${ref.recordId}`;
+  }
+  return `year:${ref.year}:${ref.label ?? ""}`;
+}
+
+function targetToReference(target: StudyTarget | null): StudyNoteReference | null {
+  if (!target) return null;
+  if (target.kind === "bible" && target.bookIndex != null && target.chapter != null) {
+    return {
+      kind: "bible",
+      bookIndex: target.bookIndex,
+      chapter: target.chapter,
+      ...(target.verse != null ? { verse: target.verse } : {}),
+    };
+  }
+  if (target.kind === "quran" && target.surah != null) {
+    return {
+      kind: "quran",
+      surah: target.surah,
+      ...(target.ayah != null ? { ayah: target.ayah } : {}),
+    };
+  }
+  if (target.kind === "record" && target.recordId) {
+    return {
+      kind: "record",
+      recordId: target.recordId,
+    };
+  }
+  return null;
+}
+
+function buildReferenceMatches(query: string): ReferenceMatch[] {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  const matches: ReferenceMatch[] = [];
+  const seen = new Set<string>();
+
+  const pushMatch = (id: string, detail: string, rawRef: StudyNoteReference) => {
+    const valid = sanitizeStudyNoteReference(rawRef);
+    if (!valid) return;
+    const identity = refIdentityKey(valid);
+    if (seen.has(identity)) return;
+    seen.add(identity);
+    matches.push({
+      id,
+      label: formatStudyNoteReference(valid),
+      detail,
+      ref: valid,
+    });
+  };
+
+  const directBible = parseRef(trimmed);
+  if (directBible) {
+    pushMatch("direct-bible", "Bible passage", {
+      kind: "bible",
+      bookIndex: directBible.bookIndex,
+      chapter: directBible.chapter,
+      ...(directBible.verseStart != null ? { verse: directBible.verseStart } : {}),
+      ...(directBible.verseEnd != null ? { verseEnd: directBible.verseEnd } : {}),
+    });
+  }
+
+  for (const hit of searchChart(trimmed)) {
+    if (hit.kind === "passage" && hit.bookIndex != null && hit.chapter != null) {
+      pushMatch(hit.id, hit.detail, {
+        kind: "bible",
+        bookIndex: hit.bookIndex,
+        chapter: hit.chapter,
+        ...(hit.verse != null ? { verse: hit.verse } : {}),
+      });
+    } else if (hit.kind === "quran-passage" && hit.surah != null) {
+      pushMatch(hit.id, hit.detail, {
+        kind: "quran",
+        surah: hit.surah,
+        ...(hit.ayahStart != null ? { ayah: hit.ayahStart } : {}),
+        ...(hit.ayahEnd != null ? { ayahEnd: hit.ayahEnd } : {}),
+      });
+    } else if (hit.kind === "record" && hit.recordId) {
+      pushMatch(hit.id, hit.detail, {
+        kind: "record",
+        recordId: hit.recordId,
+      });
+    } else if (hit.kind === "year" && hit.year != null) {
+      pushMatch(hit.id, hit.detail, {
+        kind: "year",
+        year: hit.year,
+      });
+    }
+    if (matches.length >= 10) break;
+  }
+
+  return matches.slice(0, 10);
+}
+
+function ReferenceIcon({ kind }: { kind: StudyNoteReference["kind"] }) {
+  if (kind === "bible") return <BookOpen className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "quran") return <BookMarked className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "record") return <MapPin className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
+  return <Compass className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
+}
+
+export function NoteEditor({
+  presentation,
+  onNavigateReference,
+  onViewOnTimeline,
+  onStatusMessage,
+}: NoteEditorProps) {
+  const activeDraft = useStudyStore((state) => state.activeDraft);
+  const savedNotes = useStudyStore((state) => state.data.notes);
+  const updateActiveDraft = useStudyStore((state) => state.updateActiveDraft);
+  const commitActiveDraft = useStudyStore((state) => state.commitActiveDraft);
+  const closeActiveDraft = useStudyStore((state) => state.closeActiveDraft);
+  const discardActiveDraft = useStudyStore((state) => state.discardActiveDraft);
+  const deleteActiveDraftNote = useStudyStore((state) => state.deleteActiveDraftNote);
+
+  const bookIndex = useStream((state) => state.bookIndex);
+  const chapter = useStream((state) => state.chapter);
+  const verse = useStream((state) => state.verse);
+  const selectedId = useStream((state) => state.selectedId);
+  const quranOpen = useStream((state) => state.quranOpen);
+  const surah = useStream((state) => state.surah);
+  const ayah = useStream((state) => state.ayah);
+
+  const [refPickerOpen, setRefPickerOpen] = useState(false);
+  const [refQuery, setRefQuery] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [saveIndicator, setSaveIndicator] = useState<"idle" | "saving" | "saved">("idle");
+
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const refInputRef = useRef<HTMLInputElement>(null);
+  const activeKey = activeDraft?.key ?? "";
+  const activeKeyRef = useRef(activeKey);
+  activeKeyRef.current = activeKey;
+
+  const savedNote = activeDraft ? savedNotes[activeDraft.key] : undefined;
+  const target = useMemo(() => (activeDraft ? parseStudyKey(activeDraft.key) : null), [activeDraft]);
+  const isFreeform = target?.kind === "note";
+  const anchorRef = useMemo(() => (!isFreeform ? targetToReference(target) : null), [isFreeform, target]);
+
+  const sanitizedDraftTitle = activeDraft ? sanitizeNoteTitle(activeDraft.title) : undefined;
+  const hasContent = Boolean(
+    activeDraft && (activeDraft.text.trim().length > 0 || Boolean(sanitizedDraftTitle)),
+  );
+  const sanitizedDraftRef =
+    activeDraft && isFreeform ? sanitizeStudyNoteReference(activeDraft.ref) : undefined;
+
+  const isDirtyVsSaved = Boolean(
+    activeDraft &&
+      hasContent &&
+      (!savedNote ||
+        savedNote.text !== activeDraft.text ||
+        (savedNote.title ?? undefined) !== sanitizedDraftTitle ||
+        JSON.stringify(savedNote.ref ?? null) !== JSON.stringify(sanitizedDraftRef ?? null)),
+  );
+
+  useEffect(() => {
+    setRefPickerOpen(false);
+    setRefQuery("");
+    setConfirmDelete(false);
+    setSaveIndicator("idle");
+  }, [activeKey]);
+
+  useEffect(() => {
+    if (!activeKey) return;
+    const current = useStudyStore.getState().activeDraft;
+    if (
+      current &&
+      current.key === activeKey &&
+      current.mode === "new" &&
+      !current.title &&
+      !current.text
+    ) {
+      const frame = requestAnimationFrame(() => {
+        bodyRef.current?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [activeKey]);
+
+  useEffect(() => {
+    if (!refPickerOpen) return;
+    const timer = setTimeout(() => refInputRef.current?.focus(), 40);
+    return () => clearTimeout(timer);
+  }, [refPickerOpen]);
+
+  useEffect(() => {
+    if (!activeDraft) return;
+    if (!hasContent) {
+      setSaveIndicator("idle");
+      return;
+    }
+    if (!isDirtyVsSaved) return;
+
+    setSaveIndicator("saving");
+    const timer = setTimeout(() => {
+      commitActiveDraft({ close: false });
+      setSaveIndicator("saved");
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [
+    activeDraft,
+    hasContent,
+    isDirtyVsSaved,
+    commitActiveDraft,
+  ]);
+
+  useEffect(() => {
+    const flushDraft = () => {
+      const current = useStudyStore.getState().activeDraft;
+      if (current) {
+        useStudyStore.getState().commitActiveDraft({ close: false });
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushDraft();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flushDraft);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flushDraft);
+      const currentKey = activeKeyRef.current;
+      if (currentKey && useStudyStore.getState().activeDraft?.key === currentKey) {
+        useStudyStore.getState().commitActiveDraft({ close: false });
+      }
+    };
+  }, []);
+
+  const isEditorOpen = Boolean(activeDraft);
+
+  useEffect(() => {
+    if (!isEditorOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        const current = useStudyStore.getState().activeDraft;
+        if (!current) return;
+        const canSave =
+          current.text.trim().length > 0 || Boolean(sanitizeNoteTitle(current.title));
+        if (!canSave) return;
+        useStudyStore.getState().commitActiveDraft({ close: true });
+        onStatusMessage?.({ ok: true, text: "Note saved." });
+        return;
+      }
+      if (event.key === "Escape") {
+        if (confirmDelete) {
+          event.stopPropagation();
+          event.stopImmediatePropagation();
+          setConfirmDelete(false);
+          return;
+        }
+        if (refPickerOpen) {
+          event.stopPropagation();
+          event.stopImmediatePropagation();
+          setRefPickerOpen(false);
+          return;
+        }
+        if (presentation === "fullscreen") {
+          event.stopPropagation();
+          event.stopImmediatePropagation();
+          useStudyStore.getState().closeActiveDraft();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isEditorOpen, confirmDelete, refPickerOpen, presentation, onStatusMessage]);
+
+  const quickRefs = useMemo(() => {
+    const list: { label: string; ref: StudyNoteReference }[] = [];
+    const bibleRef: StudyNoteReference = {
+      kind: "bible",
+      bookIndex,
+      chapter,
+      ...(verse != null ? { verse } : {}),
+    };
+    list.push({ label: formatStudyNoteReference(bibleRef), ref: bibleRef });
+
+    if (selectedId && recordById(selectedId)) {
+      const recRef: StudyNoteReference = { kind: "record", recordId: selectedId };
+      list.push({ label: formatStudyNoteReference(recRef), ref: recRef });
+    }
+
+    if (quranOpen || surah > 1 || ayah != null) {
+      const qRef: StudyNoteReference = {
+        kind: "quran",
+        surah,
+        ...(ayah != null ? { ayah } : {}),
+      };
+      list.push({ label: formatStudyNoteReference(qRef), ref: qRef });
+    }
+    return list;
+  }, [bookIndex, chapter, verse, selectedId, quranOpen, surah, ayah]);
+
+  const refMatches = useMemo(() => buildReferenceMatches(refQuery), [refQuery]);
+
+  if (!activeDraft) return null;
+
+  const canDelete = Boolean(savedNote) || activeDraft.mode === "edit";
+  const hasUnsavedDiscardableChanges =
+    activeDraft.initialSnapshot === null
+      ? hasContent || Boolean(activeDraft.ref)
+      : activeDraft.text !== activeDraft.initialSnapshot.text ||
+        (sanitizedDraftTitle ?? undefined) !== (activeDraft.initialSnapshot.title ?? undefined) ||
+        JSON.stringify(sanitizedDraftRef ?? null) !==
+          JSON.stringify(activeDraft.initialSnapshot.ref ?? null);
+
+  const titlePlaceholder = isFreeform
+    ? activeDraft.text.trim().length > 0
+      ? `Title (optional — "${deriveNoteTitle(activeDraft.text)}")`
+      : "Title (optional — uses first line if blank)"
+    : `Title (optional — "${target ? formatStudyTargetTitle(target) : "Note"}")`;
+
+  let statusText = "Draft";
+  let showSavedCheck = false;
+  if (!hasContent && activeDraft.mode === "edit") {
+    statusText = "Empty — enter text or delete";
+  } else if (saveIndicator === "saving" || isDirtyVsSaved) {
+    statusText = "Saving…";
+  } else if (saveIndicator === "saved" || Boolean(savedNote)) {
+    statusText = "Auto-saved";
+    showSavedCheck = true;
+  }
+
+  function handleSaveAndClose() {
+    if (!hasContent) return;
+    commitActiveDraft({ close: true });
+    onStatusMessage?.({ ok: true, text: "Note saved." });
+  }
+
+  function handleDiscard() {
+    discardActiveDraft();
+    if (hasUnsavedDiscardableChanges) {
+      onStatusMessage?.({ ok: true, text: "Changes discarded." });
+    }
+  }
+
+  function handleConfirmDelete() {
+    deleteActiveDraftNote();
+    onStatusMessage?.({ ok: true, text: "Note deleted." });
+  }
+
+  function handleOpenRef(ref: StudyNoteReference) {
+    closeActiveDraft();
+    onNavigateReference?.(ref);
+  }
+
+  function handleOpenTimeline(ref: StudyNoteReference) {
+    closeActiveDraft();
+    onViewOnTimeline?.(ref);
+  }
+
+  const containerClass =
+    presentation === "fullscreen"
+      ? "fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-surface text-fg"
+      : "flex min-h-0 flex-1 flex-col overflow-hidden bg-surface text-fg";
+
+  return (
+    <section
+      data-note-editor="true"
+      aria-label={activeDraft.mode === "new" ? "New note editor" : "Edit note editor"}
+      className={containerClass}
+    >
+      {presentation === "fullscreen" ? (
+        <div aria-hidden="true" className="shrink-0 bg-chrome pt-[env(safe-area-inset-top)]" />
+      ) : null}
+
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-chrome/70 px-3 py-2">
+        <button
+          type="button"
+          data-note-back="true"
+          aria-label="Back to notes"
+          onClick={() => closeActiveDraft()}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-fg hover:bg-inset"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>Back</span>
+        </button>
+
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-xs font-semibold text-fg-soft">
+            {activeDraft.mode === "new" ? "New Note" : "Edit Note"}
+          </span>
+          <span
+            role="status"
+            data-note-save-status="true"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+              showSavedCheck
+                ? "border-accent/35 bg-highlight/60 text-accent"
+                : "border-border bg-surface text-fg-muted"
+            }`}
+          >
+            {showSavedCheck ? <Check className="size-3" aria-hidden="true" /> : null}
+            <span>{statusText}</span>
+          </span>
+        </div>
+      </header>
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
+        <div>
+          <label className="sr-only" htmlFor="study-note-title">
+            Note title
+          </label>
+          <input
+            id="study-note-title"
+            data-note-title="true"
+            type="text"
+            maxLength={160}
+            value={activeDraft.title}
+            onChange={(event) => updateActiveDraft({ title: event.target.value })}
+            placeholder={titlePlaceholder}
+            className="w-full rounded-lg border border-border bg-inset px-3 py-2 font-serif text-base font-semibold text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+
+        {isFreeform ? (
+          <div className="space-y-2">
+            {activeDraft.ref ? (
+              <div
+                data-note-ref-chip="true"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-inset/70 px-3 py-2 text-xs"
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <ReferenceIcon kind={activeDraft.ref.kind} />
+                  <span className="truncate font-medium text-fg">
+                    {formatStudyNoteReference(activeDraft.ref)}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onNavigateReference ? (
+                    <button
+                      type="button"
+                      data-note-ref-open="true"
+                      onClick={() => handleOpenRef(activeDraft.ref!)}
+                      className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-accent hover:bg-inset"
+                    >
+                      Open
+                    </button>
+                  ) : null}
+                  {onViewOnTimeline &&
+                  (activeDraft.ref.kind === "bible" || activeDraft.ref.kind === "quran") ? (
+                    <button
+                      type="button"
+                      data-note-ref-timeline="true"
+                      onClick={() => handleOpenTimeline(activeDraft.ref!)}
+                      className="inline-flex items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent/15"
+                    >
+                      <Compass className="size-3" aria-hidden="true" />
+                      <span>Timeline</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-note-ref-clear="true"
+                    aria-label="Remove linked reference"
+                    onClick={() => updateActiveDraft({ ref: null })}
+                    className="inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <button
+                  type="button"
+                  data-note-ref-toggle="true"
+                  aria-expanded={refPickerOpen}
+                  onClick={() => setRefPickerOpen((prev) => !prev)}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-inset/60 px-2.5 py-1 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                >
+                  <Link2 className="size-3.5 text-accent" aria-hidden="true" />
+                  <span>Link verse, chapter, or timeline spot (optional)</span>
+                </button>
+              </div>
+            )}
+
+            {refPickerOpen ? (
+              <div
+                data-note-ref-picker="true"
+                className="space-y-2.5 rounded-lg border border-border bg-inset/70 p-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                    Optional context reference
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Close reference picker"
+                    onClick={() => setRefPickerOpen(false)}
+                    className="inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-fg-muted"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={refInputRef}
+                    data-note-ref-search="true"
+                    value={refQuery}
+                    onChange={(event) => setRefQuery(event.target.value)}
+                    placeholder="e.g. Genesis 1:1, John 3:16-18, Abraham, Surah 12…"
+                    aria-label="Search verse, surah, timeline entry, or year"
+                    className="w-full rounded-md border border-border bg-surface py-1.5 pr-7 pl-8 text-sm text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+                  />
+                  {refQuery ? (
+                    <button
+                      type="button"
+                      aria-label="Clear reference search"
+                      onClick={() => setRefQuery("")}
+                      className="absolute top-1 right-1 inline-flex size-6 items-center justify-center text-fg-muted hover:text-fg"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+
+                {refQuery.trim().length >= 2 ? (
+                  refMatches.length === 0 ? (
+                    <p className="py-1 text-xs text-fg-muted">
+                      No passage, timeline spot, or year matches that.
+                    </p>
+                  ) : (
+                    <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-md border border-border bg-surface">
+                      {refMatches.map((match) => (
+                        <li key={match.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateActiveDraft({ ref: match.ref });
+                              setRefPickerOpen(false);
+                              setRefQuery("");
+                            }}
+                            className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-inset"
+                          >
+                            <ReferenceIcon kind={match.ref.kind} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-semibold text-fg">
+                                {match.label}
+                              </span>
+                              <span className="block truncate text-[11px] text-fg-muted">
+                                {match.detail}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : quickRefs.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] text-fg-muted">Current study context:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {quickRefs.map((item) => (
+                        <button
+                          key={refIdentityKey(item.ref)}
+                          type="button"
+                          onClick={() => {
+                            updateActiveDraft({ ref: item.ref });
+                            setRefPickerOpen(false);
+                          }}
+                          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-fg hover:bg-subtle/70"
+                        >
+                          <ReferenceIcon kind={item.ref.kind} />
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : anchorRef ? (
+          <div
+            data-note-anchor-chip="true"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-inset/70 px-3 py-2 text-xs"
+          >
+            <div className="flex min-w-0 items-center gap-1.5">
+              <ReferenceIcon kind={anchorRef.kind} />
+              <span className="truncate font-medium text-fg">
+                {target ? formatStudyTargetTitle(target) : formatStudyNoteReference(anchorRef)}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onNavigateReference ? (
+                <button
+                  type="button"
+                  onClick={() => handleOpenRef(anchorRef)}
+                  className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-accent hover:bg-inset"
+                >
+                  Open
+                </button>
+              ) : null}
+              {onViewOnTimeline && (anchorRef.kind === "bible" || anchorRef.kind === "quran") ? (
+                <button
+                  type="button"
+                  onClick={() => handleOpenTimeline(anchorRef)}
+                  className="inline-flex items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent/15"
+                >
+                  <Compass className="size-3" aria-hidden="true" />
+                  <span>Timeline</span>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col">
+          <label className="sr-only" htmlFor="study-note-body">
+            Note body
+          </label>
+          <textarea
+            ref={bodyRef}
+            id="study-note-body"
+            data-note-body="true"
+            value={activeDraft.text}
+            onChange={(event) => updateActiveDraft({ text: event.target.value })}
+            rows={presentation === "fullscreen" ? 8 : 7}
+            placeholder="Write your study note…"
+            className="min-h-36 w-full flex-1 resize-y scroll-mb-24 rounded-lg border border-border bg-inset p-3 text-base leading-relaxed text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none desk:min-h-48"
+          />
+        </div>
+      </div>
+
+      <footer className="shrink-0 border-t border-border bg-chrome/80 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        {confirmDelete ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-fg">Delete this note?</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="min-h-10 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-note-delete-confirm="true"
+                onClick={handleConfirmDelete}
+                className="min-h-10 rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90"
+              >
+                Confirm delete
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              {canDelete ? (
+                <button
+                  type="button"
+                  data-note-delete="true"
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <span>Delete</span>
+                </button>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-note-discard="true"
+                onClick={handleDiscard}
+                className="min-h-10 rounded-md border border-border bg-surface px-3 text-xs font-semibold text-fg-soft hover:bg-inset hover:text-fg"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                data-note-save="true"
+                disabled={!hasContent}
+                onClick={handleSaveAndClose}
+                className="min-h-10 rounded-md bg-accent-solid px-3.5 text-xs font-semibold text-on-accent hover:opacity-90 disabled:opacity-40"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        )}
+      </footer>
+    </section>
+  );
+}

@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Stream-of-Time</Name>
+  <Repository>ghcr.io/ddybdahl/stream-of-time-public:latest</Repository>
+  <Registry>https://github.com/DDYBDAHL/Stream-of-Time-Public/pkgs/container/stream-of-time-public</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/DDYBDAHL/Stream-of-Time-Public/issues</Support>
+  <Project>https://github.com/DDYBDAHL/Stream-of-Time-Public</Project>
+  <TemplateURL>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/templates/stream-of-time.xml</TemplateURL>
+  <ReadMe>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/README.md</ReadMe>
+  <Overview>A self-hosted synchronological Bible and world history study chart (creation to the late 1800s) with public-domain Scripture translations (WEB, ASV, KJV), Quranic parallels (Talal Itani, Marmaduke Pickthall, and Tanzil Uthmani Arabic), personal accounts with multi-device note/highlight sync, installable iOS/Android PWA, and optional Admin Console integration for local AI (Ollama, LiteLLM, SearXNG). First registered user automatically becomes admin; data is stored in a single SQLite file under /app/data.</Overview>
+  <Category>MediaApp:Books Productivity: Other:</Category>
+  <ExtraSearchTerms>bible quran scripture timeline history ussher study reader notes pwa</ExtraSearchTerms>
+  <WebUI>http://[IP]:[PORT:8080]</WebUI>
+  <Icon>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/public/icons/icon-512.png</Icon>
+  <Screenshot>https://raw.githubusercontent.com/DDYBDAHL/Stream-of-Time-Public/main/public/og.jpg</Screenshot>
+  <Date>2026-12-21</Date>
+  <MinVer>6.10</MinVer>
+  <License>MIT</License>
+  <Changes>Initial public release with public-domain/openly licensed Scripture texts and Unraid Community Applications template.</Changes>
+  <Config Name="WebUI" Target="8080" Default="8085" Mode="tcp" Description="HTTP port for the Stream of Time WebUI." Type="Port" Display="always" Required="true" Mask="false">8085</Config>
+  <Config Name="Appdata" Target="/app/data" Default="/mnt/user/appdata/stream-of-time" Mode="rw" Description="Persistent storage for the SQLite database (accounts, approvals, settings, highlights, bookmarks, and notes)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/stream-of-time</Config>
+  <Config Name="REQUIRE_LOGIN" Target="REQUIRE_LOGIN" Default="true" Mode="" Description="Require sign-in before accessing the reader, timeline, scripture API, or AI tools (true/false). Configurable live in Admin Console." Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="REQUIRE_APPROVAL" Target="REQUIRE_APPROVAL" Default="true" Mode="" Description="Hold new sign-ups after the first admin account in a pending approval queue (true/false). Configurable live in Admin Console." Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="ALLOW_REGISTRATION" Target="ALLOW_REGISTRATION" Default="true" Mode="" Description="Allow new users to register or request access after the first admin account (true/false). Configurable live in Admin Console." Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="INVITE_CODE" Target="INVITE_CODE" Default="" Mode="" Description="Optional secret invite code required during sign-up. Leave blank to let users submit approval requests without a code." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID to run the container as (Unraid default nobody=99)." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID to run the container as (Unraid default users=100)." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+  <Config Name="TRUST_CF_ACCESS" Target="TRUST_CF_ACCESS" Default="false" Mode="" Description="Set to true ONLY if every request passes exclusively through Cloudflare Access Zero Trust." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="TRUST_CF_HEADERS" Target="TRUST_CF_HEADERS" Default="false" Mode="" Description="Set to true ONLY if all traffic enters via Cloudflare Tunnel or Cloudflare Proxy (uses CF-Connecting-IP for rate limiting)." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="TRUST_PROXY" Target="TRUST_PROXY" Default="false" Mode="" Description="Set to true ONLY when running behind a trusted reverse proxy (Caddy, Nginx, Traefik) setting X-Forwarded-For / X-Forwarded-Proto." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="FORCE_SECURE_COOKIES" Target="FORCE_SECURE_COOKIES" Default="false" Mode="" Description="Set to true when serving exclusively over HTTPS so session cookies always set the Secure flag." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="AI_ALLOWED_HOSTS" Target="AI_ALLOWED_HOSTS" Default="" Mode="" Description="Optional comma-separated hostnames or host:port values restricting where Admin Console AI/SearXNG requests may connect." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>
