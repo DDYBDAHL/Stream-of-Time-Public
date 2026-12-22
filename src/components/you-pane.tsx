@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import {
   ArrowLeftRight,
   BookMarked,
+  BookOpen,
   Bookmark,
   Check,
   ChevronRight,
@@ -24,7 +25,7 @@ import {
 import { ReaderTypographyControls } from "@/components/reader-typography-popover";
 import { StudyPanelContent } from "@/components/study-drawer";
 import { useAuthStore } from "@/lib/auth-store";
-import { TRANSLATIONS, type TranslationId } from "@/lib/bible/load";
+import type { TranslationId } from "@/lib/bible/load";
 import {
   CUSTOMIZABLE_MOBILE_TABS,
   MOBILE_NAV_PRESETS,
@@ -33,7 +34,9 @@ import {
   type CustomizableMobileTab,
   type MobileTab,
 } from "@/lib/mobile-nav";
-import { QURAN_TRANSLATIONS, type QuranTranslationId } from "@/lib/quran/load";
+import type { QuranTranslationId } from "@/lib/quran/load";
+import { useScriptureCatalog } from "@/lib/scripture-store";
+import type { ScriptureCollection } from "@/lib/scripture-types";
 import { useStream } from "@/lib/store";
 import { countStudyItems, type StudyNoteReference, type StudyTarget } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
@@ -87,6 +90,7 @@ export interface YouPaneProps {
   hiddenTabs?: CustomizableMobileTab[];
   onOpenTab?: (tab: MobileTab) => void;
   onOpenAdmin?: () => void;
+  onOpenCustomTranslations?: (collection?: ScriptureCollection) => void;
   editorPresentation?: "inline" | "fullscreen" | "external";
 }
 
@@ -100,6 +104,7 @@ export function YouPane({
   hiddenTabs = [],
   onOpenTab,
   onOpenAdmin,
+  onOpenCustomTranslations,
   editorPresentation = "fullscreen",
 }: YouPaneProps) {
   const [subTab, setSubTab] = useState<"study" | "settings">("study");
@@ -123,6 +128,8 @@ export function YouPane({
 
   const studyData = useStudyStore((state) => state.data);
   const studyCount = useMemo(() => countStudyItems(studyData), [studyData]);
+  const bibleCatalog = useScriptureCatalog((state) => state.bibles);
+  const quranCatalog = useScriptureCatalog((state) => state.quran);
 
   const [theme, setTheme] = useTheme();
   const translation = useStream((state) => state.translation);
@@ -674,7 +681,7 @@ export function YouPane({
               Bible translation
             </h2>
             <div className="mt-2 flex flex-wrap gap-2">
-              {TRANSLATIONS.map((item) => {
+              {bibleCatalog.map((item) => {
                 const active = translation === item.id;
                 return (
                   <button
@@ -688,7 +695,7 @@ export function YouPane({
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
                     }`}
                   >
-                    {item.label}
+                    {item.source === "local" ? `${item.label} (Local)` : item.label}
                   </button>
                 );
               })}
@@ -700,7 +707,7 @@ export function YouPane({
               Quran translation
             </h2>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {QURAN_TRANSLATIONS.map((item) => {
+              {quranCatalog.map((item) => {
                 const active = quranTranslation === item.id;
                 return (
                   <button
@@ -714,7 +721,7 @@ export function YouPane({
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
                     }`}
                   >
-                    {item.label}
+                    {item.source === "local" ? `${item.label} (Local)` : item.label}
                   </button>
                 );
               })}
@@ -735,6 +742,20 @@ export function YouPane({
                 العربية · {quranArabic ? "On" : "Off"}
               </span>
             </button>
+            {onOpenCustomTranslations ? (
+              <button
+                type="button"
+                data-you-custom-translations="true"
+                onClick={() => onOpenCustomTranslations()}
+                className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-inset px-3 text-sm font-medium text-fg hover:bg-subtle/70"
+              >
+                <span className="flex items-center gap-2">
+                  <BookOpen className="size-4 text-accent" aria-hidden="true" />
+                  <span>Import / manage custom JSON translations</span>
+                </span>
+                <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" />
+              </button>
+            ) : null}
           </section>
 
           <section data-android-reading-comfort="true">

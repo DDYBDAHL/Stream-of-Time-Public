@@ -22,7 +22,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { AdminModal } from "@/components/admin-modal";
+import { AdminModal, type AdminTab } from "@/components/admin-modal";
 import { AndroidAskPane } from "@/components/android-ask-pane";
 import { AuthGate } from "@/components/auth-gate";
 import { AuthModal } from "@/components/auth-modal";
@@ -51,6 +51,7 @@ import {
   journeysByCategory,
   type JourneyCategory,
 } from "@/data/journeys";
+import { CustomTranslationsModal } from "@/components/custom-translations-modal";
 import {
   BIBLE_READING_PLANS,
   readingPlanById,
@@ -59,15 +60,17 @@ import {
 import { SURAHS } from "@/data/surahs";
 import { recordsForPassage, recordsForQuranPassage } from "@/data/timeline";
 import { useAuthStore } from "@/lib/auth-store";
-import { loadBible, searchBible, TRANSLATIONS, type BibleText, type TranslationId } from "@/lib/bible/load";
+import { loadBible, searchBible, type BibleText, type TranslationId } from "@/lib/bible/load";
 import {
   buildMobileBottomTabs,
   hiddenMobileTabs,
   type MobileTab,
 } from "@/lib/mobile-nav";
-import { loadQuran, searchQuran, QURAN_TRANSLATIONS, type QuranText, type QuranTranslationId } from "@/lib/quran/load";
+import { loadQuran, searchQuran, type QuranText, type QuranTranslationId } from "@/lib/quran/load";
 import { planCompletionCount } from "@/lib/reading-plan-progress";
 import type { RecentSpot } from "@/lib/recent-spots";
+import { useScriptureCatalog } from "@/lib/scripture-store";
+import type { ScriptureCollection } from "@/lib/scripture-types";
 import { searchChart, type SearchHit } from "@/lib/search";
 import { useStream } from "@/lib/store";
 import { countStudyItems, type StudyNoteReference, type StudyTarget } from "@/lib/study-data";
@@ -83,6 +86,7 @@ type MobileSheet =
   | "eras"
   | "picker"
   | "translation"
+  | "custom-translations"
   | "reader-options"
   | "timeline"
   | "plans"
@@ -126,6 +130,9 @@ const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
 export function MobileShell() {
   const [tab, setTab] = useState<MobileTab>(() => useStream.getState().mobilePane);
   const [sheet, setSheet] = useState<MobileSheet>(null);
+  const [customModalCollection, setCustomModalCollection] =
+    useState<ScriptureCollection>("bibles");
+  const [adminInitialTab, setAdminInitialTab] = useState<AdminTab>("ai");
   const [journeyCategory, setJourneyCategory] = useState<JourneyCategory | "all">("all");
   const [authInitialMode, setAuthInitialMode] = useState<"login" | "register">("login");
 
@@ -158,6 +165,8 @@ export function MobileShell() {
   const studyData = useStudyStore((state) => state.data);
   const activeDraft = useStudyStore((state) => state.activeDraft);
   const studyCount = useMemo(() => countStudyItems(studyData), [studyData]);
+  const bibleCatalog = useScriptureCatalog((state) => state.bibles);
+  const quranCatalog = useScriptureCatalog((state) => state.quran);
   const mobileNavTabs = useStream((state) => state.mobileNavTabs);
   const bottomTabs = useMemo(() => buildMobileBottomTabs(mobileNavTabs), [mobileNavTabs]);
   const hasStudyTab = bottomTabs.includes("study");
@@ -209,6 +218,7 @@ export function MobileShell() {
     hydrate();
     initWelcome();
     useStudyStore.getState().hydrate();
+    void useScriptureCatalog.getState().hydrateLocal();
     void useAuthStore.getState().checkSession();
     setNarrow(true);
     try {
@@ -392,7 +402,7 @@ export function MobileShell() {
 
   const book = BOOKS[bookIndex] ?? BOOKS[0];
   const surahMeta = SURAHS[surah - 1] ?? SURAHS[0];
-  const quranMeta = QURAN_TRANSLATIONS.find((item) => item.id === quranTranslation);
+  const quranMeta = quranCatalog.find((item) => item.id === quranTranslation);
 
   const isChronological = readingOrder === "chronological";
   const activePlan = useMemo(
@@ -872,7 +882,14 @@ export function MobileShell() {
               hasStudyTab={hasStudyTab}
               hiddenTabs={hiddenTabs}
               onOpenTab={(nextTab) => setTab(nextTab)}
-              onOpenAdmin={() => setSheet("admin")}
+              onOpenAdmin={() => {
+                setAdminInitialTab(pendingUserCount > 0 ? "users" : "ai");
+                setSheet("admin");
+              }}
+              onOpenCustomTranslations={(collection) => {
+                setCustomModalCollection(collection ?? "bibles");
+                setSheet("custom-translations");
+              }}
               editorPresentation="external"
             />
           ) : null}
@@ -1472,7 +1489,7 @@ export function MobileShell() {
             </div>
             <div className="space-y-2 overflow-y-auto pb-2">
               {tab === "quran"
-                ? QURAN_TRANSLATIONS.map((item) => {
+                ? quranCatalog.map((item) => {
                     const active = quranTranslation === item.id;
                     return (
                       <button
@@ -1489,14 +1506,21 @@ export function MobileShell() {
                         }`}
                       >
                         <div>
-                          <p className="text-sm font-semibold text-fg">{item.label}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-semibold text-fg">{item.label}</p>
+                            {item.source !== "builtin" ? (
+                              <span className="rounded-full border border-border bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                                {item.source === "local" ? "Local" : "Server"}
+                              </span>
+                            ) : null}
+                          </div>
                           <p className="text-xs text-fg-muted">{item.note}</p>
                         </div>
                         {active ? <Check className="size-4 shrink-0 text-accent" aria-hidden="true" /> : null}
                       </button>
                     );
                   })
-                : TRANSLATIONS.map((item) => {
+                : bibleCatalog.map((item) => {
                     const active = translation === item.id;
                     return (
                       <button
@@ -1513,13 +1537,32 @@ export function MobileShell() {
                         }`}
                       >
                         <div>
-                          <p className="text-sm font-semibold text-fg">{item.label}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-semibold text-fg">{item.label}</p>
+                            {item.source !== "builtin" ? (
+                              <span className="rounded-full border border-border bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                                {item.source === "local" ? "Local" : "Server"}
+                              </span>
+                            ) : null}
+                          </div>
                           <p className="text-xs text-fg-muted">{item.note}</p>
                         </div>
                         {active ? <Check className="size-4 shrink-0 text-accent" aria-hidden="true" /> : null}
                       </button>
                     );
                   })}
+              <button
+                type="button"
+                data-mobile-custom-translations="true"
+                onClick={() => {
+                  setCustomModalCollection(tab === "quran" ? "quran" : "bibles");
+                  setSheet("custom-translations");
+                }}
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface px-3.5 py-2.5 text-sm font-semibold text-accent hover:bg-inset"
+              >
+                <BookOpen className="size-4" aria-hidden="true" />
+                <span>+ Import / manage custom JSON…</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1996,9 +2039,24 @@ export function MobileShell() {
         <AuthModal initialMode={authInitialMode} onClose={() => setSheet(null)} />
       ) : null}
 
+      {sheet === "custom-translations" ? (
+        <CustomTranslationsModal
+          initialCollection={customModalCollection}
+          onClose={() => setSheet(null)}
+          onOpenAdminScripture={
+            user?.role === "admin"
+              ? () => {
+                  setAdminInitialTab("scripture");
+                  setSheet("admin");
+                }
+              : undefined
+          }
+        />
+      ) : null}
+
       {sheet === "admin" && user?.role === "admin" ? (
         <AdminModal
-          initialTab={pendingUserCount > 0 ? "users" : "ai"}
+          initialTab={adminInitialTab}
           onClose={() => setSheet(null)}
         />
       ) : null}

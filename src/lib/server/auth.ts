@@ -23,6 +23,7 @@ import {
 import { getEffectiveAccessConfig } from "./access-config.ts";
 import { logActivity } from "./activity.ts";
 import { getPublicAiConfig } from "./ai-config.ts";
+import { getPublicScriptureCatalog } from "./scripture.ts";
 import {
   AuthError,
   SlidingWindowRateLimiter,
@@ -361,8 +362,8 @@ export function getAuthServerConfig(
     }
   }
 
-  const hideAiForAnon = access.requireLogin && opts?.authenticated === false;
-  const ai = hideAiForAnon
+  const hidePrivateForAnon = access.requireLogin && opts?.authenticated === false;
+  const ai = hidePrivateForAnon
     ? {
         enabled: false,
         requireAuth: true,
@@ -372,6 +373,7 @@ export function getAuthServerConfig(
         endpoints: [],
       }
     : getPublicAiConfig(db);
+  const scriptures = getPublicScriptureCatalog(db, { includeCustom: !hidePrivateForAnon });
 
   return {
     inviteRequired: Boolean(process.env.INVITE_CODE?.trim()),
@@ -382,6 +384,7 @@ export function getAuthServerConfig(
     allowRegistration: access.allowRegistration,
     ...(hasUsers !== undefined ? { hasUsers } : {}),
     ai,
+    scriptures,
   };
 }
 

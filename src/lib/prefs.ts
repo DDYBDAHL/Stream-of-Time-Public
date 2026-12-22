@@ -7,6 +7,7 @@ import {
   type CustomizableMobileTab,
 } from "./mobile-nav.ts";
 import type { QuranTranslationId } from "./quran/load.ts";
+import { isValidQuranTranslationId, isValidTranslationId } from "./scripture-import.ts";
 import { sanitizeReadingOrder, type ReadingOrder } from "../data/chronological-plan.ts";
 import { sanitizeReaderPrefs, type ReaderPrefs } from "./reader-prefs.ts";
 import { isThemeMode, type ThemeMode } from "./theme.ts";
@@ -38,14 +39,10 @@ export interface Prefs {
 
 const KEY = "stream-of-time-v1";
 
-function isTranslationId(value: unknown): value is TranslationId {
-  return value === "BSB" || value === "WEB" || value === "ASV" || value === "KJV";
-}
-
 export function sanitizeSyncedReadingPrefs(raw: unknown): SyncedReadingPrefs | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
-  const translation: TranslationId = isTranslationId(obj.translation) ? obj.translation : "WEB";
+  const translation: TranslationId = isValidTranslationId(obj.translation) ? obj.translation : "WEB";
   const rawBook =
     typeof obj.bookIndex === "number" && Number.isInteger(obj.bookIndex) ? obj.bookIndex : 0;
   const bookIndex = Math.min(Math.max(rawBook, 0), BOOKS.length - 1);
@@ -57,10 +54,9 @@ export function sanitizeSyncedReadingPrefs(raw: unknown): SyncedReadingPrefs | n
       ? obj.verse
       : null;
 
-  const quranTranslation: QuranTranslationId =
-    obj.quranTranslation === "ITANI" || obj.quranTranslation === "PICKTHALL"
-      ? obj.quranTranslation
-      : "ITANI";
+  const quranTranslation: QuranTranslationId = isValidQuranTranslationId(obj.quranTranslation)
+    ? obj.quranTranslation
+    : "ITANI";
   const quranArabic = typeof obj.quranArabic === "boolean" ? obj.quranArabic : false;
   const rawSurah = typeof obj.surah === "number" && Number.isInteger(obj.surah) ? obj.surah : 1;
   const surah = Math.min(Math.max(rawSurah, 1), SURAHS.length);
@@ -71,7 +67,7 @@ export function sanitizeSyncedReadingPrefs(raw: unknown): SyncedReadingPrefs | n
       : null;
 
   const compareBibleTranslation =
-    isTranslationId(obj.compareBibleTranslation) && obj.compareBibleTranslation !== translation
+    isValidTranslationId(obj.compareBibleTranslation) && obj.compareBibleTranslation !== translation
       ? obj.compareBibleTranslation
       : null;
 
@@ -107,16 +103,15 @@ export function readPrefs(): Prefs | null {
     if (!raw) return null;
     const data = JSON.parse(raw) as Partial<Prefs>;
     if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-    if (!isTranslationId(data.translation)) {
+    if (!isValidTranslationId(data.translation)) {
       return null;
     }
     if (typeof data.bookIndex !== "number" || typeof data.chapter !== "number") return null;
     if (typeof data.originIndex !== "number" || typeof data.pxPerYear !== "number") return null;
     if (data.mode !== "split" && data.mode !== "map" && data.mode !== "bible") return null;
-    const quranTranslation: QuranTranslationId =
-      data.quranTranslation === "ITANI" || data.quranTranslation === "PICKTHALL"
-        ? data.quranTranslation
-        : "ITANI";
+    const quranTranslation: QuranTranslationId = isValidQuranTranslationId(data.quranTranslation)
+      ? data.quranTranslation
+      : "ITANI";
     const quranOpen = typeof data.quranOpen === "boolean" ? data.quranOpen : false;
     const quranArabic = typeof data.quranArabic === "boolean" ? data.quranArabic : false;
     const surah =
@@ -128,7 +123,7 @@ export function readPrefs(): Prefs | null {
         ? data.ayah
         : null;
     const compareBibleTranslation =
-      isTranslationId(data.compareBibleTranslation) &&
+      isValidTranslationId(data.compareBibleTranslation) &&
       data.compareBibleTranslation !== data.translation
         ? data.compareBibleTranslation
         : null;

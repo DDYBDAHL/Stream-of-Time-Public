@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  BookOpen,
   Check,
   Database,
   Globe,
@@ -19,6 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { AdminScriptureTab } from "@/components/admin-scripture-tab";
 import {
   deleteAdminUser,
   fetchAdminActivity,
@@ -41,7 +43,7 @@ import type {
 } from "@/lib/ai-types";
 import { useAuthStore } from "@/lib/auth-store";
 
-type AdminTab = "ai" | "users" | "activity";
+export type AdminTab = "ai" | "scripture" | "users" | "activity";
 
 interface EditableEndpoint extends AdminAiEndpointInput {
   hasApiKey: boolean;
@@ -566,13 +568,14 @@ export function AdminModal({ onClose, initialTab = "ai" }: AdminModalProps) {
           <div
             role="tablist"
             aria-label="Admin sections"
-            className="mt-2.5 grid grid-cols-3 gap-1 rounded-lg bg-inset p-1"
+            className="mt-2.5 grid grid-cols-4 gap-1 rounded-lg bg-inset p-1"
           >
             {(
               [
-                { id: "ai", label: "AI & Search", icon: Sparkles },
-                { id: "users", label: "Users", icon: Users },
-                { id: "activity", label: "Activity", icon: Activity },
+                { id: "ai", label: "AI & Search", shortLabel: "AI", icon: Sparkles },
+                { id: "scripture", label: "Scripture", shortLabel: "Scripture", icon: BookOpen },
+                { id: "users", label: "Users", shortLabel: "Users", icon: Users },
+                { id: "activity", label: "Activity", shortLabel: "Activity", icon: Activity },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -584,19 +587,16 @@ export function AdminModal({ onClose, initialTab = "ai" }: AdminModalProps) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setTab(item.id)}
-                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-semibold transition-colors ${
                     active ? "bg-fg text-fg-inverse" : "text-fg-soft hover:text-fg"
                   }`}
                 >
-                  <Icon className="size-3.5" aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">{item.label}</span>
+                  <span className="sm:hidden">{item.shortLabel}</span>
                   {item.id === "users" && livePendingCount > 0 ? (
                     <span
-                      className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] leading-none font-semibold ${
-                        active
-                          ? "bg-accent-solid text-on-accent"
-                          : "bg-accent-solid text-on-accent"
-                      }`}
+                      className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent-solid px-1.5 py-0.5 text-[10px] leading-none font-semibold text-on-accent"
                     >
                       {livePendingCount}
                     </span>
@@ -607,7 +607,9 @@ export function AdminModal({ onClose, initialTab = "ai" }: AdminModalProps) {
           </div>
         </header>
 
-        {tab === "ai" ? (
+        {tab === "scripture" ? (
+          <AdminScriptureTab />
+        ) : tab === "ai" ? (
           <form onSubmit={handleSaveSettings} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
               {settingsLoading ? (

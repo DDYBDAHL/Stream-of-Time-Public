@@ -54,5 +54,6 @@ This public repository bundles only public-domain and openly licensed scripture 
   - *Quran in Modern English* by Talal Itani ([ClearQuran.com](https://clearquran.com)) — CC BY-ND 4.0 (verbatim, with author's explicit permissions for format conversion and redistribution).
   - *The Meaning of the Glorious Koran* (1930) by Marmaduke Pickthall — Public Domain.
 - **Quran (Arabic):** Tanzil Quran Text (Uthmani) from the [Tanzil Project](https://tanzil.net) — CC BY 3.0 (verbatim).
+- **Custom JSON Translations (Bring Your Own):** Users can import their own Bible (e.g., ESV, NLT) or Quran JSON files privately into browser/device IndexedDB (`+ Add / manage JSON…` in the translation picker), and self-hosting admins can upload shared translations under **Admin Console → Scripture** or drop `.json` files into `/app/data/scripture/bibles/` and `/app/data/scripture/quran/` (see [UNRAID.md](UNRAID.md)).
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full notices and [LICENSE](LICENSE) for the MIT License covering the application code, templates, and documentation.

@@ -2,6 +2,7 @@ import type { PublicAiConfig } from "./ai-types.ts";
 import type { TranslationId } from "./bible/load.ts";
 import type { CustomizableMobileTab } from "./mobile-nav.ts";
 import type { QuranTranslationId } from "./quran/load.ts";
+import type { ScriptureCatalogPayload } from "./scripture-types.ts";
 import type { ReadingOrder } from "../data/chronological-plan.ts";
 import type { ReaderPrefs } from "./reader-prefs.ts";
 import type { ThemeMode } from "./theme.ts";
@@ -28,6 +29,7 @@ export interface AuthServerConfig {
   allowRegistration: boolean;
   hasUsers?: boolean;
   ai?: PublicAiConfig;
+  scriptures?: ScriptureCatalogPayload;
 }
 
 export interface AdminAccessSettingsView {

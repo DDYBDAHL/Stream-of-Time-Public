@@ -82,6 +82,21 @@ export function createDb(dbPath: string): DatabaseSyncType {
 
     CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON activity_logs(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_activity_logs_user_id ON activity_logs(user_id);
+
+    CREATE TABLE IF NOT EXISTS custom_scriptures (
+      collection TEXT NOT NULL,
+      id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      short_label TEXT,
+      note TEXT NOT NULL DEFAULT '',
+      origin TEXT NOT NULL DEFAULT 'upload',
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      item_count INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      added_by TEXT,
+      PRIMARY KEY (collection, id)
+    );
   `);
 
   const userCols = db.prepare("PRAGMA table_info(users)").all() as { name?: string }[];

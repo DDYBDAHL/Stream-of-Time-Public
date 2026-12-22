@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  BookOpen,
   Check,
   CheckCircle2,
   Clock,
@@ -13,7 +14,8 @@ import {
   User,
   X,
 } from "lucide-react";
-import { AdminModal } from "@/components/admin-modal";
+import { AdminModal, type AdminTab } from "@/components/admin-modal";
+import { CustomTranslationsModal } from "@/components/custom-translations-modal";
 import { useAuthStore } from "@/lib/auth-store";
 
 export interface AuthModalProps {
@@ -51,6 +53,10 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
     message: string;
   } | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [adminInitialTab, setAdminInitialTab] = useState<AdminTab>(
+    pendingUserCount > 0 ? "users" : "ai",
+  );
+  const [customOpen, setCustomOpen] = useState(false);
   const [passwordFormOpen, setPasswordFormOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -63,18 +69,35 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
   const effectiveMode: "login" | "register" = registrationAllowed ? mode : "login";
 
   useEffect(() => {
-    if (adminOpen) return;
+    if (adminOpen || customOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, adminOpen]);
+  }, [onClose, adminOpen, customOpen]);
+
+  if (customOpen) {
+    return (
+      <CustomTranslationsModal
+        onClose={() => setCustomOpen(false)}
+        onOpenAdminScripture={
+          user?.role === "admin"
+            ? () => {
+                setCustomOpen(false);
+                setAdminInitialTab("scripture");
+                setAdminOpen(true);
+              }
+            : undefined
+        }
+      />
+    );
+  }
 
   if (adminOpen && user?.role === "admin") {
     return (
       <AdminModal
-        initialTab={pendingUserCount > 0 ? "users" : "ai"}
+        initialTab={adminInitialTab}
         onClose={() => setAdminOpen(false)}
       />
     );
@@ -268,10 +291,22 @@ export function AuthModal({ onClose, initialMode = "login" }: AuthModalProps) {
               </button>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setCustomOpen(true)}
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-inset text-sm font-semibold text-fg hover:bg-subtle/70"
+            >
+              <BookOpen className="size-4 text-accent" aria-hidden="true" />
+              <span>Custom JSON Translations</span>
+            </button>
+
             {user.role === "admin" ? (
               <button
                 type="button"
-                onClick={() => setAdminOpen(true)}
+                onClick={() => {
+                  setAdminInitialTab(pendingUserCount > 0 ? "users" : "ai");
+                  setAdminOpen(true);
+                }}
                 className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-accent/40 bg-highlight/40 text-sm font-semibold text-accent hover:bg-highlight/70"
               >
                 <Shield className="size-4" aria-hidden="true" />

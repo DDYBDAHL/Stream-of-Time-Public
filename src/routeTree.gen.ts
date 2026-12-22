@@ -14,6 +14,7 @@ import { Route as ApiAskRouteImport } from './routes/api.ask'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ApiSyncRouteImport } from './routes/api.sync'
 import { Route as ApiAdminActivityRouteImport } from './routes/api.admin.activity'
+import { Route as ApiAdminScripturesRouteImport } from './routes/api.admin.scriptures'
 import { Route as ApiAdminSettingsRouteImport } from './routes/api.admin.settings'
 import { Route as ApiAdminTestEndpointRouteImport } from './routes/api.admin.test-endpoint'
 import { Route as ApiAdminUsersRouteImport } from './routes/api.admin.users'
@@ -23,6 +24,7 @@ import { Route as ApiAuthMeRouteImport } from './routes/api.auth.me'
 import { Route as ApiAuthPasswordRouteImport } from './routes/api.auth.password'
 import { Route as ApiAuthRegisterRouteImport } from './routes/api.auth.register'
 import { Route as ApiAuthSessionsRouteImport } from './routes/api.auth.sessions'
+import { Route as ApiScriptureCatalogRouteImport } from './routes/api.scripture.catalog'
 import { Route as ApiScriptureCollectionIdRouteImport } from './routes/api.scripture.$collection.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -48,6 +50,11 @@ const ApiSyncRoute = ApiSyncRouteImport.update({
 const ApiAdminActivityRoute = ApiAdminActivityRouteImport.update({
   id: '/api/admin/activity',
   path: '/api/admin/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminScripturesRoute = ApiAdminScripturesRouteImport.update({
+  id: '/api/admin/scriptures',
+  path: '/api/admin/scriptures',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminSettingsRoute = ApiAdminSettingsRouteImport.update({
@@ -95,6 +102,11 @@ const ApiAuthSessionsRoute = ApiAuthSessionsRouteImport.update({
   path: '/api/auth/sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiScriptureCatalogRoute = ApiScriptureCatalogRouteImport.update({
+  id: '/api/scripture/catalog',
+  path: '/api/scripture/catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiScriptureCollectionIdRoute =
   ApiScriptureCollectionIdRouteImport.update({
     id: '/api/scripture/$collection/$id',
@@ -108,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/sync': typeof ApiSyncRoute
   '/api/admin/activity': typeof ApiAdminActivityRoute
+  '/api/admin/scriptures': typeof ApiAdminScripturesRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/admin/test-endpoint': typeof ApiAdminTestEndpointRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
@@ -117,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
   '/api/auth/sessions': typeof ApiAuthSessionsRoute
+  '/api/scripture/catalog': typeof ApiScriptureCatalogRoute
   '/api/scripture/$collection/$id': typeof ApiScriptureCollectionIdRoute
 }
 export interface FileRoutesByTo {
@@ -125,6 +139,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/sync': typeof ApiSyncRoute
   '/api/admin/activity': typeof ApiAdminActivityRoute
+  '/api/admin/scriptures': typeof ApiAdminScripturesRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/admin/test-endpoint': typeof ApiAdminTestEndpointRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
@@ -134,6 +149,7 @@ export interface FileRoutesByTo {
   '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
   '/api/auth/sessions': typeof ApiAuthSessionsRoute
+  '/api/scripture/catalog': typeof ApiScriptureCatalogRoute
   '/api/scripture/$collection/$id': typeof ApiScriptureCollectionIdRoute
 }
 export interface FileRoutesById {
@@ -143,6 +159,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/sync': typeof ApiSyncRoute
   '/api/admin/activity': typeof ApiAdminActivityRoute
+  '/api/admin/scriptures': typeof ApiAdminScripturesRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/admin/test-endpoint': typeof ApiAdminTestEndpointRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
@@ -152,6 +169,7 @@ export interface FileRoutesById {
   '/api/auth/password': typeof ApiAuthPasswordRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
   '/api/auth/sessions': typeof ApiAuthSessionsRoute
+  '/api/scripture/catalog': typeof ApiScriptureCatalogRoute
   '/api/scripture/$collection/$id': typeof ApiScriptureCollectionIdRoute
 }
 export interface FileRouteTypes {
@@ -162,6 +180,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/sync'
     | '/api/admin/activity'
+    | '/api/admin/scriptures'
     | '/api/admin/settings'
     | '/api/admin/test-endpoint'
     | '/api/admin/users'
@@ -171,6 +190,7 @@ export interface FileRouteTypes {
     | '/api/auth/password'
     | '/api/auth/register'
     | '/api/auth/sessions'
+    | '/api/scripture/catalog'
     | '/api/scripture/$collection/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -179,6 +199,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/sync'
     | '/api/admin/activity'
+    | '/api/admin/scriptures'
     | '/api/admin/settings'
     | '/api/admin/test-endpoint'
     | '/api/admin/users'
@@ -188,6 +209,7 @@ export interface FileRouteTypes {
     | '/api/auth/password'
     | '/api/auth/register'
     | '/api/auth/sessions'
+    | '/api/scripture/catalog'
     | '/api/scripture/$collection/$id'
   id:
     | '__root__'
@@ -196,6 +218,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/sync'
     | '/api/admin/activity'
+    | '/api/admin/scriptures'
     | '/api/admin/settings'
     | '/api/admin/test-endpoint'
     | '/api/admin/users'
@@ -205,6 +228,7 @@ export interface FileRouteTypes {
     | '/api/auth/password'
     | '/api/auth/register'
     | '/api/auth/sessions'
+    | '/api/scripture/catalog'
     | '/api/scripture/$collection/$id'
   fileRoutesById: FileRoutesById
 }
@@ -214,6 +238,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiSyncRoute: typeof ApiSyncRoute
   ApiAdminActivityRoute: typeof ApiAdminActivityRoute
+  ApiAdminScripturesRoute: typeof ApiAdminScripturesRoute
   ApiAdminSettingsRoute: typeof ApiAdminSettingsRoute
   ApiAdminTestEndpointRoute: typeof ApiAdminTestEndpointRoute
   ApiAdminUsersRoute: typeof ApiAdminUsersRoute
@@ -223,6 +248,7 @@ export interface RootRouteChildren {
   ApiAuthPasswordRoute: typeof ApiAuthPasswordRoute
   ApiAuthRegisterRoute: typeof ApiAuthRegisterRoute
   ApiAuthSessionsRoute: typeof ApiAuthSessionsRoute
+  ApiScriptureCatalogRoute: typeof ApiScriptureCatalogRoute
   ApiScriptureCollectionIdRoute: typeof ApiScriptureCollectionIdRoute
 }
 
@@ -261,6 +287,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/activity'
       fullPath: '/api/admin/activity'
       preLoaderRoute: typeof ApiAdminActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/scriptures': {
+      id: '/api/admin/scriptures'
+      path: '/api/admin/scriptures'
+      fullPath: '/api/admin/scriptures'
+      preLoaderRoute: typeof ApiAdminScripturesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/settings': {
@@ -326,6 +359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/scripture/catalog': {
+      id: '/api/scripture/catalog'
+      path: '/api/scripture/catalog'
+      fullPath: '/api/scripture/catalog'
+      preLoaderRoute: typeof ApiScriptureCatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/scripture/$collection/$id': {
       id: '/api/scripture/$collection/$id'
       path: '/api/scripture/$collection/$id'
@@ -342,6 +382,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiSyncRoute: ApiSyncRoute,
   ApiAdminActivityRoute: ApiAdminActivityRoute,
+  ApiAdminScripturesRoute: ApiAdminScripturesRoute,
   ApiAdminSettingsRoute: ApiAdminSettingsRoute,
   ApiAdminTestEndpointRoute: ApiAdminTestEndpointRoute,
   ApiAdminUsersRoute: ApiAdminUsersRoute,
@@ -351,6 +392,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthPasswordRoute: ApiAuthPasswordRoute,
   ApiAuthRegisterRoute: ApiAuthRegisterRoute,
   ApiAuthSessionsRoute: ApiAuthSessionsRoute,
+  ApiScriptureCatalogRoute: ApiScriptureCatalogRoute,
   ApiScriptureCollectionIdRoute: ApiScriptureCollectionIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -157,7 +157,42 @@ By default, **Ask** runs 100% offline using the deterministic Ussher chart engin
 
 ---
 
-## 6. Troubleshooting
+## 6. Adding Custom Bible & Quran Translations (JSON)
+
+Stream of Time only ships public-domain and openly licensed scripture texts, but you can add your own licensed or personal JSON translations (for example, `esv.json`, `nlt.json`, `clear.json`, or `sahih.json`) in three ways:
+
+### Option 1 — Upload in Admin Console → Scripture (Server-Wide)
+1. Open **Admin Console → Scripture**.
+2. Choose a `.json` file (up to 20 MB). The app validates the file and auto-converts supported formats before uploading.
+3. Confirm the **Translation ID**, **Display label** (and **Short label** for Quran), and optional note/attribution, then click **Upload to Server**.
+4. Uploaded files are saved under `/app/data/scripture/{bibles,quran}/` and immediately appear for all signed-in users.
+
+### Option 2 — Unraid Drop-In Folder (Server-Wide, No Rebuild)
+Drop `.json` files directly into your persistent appdata folders (created automatically on container startup):
+
+```text
+/mnt/user/appdata/stream-of-time/scripture/bibles/   # e.g. esv.json, nlt.json
+/mnt/user/appdata/stream-of-time/scripture/quran/    # e.g. clear.json, sahih.json
+```
+
+Click **Rescan Folder** in **Admin Console → Scripture** (or reload the app) to pick them up.
+- Filename matching is case-insensitive (`ESV.json` and `esv.json` both map to ID `ESV`).
+- Built-in filenames (`bsb.json`, `web.json`, `asv.json`, `kjv.json`, `itani.json`, `pickthall.json`, `arabic.json`) are skipped automatically, so copying an existing mixed `scripture/` folder creates no duplicates.
+- Set `CUSTOM_SCRIPTURE_DIR` only if you want to store custom JSON files outside `/app/data/scripture`.
+
+### Option 3 — Personal Device Import (Private, Offline)
+Any user can import their own JSON translations privately into their browser or device (IndexedDB) via **`+ Add / manage JSON…`** in the translation picker (or **You → Settings → Import / manage custom JSON translations** on mobile/Android). Device-local files are never uploaded to the server and work offline.
+
+### Supported JSON Formats
+- **Canonical Bible:** `{ "id": "ESV", "books": [[["In the beginning..."]]] }` (66 books, 1,189 chapters; `null` allowed for omitted verses).
+- **Canonical Quran:** `{ "id": "SAHIH", "surahs": [["In the name..."]] }` (114 surahs, 6,236 ayahs).
+- **Auto-converted formats:** 66-book object arrays (`[{ chapters: [...] }]`), book-name maps (`{ "Genesis": { "1": { "1": "..." } } }`), 114-surah object arrays, numbered surah maps (`{ "1": { "1": "..." } }`), and flat verse/ayah lists.
+
+> Operators and users are responsible for ensuring they have the legal right to use any copyrighted translation files they upload or import. Do not commit copyrighted scripture texts to public repositories.
+
+---
+
+## 7. Troubleshooting
 
 - **Missing Sign in / Create account options:**
   1. Check `http://<unraid-ip>:8085/api/health` in your browser or terminal — it must return `{"ok":true,"db":"sqlite",...}`. If it returns an error, check the container logs in Unraid (**Docker → stream-of-time → Logs**) and verify `/mnt/user/appdata/stream-of-time` is writable.

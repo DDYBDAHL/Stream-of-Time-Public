@@ -13,6 +13,15 @@ import type {
 import type { AdminAccessSettingsView } from "@/lib/auth-types";
 import { serverApiFetch } from "@/lib/auth-store";
 import type { ChartSource } from "@/lib/chart-notes";
+import type {
+  AdminScriptureUpdateInput,
+  AdminScriptureUploadInput,
+  AdminScripturesView,
+  BibleTranslationMeta,
+  QuranTranslationMeta,
+  ScriptureCatalogPayload,
+  ScriptureCollection,
+} from "@/lib/scripture-types";
 
 export interface AskAiMetaEvent {
   endpointId: string;
@@ -294,3 +303,82 @@ export async function fetchAdminActivity(
   if (!res.ok) throw new Error(await readErrorMessage(res, "Failed to load activity logs."));
   return (await res.json()) as { logs: ActivityLogEntry[] };
 }
+
+export async function fetchScriptureCatalog(): Promise<ScriptureCatalogPayload> {
+  const res = await serverApiFetch("/api/scripture/catalog");
+  if (!res) throw new Error("Server URL is not configured.");
+  if (!res.ok) throw new Error(await readErrorMessage(res, "Failed to load scripture catalog."));
+  return (await res.json()) as ScriptureCatalogPayload;
+}
+
+export async function fetchAdminScriptures(
+  opts: { refresh?: boolean } = {},
+): Promise<AdminScripturesView> {
+  const qs = opts.refresh ? "?refresh=1" : "";
+  const res = await serverApiFetch(`/api/admin/scriptures${qs}`);
+  if (!res) throw new Error("Server URL is not configured.");
+  if (!res.ok) throw new Error(await readErrorMessage(res, "Failed to load custom scriptures."));
+  return (await res.json()) as AdminScripturesView;
+}
+
+export async function uploadAdminScripture(input: AdminScriptureUploadInput): Promise<{
+  ok: boolean;
+  item: BibleTranslationMeta | QuranTranslationMeta;
+  view: AdminScripturesView;
+  catalog: ScriptureCatalogPayload;
+}> {
+  const res = await serverApiFetch("/api/admin/scriptures", {
+    method: "POST",
+    body: input,
+  });
+  if (!res) throw new Error("Server URL is not configured.");
+  if (!res.ok) throw new Error(await readErrorMessage(res, "Failed to upload scripture JSON."));
+  return (await res.json()) as {
+    ok: boolean;
+    item: BibleTranslationMeta | QuranTranslationMeta;
+    view: AdminScripturesView;
+    catalog: ScriptureCatalogPayload;
+  };
+}
+
+export async function updateAdminScripture(input: AdminScriptureUpdateInput): Promise<{
+  ok: boolean;
+  item: BibleTranslationMeta | QuranTranslationMeta;
+  view: AdminScripturesView;
+  catalog: ScriptureCatalogPayload;
+}> {
+  const res = await serverApiFetch("/api/admin/scriptures", {
+    method: "PATCH",
+    body: input,
+  });
+  if (!res) throw new Error("Server URL is not configured.");
+  if (!res.ok) throw new Error(await readErrorMessage(res, "Failed to update scripture metadata."));
+  return (await res.json()) as {
+    ok: boolean;
+    item: BibleTranslationMeta | QuranTranslationMeta;
+    view: AdminScripturesView;
+    catalog: ScriptureCatalogPayload;
+  };
+}
+
+export async function deleteAdminScripture(
+  collection: ScriptureCollection,
+  id: string,
+): Promise<{
+  ok: boolean;
+  view: AdminScripturesView;
+  catalog: ScriptureCatalogPayload;
+}> {
+  const params = new URLSearchParams({ collection, id });
+  const res = await serverApiFetch(`/api/admin/scriptures?${params.toString()}`, {
+    method: "DELETE",
+  });
+  if (!res) throw new Error("Server URL is not configured.");
+  if (!res.ok) throw new Error(await readErrorMessage(res, "Failed to delete custom scripture."));
+  return (await res.json()) as {
+    ok: boolean;
+    view: AdminScripturesView;
+    catalog: ScriptureCatalogPayload;
+  };
+}
+

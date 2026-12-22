@@ -1,4 +1,5 @@
 import { diffAgainstBase, type DiffToken } from "../bible/compare.ts";
+import type { QuranTranslationMeta } from "../scripture-types.ts";
 import { QURAN_TRANSLATIONS, type QuranText, type QuranTranslationId } from "./load.ts";
 
 export interface ComparedQuranAyah {
@@ -21,15 +22,17 @@ export function buildQuranComparison({
   primaryId,
   surah,
   ayahs,
+  translations = QURAN_TRANSLATIONS,
 }: {
   qurans: Partial<Record<QuranTranslationId, QuranText>>;
   primaryId: QuranTranslationId;
   surah: number;
   ayahs: number[];
+  translations?: readonly Pick<QuranTranslationMeta, "id" | "label" | "shortLabel" | "note">[];
 }): ComparedQuranEntry[] {
   const orderedMeta = [
-    ...QURAN_TRANSLATIONS.filter((item) => item.id === primaryId),
-    ...QURAN_TRANSLATIONS.filter((item) => item.id !== primaryId),
+    ...translations.filter((item) => item.id === primaryId),
+    ...translations.filter((item) => item.id !== primaryId),
   ];
   const sortedAyahs = [...new Set(ayahs.filter((a) => Number.isInteger(a) && a >= 1))].sort(
     (a, b) => a - b,

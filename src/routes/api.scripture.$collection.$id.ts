@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/scripture/$collection/$id")({
         try {
           const db = getDb();
           authorizeScriptureRequest(db, request);
-          return await serveScriptureResponse(request, params.collection, params.id);
+          return await serveScriptureResponse(request, params.collection, params.id, { db });
         } catch (error) {
           if (error instanceof AuthError) {
             return jsonResponse(

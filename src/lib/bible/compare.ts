@@ -1,3 +1,4 @@
+import type { BibleTranslationMeta } from "../scripture-types.ts";
 import { TRANSLATIONS, type BibleText, type TranslationId } from "./load.ts";
 
 export interface DiffToken {
@@ -119,16 +120,18 @@ export function buildVerseComparison({
   bookIndex,
   chapter,
   verse,
+  translations = TRANSLATIONS,
 }: {
   bibles: Partial<Record<TranslationId, BibleText>>;
   primaryId: TranslationId;
   bookIndex: number;
   chapter: number;
   verse: number;
+  translations?: readonly Pick<BibleTranslationMeta, "id" | "label" | "note">[];
 }): ComparedVerseEntry[] {
   const orderedMeta = [
-    ...TRANSLATIONS.filter((item) => item.id === primaryId),
-    ...TRANSLATIONS.filter((item) => item.id !== primaryId),
+    ...translations.filter((item) => item.id === primaryId),
+    ...translations.filter((item) => item.id !== primaryId),
   ];
 
   const primaryBible = bibles[primaryId];
@@ -155,16 +158,18 @@ export function buildPassageComparison({
   bookIndex,
   chapter,
   verses,
+  translations = TRANSLATIONS,
 }: {
   bibles: Partial<Record<TranslationId, BibleText>>;
   primaryId: TranslationId;
   bookIndex: number;
   chapter: number;
   verses: number[];
+  translations?: readonly Pick<BibleTranslationMeta, "id" | "label" | "note">[];
 }): ComparedPassageEntry[] {
   const orderedMeta = [
-    ...TRANSLATIONS.filter((item) => item.id === primaryId),
-    ...TRANSLATIONS.filter((item) => item.id !== primaryId),
+    ...translations.filter((item) => item.id === primaryId),
+    ...translations.filter((item) => item.id !== primaryId),
   ];
   const sortedVerses = [...new Set(verses.filter((v) => Number.isInteger(v) && v >= 1))].sort(
     (a, b) => a - b,

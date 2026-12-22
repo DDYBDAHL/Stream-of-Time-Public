@@ -9,7 +9,7 @@ fi
 if [ "$(id -u)" = "0" ]; then
   TARGET_UID="${PUID:-1000}"
   TARGET_GID="${PGID:-1000}"
-  mkdir -p "$DATA_TARGET" 2>/dev/null || true
+  mkdir -p "$DATA_TARGET" "$DATA_TARGET/scripture/bibles" "$DATA_TARGET/scripture/quran" 2>/dev/null || true
   if chown -R "${TARGET_UID}:${TARGET_GID}" "$DATA_TARGET" 2>/dev/null; then
     chmod 0700 "$DATA_TARGET" 2>/dev/null || true
     for db_file in "$DATA_TARGET"/*.db "$DATA_TARGET"/*.db-wal "$DATA_TARGET"/*.db-shm; do

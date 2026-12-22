@@ -5,6 +5,7 @@ import { recordById } from "../data/timeline.ts";
 import type { TranslationId } from "./bible/load.ts";
 import { parseQuranRef } from "./quran/refs.ts";
 import { parseRef } from "./refs.ts";
+import { isValidTranslationId } from "./scripture-import.ts";
 import type { MapLens } from "./timeline-filters.ts";
 
 export interface DeepLinkTarget {
@@ -20,10 +21,8 @@ export interface DeepLinkTarget {
   lens?: MapLens;
 }
 
-const VALID_TRANSLATIONS = new Set<TranslationId>(["BSB", "WEB", "ASV", "KJV"]);
-
 function isValidTranslation(value: string | null): value is TranslationId {
-  return value != null && VALID_TRANSLATIONS.has(value.toUpperCase() as TranslationId);
+  return value != null && isValidTranslationId(value.toUpperCase());
 }
 
 export function parseDeepLink(search: string): DeepLinkTarget | null {

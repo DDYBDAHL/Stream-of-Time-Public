@@ -4,6 +4,8 @@ import type { AuthServerConfig, PublicUser, SyncedReadingPrefs } from "@/lib/aut
 import { clearBibleCache } from "@/lib/bible/load";
 import { sanitizeSyncedReadingPrefs } from "@/lib/prefs";
 import { clearQuranCache } from "@/lib/quran/load";
+import { registerRemoteCatalogFetcher, registerRemoteScriptureFetcher } from "@/lib/scripture-fetch";
+import { useScriptureCatalog } from "@/lib/scripture-store";
 import { useStream } from "@/lib/store";
 import { parseStudyData } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
@@ -205,6 +207,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const serverUrl = get().serverUrl;
     if (isNativeCapacitor() && !normalizeServerUrl(serverUrl)) {
       writeStoredString(LAST_REQUIRE_LOGIN_KEY, "");
+      useScriptureCatalog.getState().setServerCatalog(null);
       set({
         user: null,
         config: { ...DEFAULT_CONFIG, accountsEnabled: false },
@@ -220,6 +223,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const res = await apiRequest("/api/auth/me", serverUrl);
       if (!res) {
+        useScriptureCatalog.getState().setServerCatalog(null);
         set({
           user: null,
           config: { ...DEFAULT_CONFIG, accountsEnabled: false },
@@ -235,6 +239,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
         const isServerFailure = res.status >= 500;
         const wasLocked = readStoredString(LAST_REQUIRE_LOGIN_KEY) === "1";
+        useScriptureCatalog.getState().setServerCatalog(null);
         set({
           user: null,
           config: { ...DEFAULT_CONFIG, accountsEnabled: false },
@@ -262,6 +267,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         LAST_REQUIRE_LOGIN_KEY,
         config.accountsEnabled && config.requireLogin ? "1" : "",
       );
+      useScriptureCatalog.getState().setServerCatalog(config.scriptures ?? null);
       set({
         user,
         config,
@@ -278,6 +284,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } catch {
       const wasLocked = readStoredString(LAST_REQUIRE_LOGIN_KEY) === "1";
+      useScriptureCatalog.getState().setServerCatalog(null);
       set({
         user: null,
         config: { ...DEFAULT_CONFIG, accountsEnabled: false },
@@ -322,6 +329,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       );
       clearBibleCache();
       clearQuranCache();
+      useScriptureCatalog.getState().setServerCatalog(nextConfig.scriptures ?? null);
       set({
         user: payload.user,
         config: nextConfig,
@@ -396,6 +404,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       );
       clearBibleCache();
       clearQuranCache();
+      useScriptureCatalog.getState().setServerCatalog(nextConfig.scriptures ?? null);
       set({
         user: payload.user,
         config: nextConfig,
@@ -417,6 +426,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     clearPendingSyncTimers();
     const serverUrl = get().serverUrl;
+    const currentConfig = get().config;
     try {
       await apiRequest("/api/auth/logout", serverUrl, { method: "POST" });
     } catch {
@@ -425,6 +435,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     writeStoredString(BEARER_TOKEN_KEY, "");
     clearBibleCache();
     clearQuranCache();
+    if (!currentConfig.requireLogin) {
+      void useScriptureCatalog.getState().refreshServerCatalog();
+    } else {
+      useScriptureCatalog.getState().setServerCatalog(null);
+    }
     useStudyStore.getState().resetLocalState();
     set({
       user: null,
@@ -536,6 +551,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         writeStoredString(BEARER_TOKEN_KEY, "");
         clearBibleCache();
         clearQuranCache();
+        if (get().config.requireLogin) {
+          useScriptureCatalog.getState().setServerCatalog(null);
+        }
         useStudyStore.getState().resetLocalState();
         set({
           user: null,
@@ -644,3 +662,7 @@ export function installSyncListeners(): void {
 }
 
 installSyncListeners();
+registerRemoteScriptureFetcher((collection, slug) =>
+  serverApiFetch(`/api/scripture/${collection}/${slug}`),
+);
+registerRemoteCatalogFetcher(() => serverApiFetch("/api/scripture/catalog"));

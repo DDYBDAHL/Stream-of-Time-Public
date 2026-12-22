@@ -74,7 +74,7 @@ describe("Public-domain Bible integrations", () => {
     }
   });
 
-  it("readPrefs accepts BSB, WEB, ASV, and KJV and rejects removed translation IDs", () => {
+  it("readPrefs accepts built-in and valid custom translation IDs and rejects malformed IDs", () => {
     const originalWindow = (globalThis as { window?: unknown }).window;
     const makePrefs = (translation: string) =>
       JSON.stringify({
@@ -89,7 +89,7 @@ describe("Public-domain Bible integrations", () => {
       });
 
     try {
-      for (const id of ["BSB", "WEB", "ASV", "KJV"]) {
+      for (const id of ["BSB", "WEB", "ASV", "KJV", "ESV", "NLT"]) {
         (globalThis as { window?: unknown }).window = {
           localStorage: {
             getItem: (key: string) => (key === "stream-of-time-v1" ? makePrefs(id) : null),
@@ -100,10 +100,10 @@ describe("Public-domain Bible integrations", () => {
         assert.equal(prefs.translation, id);
       }
 
-      for (const removedId of ["ESV", "NLT"]) {
+      for (const invalidId of ["../etc", "bad id", "", "lowercase"]) {
         (globalThis as { window?: unknown }).window = {
           localStorage: {
-            getItem: (key: string) => (key === "stream-of-time-v1" ? makePrefs(removedId) : null),
+            getItem: (key: string) => (key === "stream-of-time-v1" ? makePrefs(invalidId) : null),
           },
         };
         assert.equal(readPrefs(), null);

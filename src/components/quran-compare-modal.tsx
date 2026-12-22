@@ -10,6 +10,7 @@ import {
   type QuranTranslationId,
 } from "@/lib/quran/load";
 import { formatQuranRangeLabel } from "@/lib/reader-selection";
+import { useScriptureCatalog } from "@/lib/scripture-store";
 import { useStream } from "@/lib/store";
 
 export interface QuranCompareModalProps {
@@ -22,6 +23,8 @@ export function QuranCompareModal({ surah, ayahs, onClose }: QuranCompareModalPr
   const quranTranslation = useStream((state) => state.quranTranslation);
   const setQuranTranslation = useStream((state) => state.setQuranTranslation);
   const quranArabic = useStream((state) => state.quranArabic);
+  const quranCatalog = useScriptureCatalog((state) => state.quran);
+  const catalogVersion = useScriptureCatalog((state) => state.catalogVersion);
 
   const [qurans, setQurans] = useState<Partial<Record<QuranTranslationId, QuranText>> | null>(null);
   const [arabic, setArabic] = useState<QuranArabicText | null>(null);
@@ -30,13 +33,13 @@ export function QuranCompareModal({ surah, ayahs, onClose }: QuranCompareModalPr
 
   useEffect(() => {
     let cancelled = false;
-    loadAllQurans().then((loaded) => {
+    loadAllQurans(quranCatalog.map((item) => item.id)).then((loaded) => {
       if (!cancelled) setQurans(loaded);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [quranCatalog, catalogVersion]);
 
   useEffect(() => {
     if (!showArabic || arabic) return;
@@ -80,10 +83,12 @@ export function QuranCompareModal({ surah, ayahs, onClose }: QuranCompareModalPr
       primaryId: quranTranslation,
       surah,
       ayahs: targetAyahs,
+      translations: quranCatalog,
     });
-  }, [qurans, quranTranslation, surah, targetAyahs]);
+  }, [qurans, quranTranslation, surah, targetAyahs, quranCatalog]);
 
   const arabicSurah = showArabic && arabic ? (arabic.surahs[surah - 1] ?? null) : null;
+  const loadingLabels = quranCatalog.map((item) => item.shortLabel).join(", ");
 
   return (
     <div
@@ -103,8 +108,8 @@ export function QuranCompareModal({ surah, ayahs, onClose }: QuranCompareModalPr
           <div>
             <p className="text-[11px] font-semibold tracking-wide text-accent uppercase">
               {isRange
-                ? `Compare Quran translations · ${targetAyahs.length} ayahs`
-                : "Compare Quran translations"}
+                ? `Compare ${quranCatalog.length} Quran translations · ${targetAyahs.length} ayahs`
+                : `Compare ${quranCatalog.length} Quran translations`}
             </p>
             <h2 className="font-serif text-xl leading-tight text-fg">
               {rangeLabel} · {surahMeta.name}{" "}
@@ -179,9 +184,7 @@ export function QuranCompareModal({ surah, ayahs, onClose }: QuranCompareModalPr
           ) : null}
 
           {!qurans ? (
-            <p className="text-sm text-fg-muted">
-              Loading Talal Itani and Marmaduke Pickthall…
-            </p>
+            <p className="text-sm text-fg-muted">Loading {loadingLabels}…</p>
           ) : (
             entries.map((entry) => (
               <article

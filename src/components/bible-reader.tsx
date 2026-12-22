@@ -34,10 +34,10 @@ import {
   dropBible,
   loadBible,
   searchBible,
-  TRANSLATIONS,
   type BibleText,
   type TranslationId,
 } from "@/lib/bible/load";
+import { useScriptureCatalog } from "@/lib/scripture-store";
 import {
   buildPassageShareUrl,
   buildReadingPlanShareUrl,
@@ -126,6 +126,8 @@ export function BibleReader({
   const highlights = useStudyStore((state) => state.data.highlights);
   const bookmarks = useStudyStore((state) => state.data.bookmarks);
   const notes = useStudyStore((state) => state.data.notes);
+  const bibleCatalog = useScriptureCatalog((state) => state.bibles);
+  const catalogVersion = useScriptureCatalog((state) => state.catalogVersion);
 
   const [bible, setBible] = useState<BibleText | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -284,7 +286,7 @@ export function BibleReader({
     return () => {
       cancelled = true;
     };
-  }, [translation]);
+  }, [translation, catalogVersion]);
 
   const activeBible = bible?.id === translation ? bible : null;
 
@@ -376,7 +378,7 @@ export function BibleReader({
     () => (activeBible && query.trim().length >= 3 ? searchBible(activeBible, query) : []),
     [activeBible, query],
   );
-  const meta = TRANSLATIONS.find((item) => item.id === translation);
+  const meta = bibleCatalog.find((item) => item.id === translation);
 
   const selectedRecord = selectedId ? recordById(selectedId) : undefined;
   const focusedKin = kinFocusId ? kinMember(kinFocusId) : undefined;
@@ -667,9 +669,9 @@ export function BibleReader({
                   className="min-h-10 rounded-md border border-border bg-inset px-2 text-xs font-medium text-fg"
                 >
                   <option value="">2nd Bible: Off</option>
-                  {TRANSLATIONS.filter((item) => item.id !== translation).map((item) => (
+                  {bibleCatalog.filter((item) => item.id !== translation).map((item) => (
                     <option key={item.id} value={item.id}>
-                      2nd: {item.label}
+                      2nd: {item.source === "local" ? `${item.label} (Local)` : item.label}
                     </option>
                   ))}
                 </select>
@@ -1368,11 +1370,11 @@ export function BibleReader({
                 onViewOnTimeline={() => handleViewOnTimeline(anchorVerse ?? null)}
                 timelineTitle={`View ${timelineTarget.label} on the timeline`}
                 onCompare={() => setCompareModalVerses([...selectedVerses])}
-                compareLabel="Compare 3"
+                compareLabel={`Compare ${bibleCatalog.length}`}
                 compareTitle={
                   isMultiSelect
-                    ? "Compare passage across all 3 Bible translations"
-                    : "Compare all 3 Bible translations"
+                    ? `Compare passage across all ${bibleCatalog.length} Bible translations`
+                    : `Compare all ${bibleCatalog.length} Bible translations`
                 }
                 onClose={() => {
                   setDockOpen(false);
@@ -1531,6 +1533,8 @@ function ParallelBibleColumn({
 }) {
   const readerPrefs = useStream((state) => state.readerPrefs);
   const highlights = useStudyStore((state) => state.data.highlights);
+  const bibleCatalog = useScriptureCatalog((state) => state.bibles);
+  const catalogVersion = useScriptureCatalog((state) => state.catalogVersion);
   const [bible, setBible] = useState<BibleText | null>(null);
   const [error, setError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -1562,7 +1566,7 @@ function ParallelBibleColumn({
     return () => {
       cancelled = true;
     };
-  }, [secondaryId]);
+  }, [secondaryId, catalogVersion]);
 
   const activeBible = bible?.id === secondaryId ? bible : null;
 
@@ -1602,7 +1606,7 @@ function ParallelBibleColumn({
 
   const book = BOOKS[bookIndex];
   const verses = activeBible?.books[bookIndex]?.[chapter - 1] ?? null;
-  const meta = TRANSLATIONS.find((item) => item.id === secondaryId);
+  const meta = bibleCatalog.find((item) => item.id === secondaryId);
   const typo = readerTypographyClasses(readerPrefs);
 
   return (
@@ -1625,9 +1629,9 @@ function ParallelBibleColumn({
             onChange={(event) => onChangeTranslation(event.target.value as TranslationId)}
             className="min-h-8 rounded-md border border-border bg-surface px-2 text-xs text-fg"
           >
-            {TRANSLATIONS.filter((item) => item.id !== primaryId).map((item) => (
+            {bibleCatalog.filter((item) => item.id !== primaryId).map((item) => (
               <option key={item.id} value={item.id}>
-                {item.label}
+                {item.source === "local" ? `${item.label} (Local)` : item.label}
               </option>
             ))}
           </select>

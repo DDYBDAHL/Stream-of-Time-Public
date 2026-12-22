@@ -1,36 +1,51 @@
 import { Capacitor } from "@capacitor/core";
+import { getLocalBibleText } from "../local-scripture.ts";
+import { fetchRemoteScripture, isServerOwnedScripture } from "../scripture-fetch.ts";
+import { BUILTIN_BIBLE_IDS } from "../scripture-import.ts";
+import type { BibleTranslationMeta } from "../scripture-types.ts";
 
-export type TranslationId = "BSB" | "WEB" | "ASV" | "KJV";
+export type BuiltinBibleTranslationId = "BSB" | "WEB" | "ASV" | "KJV";
+export type TranslationId = string;
 
 export interface BibleText {
   id: TranslationId;
   books: (string | null)[][][];
 }
 
-export const TRANSLATIONS: { id: TranslationId; label: string; note: string }[] = [
+export const BUILTIN_BIBLE_TRANSLATIONS: BibleTranslationMeta[] = [
   {
     id: "BSB",
     label: "BSB",
     note: "Berean Standard Bible. Modern English, public domain.",
+    source: "builtin",
+    origin: "builtin",
   },
   {
     id: "WEB",
     label: "WEB",
     note: "World English Bible. Public domain.",
+    source: "builtin",
+    origin: "builtin",
   },
   {
     id: "ASV",
     label: "ASV",
     note: "American Standard Version, 1901. Public domain.",
+    source: "builtin",
+    origin: "builtin",
   },
   {
     id: "KJV",
     label: "KJV",
     note: "King James Version. Public domain in the United States.",
+    source: "builtin",
+    origin: "builtin",
   },
 ];
 
-const cache = new Map<TranslationId, Promise<BibleText>>();
+export const TRANSLATIONS: BibleTranslationMeta[] = BUILTIN_BIBLE_TRANSLATIONS;
+
+const cache = new Map<string, Promise<BibleText>>();
 
 function isNativeCapacitor(): boolean {
   try {
@@ -40,36 +55,75 @@ function isNativeCapacitor(): boolean {
   }
 }
 
-export function loadBible(id: TranslationId): Promise<BibleText> {
-  let pending = cache.get(id);
-  if (!pending) {
-    const slug = id.toLowerCase();
-    const isNative = isNativeCapacitor();
+async function fetchServerBible(canonicalId: string): Promise<BibleText> {
+  const slug = canonicalId.toLowerCase();
+  const isNative = isNativeCapacitor();
+  const isBuiltin = BUILTIN_BIBLE_IDS.has(canonicalId);
+
+  let response: Response | null;
+  if (isNative && !isBuiltin) {
+    response = await fetchRemoteScripture("bibles", slug);
+    if (!response) {
+      throw new Error(`Could not open the ${canonicalId} text.`);
+    }
+  } else {
     const url = isNative ? `/bibles/${slug}.json` : `/api/scripture/bibles/${slug}`;
-    pending = fetch(url, isNative ? undefined : { credentials: "include" })
-      .then(async (response) => {
-        if (response.status === 401) {
-          throw new Error("Sign in to read scripture texts.");
-        }
-        if (!response.ok) throw new Error(`Could not open the ${id} text.`);
-        const data = (await response.json()) as BibleText;
-        if (!data.books || data.books.length !== 66) {
-          throw new Error(`The ${id} text is incomplete.`);
-        }
-        return data;
-      })
-      .catch((error) => {
-        cache.delete(id);
-        throw error;
-      });
-    cache.set(id, pending);
+    response = await fetch(url, isNative ? undefined : { credentials: "include" });
+  }
+
+  if (response.status === 401) {
+    throw new Error("Sign in to read scripture texts.");
+  }
+  if (!response.ok) {
+    throw new Error(`Could not open the ${canonicalId} text.`);
+  }
+  const data = (await response.json()) as BibleText;
+  if (!data || !Array.isArray(data.books) || data.books.length !== 66) {
+    throw new Error(`The ${canonicalId} text is incomplete.`);
+  }
+  return { ...data, id: canonicalId };
+}
+
+async function resolveBibleText(canonicalId: string): Promise<BibleText> {
+  if (BUILTIN_BIBLE_IDS.has(canonicalId)) {
+    return fetchServerBible(canonicalId);
+  }
+
+  const serverOwned = isServerOwnedScripture("bibles", canonicalId);
+  if (serverOwned) {
+    try {
+      return await fetchServerBible(canonicalId);
+    } catch (error) {
+      const localFallback = await getLocalBibleText(canonicalId);
+      if (localFallback) return localFallback;
+      throw error;
+    }
+  }
+
+  const localText = await getLocalBibleText(canonicalId);
+  if (localText) return localText;
+  return fetchServerBible(canonicalId);
+}
+
+export function loadBible(id: TranslationId): Promise<BibleText> {
+  const canonicalId = id.trim().toUpperCase();
+  let pending = cache.get(canonicalId);
+  if (!pending) {
+    pending = resolveBibleText(canonicalId).catch((error) => {
+      cache.delete(canonicalId);
+      throw error;
+    });
+    cache.set(canonicalId, pending);
   }
   return pending;
 }
 
-export async function loadAllBibles(): Promise<Partial<Record<TranslationId, BibleText>>> {
+export async function loadAllBibles(
+  ids: readonly TranslationId[] = TRANSLATIONS.map((item) => item.id),
+): Promise<Partial<Record<TranslationId, BibleText>>> {
+  const uniqueIds = [...new Set(ids.map((id) => id.trim().toUpperCase()).filter(Boolean))];
   const entries = await Promise.allSettled(
-    TRANSLATIONS.map(async (item) => [item.id, await loadBible(item.id)] as const),
+    uniqueIds.map(async (id) => [id, await loadBible(id)] as const),
   );
   const out: Partial<Record<TranslationId, BibleText>> = {};
   for (const result of entries) {
@@ -82,7 +136,7 @@ export async function loadAllBibles(): Promise<Partial<Record<TranslationId, Bib
 }
 
 export function dropBible(id: TranslationId) {
-  cache.delete(id);
+  cache.delete(id.trim().toUpperCase());
 }
 
 export function clearBibleCache(): void {

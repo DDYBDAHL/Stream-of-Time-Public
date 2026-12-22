@@ -4,6 +4,7 @@ import { BOOKS } from "@/data/books";
 import { buildPassageComparison, buildVerseComparison } from "@/lib/bible/compare";
 import { loadAllBibles, type BibleText, type TranslationId } from "@/lib/bible/load";
 import { formatBibleRangeLabel } from "@/lib/reader-selection";
+import { useScriptureCatalog } from "@/lib/scripture-store";
 import { useStream } from "@/lib/store";
 
 export interface VerseCompareModalProps {
@@ -26,19 +27,21 @@ export function VerseCompareModal({
   const translation = useStream((state) => state.translation);
   const setTranslation = useStream((state) => state.setTranslation);
   const setCompareBibleTranslation = useStream((state) => state.setCompareBibleTranslation);
+  const bibleCatalog = useScriptureCatalog((state) => state.bibles);
+  const catalogVersion = useScriptureCatalog((state) => state.catalogVersion);
 
   const [bibles, setBibles] = useState<Partial<Record<TranslationId, BibleText>> | null>(null);
   const [highlightDiff, setHighlightDiff] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    loadAllBibles().then((loaded) => {
+    loadAllBibles(bibleCatalog.map((item) => item.id)).then((loaded) => {
       if (!cancelled) setBibles(loaded);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [bibleCatalog, catalogVersion]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -71,8 +74,9 @@ export function VerseCompareModal({
       bookIndex,
       chapter,
       verse: targetVerses[0],
+      translations: bibleCatalog,
     });
-  }, [bibles, isRange, translation, bookIndex, chapter, targetVerses]);
+  }, [bibles, isRange, translation, bookIndex, chapter, targetVerses, bibleCatalog]);
 
   const passageEntries = useMemo(() => {
     if (!bibles || !isRange) return [];
@@ -82,10 +86,12 @@ export function VerseCompareModal({
       bookIndex,
       chapter,
       verses: targetVerses,
+      translations: bibleCatalog,
     });
-  }, [bibles, isRange, translation, bookIndex, chapter, targetVerses]);
+  }, [bibles, isRange, translation, bookIndex, chapter, targetVerses, bibleCatalog]);
 
   const entriesToRender = isRange ? passageEntries : singleEntries;
+  const loadingLabels = bibleCatalog.map((item) => item.label).join(", ");
 
   return (
     <div
@@ -105,8 +111,8 @@ export function VerseCompareModal({
           <div>
             <p className="text-[11px] font-semibold tracking-wide text-accent uppercase">
               {isRange
-                ? `Compare 3 translations · ${targetVerses.length} verses`
-                : "Compare 3 translations"}
+                ? `Compare ${bibleCatalog.length} translations · ${targetVerses.length} verses`
+                : `Compare ${bibleCatalog.length} translations`}
             </p>
             <h2 className="font-serif text-xl leading-tight text-fg">{rangeLabel}</h2>
           </div>
@@ -133,7 +139,7 @@ export function VerseCompareModal({
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {!bibles ? (
-            <p className="text-sm text-fg-muted">Loading WEB, ASV, and KJV…</p>
+            <p className="text-sm text-fg-muted">Loading {loadingLabels}…</p>
           ) : (
             entriesToRender.map((entry) => (
               <article

@@ -11,12 +11,12 @@ import {
   dropQuranArabic,
   loadQuran,
   loadQuranArabic,
-  QURAN_TRANSLATIONS,
   searchQuran,
   type QuranArabicText,
   type QuranText,
   type QuranTranslationId,
 } from "@/lib/quran/load";
+import { useScriptureCatalog } from "@/lib/scripture-store";
 import { formatQuranBadge, parseQuranRef } from "@/lib/quran/refs";
 import { readerTypographyClasses } from "@/lib/reader-prefs";
 import {
@@ -79,6 +79,8 @@ export function QuranReader({
   const highlights = useStudyStore((state) => state.data.highlights);
   const bookmarks = useStudyStore((state) => state.data.bookmarks);
   const notes = useStudyStore((state) => state.data.notes);
+  const quranCatalog = useScriptureCatalog((state) => state.quran);
+  const catalogVersion = useScriptureCatalog((state) => state.catalogVersion);
 
   const [quran, setQuran] = useState<QuranText | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -224,7 +226,7 @@ export function QuranReader({
     return () => {
       cancelled = true;
     };
-  }, [quranTranslation]);
+  }, [quranTranslation, catalogVersion]);
 
   useEffect(() => {
     if (!quranArabic || arabic) return;
@@ -341,7 +343,7 @@ export function QuranReader({
     () => (activeQuran && query.trim().length >= 3 ? searchQuran(activeQuran, query) : []),
     [activeQuran, query],
   );
-  const meta = QURAN_TRANSLATIONS.find((item) => item.id === quranTranslation);
+  const meta = quranCatalog.find((item) => item.id === quranTranslation);
 
   const selectedRecord = selectedId ? recordById(selectedId) : undefined;
   const focusedKin = kinFocusId ? kinMember(kinFocusId) : undefined;
@@ -446,9 +448,9 @@ export function QuranReader({
             onChange={(event) => setQuranTranslation(event.target.value as QuranTranslationId)}
             className="min-h-10 rounded-md border border-border bg-inset px-2 text-sm text-fg"
           >
-            {QURAN_TRANSLATIONS.map((item) => (
+            {quranCatalog.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.label}
+                {item.source === "local" ? `${item.label} (Local)` : item.label}
               </option>
             ))}
           </select>

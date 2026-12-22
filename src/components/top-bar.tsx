@@ -17,6 +17,7 @@ import {
 import { AdminModal } from "@/components/admin-modal";
 import { AskToggleButton } from "@/components/ask-panel";
 import { AuthModal } from "@/components/auth-modal";
+import { CustomTranslationsModal } from "@/components/custom-translations-modal";
 import { StudyDrawer } from "@/components/study-drawer";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import {
@@ -28,8 +29,10 @@ import {
 import { useAuthStore } from "@/lib/auth-store";
 import { countStudyItems } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
-import { TRANSLATIONS, type TranslationId } from "@/lib/bible/load";
-import { QURAN_TRANSLATIONS, type QuranTranslationId } from "@/lib/quran/load";
+import type { TranslationId } from "@/lib/bible/load";
+import type { QuranTranslationId } from "@/lib/quran/load";
+import { useScriptureCatalog } from "@/lib/scripture-store";
+import type { ScriptureCollection } from "@/lib/scripture-types";
 import { searchChart } from "@/lib/search";
 import { useStream } from "@/lib/store";
 import type { ViewMode } from "@/lib/prefs";
@@ -234,10 +237,16 @@ export function TopBar() {
   const openWelcome = useStream((state) => state.openWelcome);
   const startJourney = useStream((state) => state.startJourney);
   const activeJourneyId = useStream((state) => state.activeJourneyId);
+  const bibleCatalog = useScriptureCatalog((state) => state.bibles);
+  const quranCatalog = useScriptureCatalog((state) => state.quran);
+  const user = useAuthStore((state) => state.user);
   const [active, setActive] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
   const [journeysOpen, setJourneysOpen] = useState(false);
   const [journeyCategory, setJourneyCategory] = useState<JourneyCategory | "all">("all");
+  const [customModalCollection, setCustomModalCollection] =
+    useState<ScriptureCollection | null>(null);
+  const [adminScriptureOpen, setAdminScriptureOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchWrapperRef = useRef<HTMLDivElement>(null);
   const journeysWrapperRef = useRef<HTMLDivElement>(null);
@@ -401,14 +410,21 @@ export function TopBar() {
         <select
           id="translation"
           value={translation}
-          onChange={(event) => setTranslation(event.target.value as TranslationId)}
+          onChange={(event) => {
+            if (event.target.value === "__MANAGE__") {
+              setCustomModalCollection("bibles");
+              return;
+            }
+            setTranslation(event.target.value as TranslationId);
+          }}
           className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
         >
-          {TRANSLATIONS.map((item) => (
+          {bibleCatalog.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.label}
+              {item.source === "local" ? `${item.label} (Local)` : item.label}
             </option>
           ))}
+          <option value="__MANAGE__">+ Add / manage JSON…</option>
         </select>
         <label className="sr-only" htmlFor="quran-translation">
           Quran translation
@@ -416,15 +432,22 @@ export function TopBar() {
         <select
           id="quran-translation"
           value={quranOpen ? quranTranslation : "OFF"}
-          onChange={(event) => setQuranTranslation(event.target.value as QuranTranslationId | "OFF")}
+          onChange={(event) => {
+            if (event.target.value === "__MANAGE__") {
+              setCustomModalCollection("quran");
+              return;
+            }
+            setQuranTranslation(event.target.value as QuranTranslationId | "OFF");
+          }}
           className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
         >
           <option value="OFF">Quran: Off</option>
-          {QURAN_TRANSLATIONS.map((item) => (
+          {quranCatalog.map((item) => (
             <option key={item.id} value={item.id}>
-              Quran: {item.shortLabel}
+              Quran: {item.source === "local" ? `${item.shortLabel} (Local)` : item.shortLabel}
             </option>
           ))}
+          <option value="__MANAGE__">+ Add / manage JSON…</option>
         </select>
         <label className="sr-only" htmlFor="era-jump">
           Jump to an era
@@ -586,6 +609,23 @@ export function TopBar() {
           })}
         </div>
       </div>
+      {customModalCollection ? (
+        <CustomTranslationsModal
+          initialCollection={customModalCollection}
+          onClose={() => setCustomModalCollection(null)}
+          onOpenAdminScripture={
+            user?.role === "admin"
+              ? () => {
+                  setCustomModalCollection(null);
+                  setAdminScriptureOpen(true);
+                }
+              : undefined
+          }
+        />
+      ) : null}
+      {adminScriptureOpen && user?.role === "admin" ? (
+        <AdminModal initialTab="scripture" onClose={() => setAdminScriptureOpen(false)} />
+      ) : null}
     </header>
   );
 }

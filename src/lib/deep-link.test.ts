@@ -51,8 +51,14 @@ describe("deep-link URL parsing and building", () => {
       journeyId: "myths-beside-history",
     });
 
+    const genIdx = BOOKS.findIndex((b) => b.id === "gen");
+    assert.deepEqual(parseDeepLink("?passage=Gen.1.1&t=ESV"), {
+      passage: { bookIndex: genIdx, chapter: 1, verse: 1 },
+      translation: "ESV",
+    });
+
     assert.equal(parseDeepLink(""), null);
-    assert.equal(parseDeepLink("?record=does-not-exist&journey=nope&t=NIV"), null);
+    assert.equal(parseDeepLink("?record=does-not-exist&journey=nope&t=bad/id"), null);
   });
 
   it("round-trips reading plan links with clamped day and rejects unknown plan IDs", () => {

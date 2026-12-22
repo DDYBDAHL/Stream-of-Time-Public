@@ -10,6 +10,7 @@ import { WelcomeModal } from "@/components/welcome-modal";
 import { useAskWindow } from "@/lib/ask-window";
 import { useAuthStore } from "@/lib/auth-store";
 import { parseDeepLink } from "@/lib/deep-link";
+import { useScriptureCatalog } from "@/lib/scripture-store";
 import { useStream } from "@/lib/store";
 import { useStudyStore } from "@/lib/study-store";
 
@@ -41,6 +42,7 @@ export function StreamApp() {
     initWelcome({ suppressAutoOpen: Boolean(deepLink) });
     useAskWindow.getState().hydrate();
     useStudyStore.getState().hydrate();
+    void useScriptureCatalog.getState().hydrateLocal();
     void useAuthStore.getState().checkSession();
   }, [hydrate, initWelcome]);
 
