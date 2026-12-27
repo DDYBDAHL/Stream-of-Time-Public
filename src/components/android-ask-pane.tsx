@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ExternalLink,
@@ -24,6 +24,9 @@ import {
 import { useAuthStore } from "@/lib/auth-store";
 import type { ChartSource } from "@/lib/chart-notes";
 import { useStream } from "@/lib/store";
+import { useRovingGroup } from "@/lib/use-roving-group";
+
+const ASK_MODES = ["ai", "chart"] as const;
 
 const STARTER_PROMPTS = [
   "Who was alive during the time of Noah?",
@@ -49,9 +52,14 @@ interface ConversationTurn {
 export interface AndroidAskPaneProps {
   onSelectRecord: (id: string) => void;
   onOpenAuth?: () => void;
+  trailingHeaderAction?: ReactNode;
 }
 
-export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPaneProps) {
+export function AndroidAskPane({
+  onSelectRecord,
+  onOpenAuth,
+  trailingHeaderAction,
+}: AndroidAskPaneProps) {
   const [modeOverride, setModeOverride] = useState<"ai" | "chart" | null>(null);
   const [selectedEndpointId, setSelectedEndpointId] = useState("");
   const [useWebSearch, setUseWebSearch] = useState(false);
@@ -87,6 +95,12 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
 
   const aiEnabled = Boolean(ai?.enabled && ai.endpoints.length > 0);
   const effectiveMode = aiEnabled ? (modeOverride ?? "ai") : "chart";
+  const maxChars = effectiveMode === "ai" ? 1500 : 400;
+  const trimmedLen = question.trim().length;
+  const overChartLimit = effectiveMode === "chart" && trimmedLen > 400;
+
+  const modeTabs = useRovingGroup(ASK_MODES, effectiveMode, (next) => setModeOverride(next));
+
   const canSwitchEndpoint = Boolean(
     ai &&
       ai.endpoints.length > 1 &&
@@ -211,7 +225,7 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
   }
 
   function runChartQuery(rawText: string) {
-    const text = rawText.trim();
+    const text = rawText.trim().slice(0, 400);
     if (text.length < 2) return;
     try {
       const result = askChart(text, selectedId);
@@ -341,9 +355,14 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
     if (effectiveMode === "ai") {
       void runAiQuery(question);
     } else {
+      if (overChartLimit) return;
       runChartQuery(question);
     }
   }
+
+  const aiBlocked = effectiveMode === "ai" && Boolean(ai?.requireAuth && !user);
+  const submitDisabled =
+    trimmedLen < 2 || aiBlocked || (effectiveMode === "chart" && overChartLimit);
 
   return (
     <section
@@ -351,67 +370,71 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
       className="flex h-full min-h-0 flex-col bg-surface text-fg"
       aria-label={effectiveMode === "ai" ? "Ask Study AI" : "Ask the chart"}
     >
-      <div className="shrink-0 border-b border-border bg-chrome/60 px-4 py-3">
-        <div className="mx-auto max-w-xl">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="font-serif text-2xl leading-tight">
-                {effectiveMode === "ai" ? "Ask Study AI" : "Ask the chart"}
-              </h2>
-              <p className="mt-0.5 truncate text-xs text-fg-muted">
-                {effectiveMode === "ai"
-                  ? contextSummary
-                    ? `Context: ${contextSummary}`
-                    : "Grounded in Ussher chronology & scripture"
-                  : "Grounded in Ussher chronology, kinship, and notes — works offline."}
-              </p>
-            </div>
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-chrome px-4">
+        <h1 className="shrink-0 font-serif text-xl font-semibold leading-tight text-fg">Ask</h1>
 
-            {aiEnabled ? (
-              <div
-                role="tablist"
-                aria-label="Ask mode"
-                className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5"
+        <div className="flex min-w-0 items-center gap-2">
+          {aiEnabled ? (
+            <div
+              role="tablist"
+              aria-label="Ask mode"
+              className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "ai"}
+                onClick={() => setModeOverride("ai")}
+                {...modeTabs.getItemProps("ai", 0)}
+                className={`inline-flex min-h-9 items-center gap-1 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  effectiveMode === "ai"
+                    ? "bg-fg text-fg-inverse"
+                    : "text-fg-soft hover:text-fg"
+                }`}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveMode === "ai"}
-                  onClick={() => setModeOverride("ai")}
-                  className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                    effectiveMode === "ai"
-                      ? "bg-fg text-fg-inverse"
-                      : "text-fg-soft hover:text-fg"
-                  }`}
-                >
-                  <Sparkles className="size-3.5" aria-hidden="true" />
-                  AI
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveMode === "chart"}
-                  onClick={() => setModeOverride("chart")}
-                  className={`inline-flex min-h-8 items-center rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                    effectiveMode === "chart"
-                      ? "bg-fg text-fg-inverse"
-                      : "text-fg-soft hover:text-fg"
-                  }`}
-                >
-                  Chart
-                </button>
-              </div>
-            ) : null}
-          </div>
+                <Sparkles className="size-4" aria-hidden="true" />
+                AI
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "chart"}
+                onClick={() => setModeOverride("chart")}
+                {...modeTabs.getItemProps("chart", 1)}
+                className={`inline-flex min-h-9 items-center rounded-md px-3 text-xs font-semibold transition-colors ${
+                  effectiveMode === "chart"
+                    ? "bg-fg text-fg-inverse"
+                    : "text-fg-soft hover:text-fg"
+                }`}
+              >
+                Chart
+              </button>
+            </div>
+          ) : null}
+          {trailingHeaderAction}
+        </div>
+      </header>
+
+      <div className="shrink-0 border-b border-border bg-chrome/60 px-4 py-2">
+        <div className="mx-auto flex max-w-xl flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-xs text-fg-muted">
+            {effectiveMode === "ai"
+              ? contextSummary
+                ? `Context: ${contextSummary}`
+                : "Grounded in Ussher chronology & scripture"
+              : selectedRecord
+                ? `Offline chart · Context: ${selectedRecord.name}`
+                : "Offline chart · Chronology, kinship & notes"}
+          </p>
 
           {effectiveMode === "ai" && ai ? (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="flex w-full flex-wrap items-center gap-2">
               {canSwitchEndpoint ? (
                 <select
                   aria-label="AI model endpoint"
                   value={activeEndpointId}
                   onChange={(event) => setSelectedEndpointId(event.target.value)}
-                  className="min-h-8 max-w-full rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-fg"
+                  className="min-h-11 min-w-0 max-w-full rounded-lg border border-border bg-surface px-3 text-base font-medium text-fg desk:text-sm"
                 >
                   {ai.endpoints.map((ep) => (
                     <option key={ep.id} value={ep.id}>
@@ -420,8 +443,10 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
                   ))}
                 </select>
               ) : activeEndpoint ? (
-                <span className="inline-flex min-h-8 items-center rounded-lg border border-border bg-inset px-2.5 text-xs text-fg-muted">
-                  {activeEndpoint.label} · {activeEndpoint.model}
+                <span className="inline-flex min-h-9 max-w-full items-center truncate rounded-lg border border-border bg-inset px-3 text-xs text-fg-muted">
+                  <span className="truncate">
+                    {activeEndpoint.label} · {activeEndpoint.model}
+                  </span>
                 </span>
               ) : null}
 
@@ -430,13 +455,13 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
                   type="button"
                   aria-pressed={useWebSearch}
                   onClick={() => setUseWebSearch((prev) => !prev)}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
                     useWebSearch
                       ? "border-accent bg-highlight text-accent"
                       : "border-border bg-surface text-fg-soft hover:text-fg"
                   }`}
                 >
-                  <Globe className="size-3.5" aria-hidden="true" />
+                  <Globe className="size-4" aria-hidden="true" />
                   Web search
                 </button>
               ) : null}
@@ -445,9 +470,9 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
                 <button
                   type="button"
                   onClick={clearConversation}
-                  className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg-muted hover:text-fg"
+                  className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs text-fg-muted hover:text-fg"
                 >
-                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  <RotateCcw className="size-4" aria-hidden="true" />
                   Clear
                 </button>
               ) : null}
@@ -457,279 +482,208 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
       </div>
 
       {effectiveMode === "ai" ? (
-        <>
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <div
-              ref={scrollRef}
-              onWheel={() => {
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scrollRef}
+            role="log"
+            aria-live="polite"
+            onWheel={() => {
+              scrollModeRef.current = "manual";
+            }}
+            onTouchMove={() => {
+              scrollModeRef.current = "manual";
+            }}
+            onPointerDown={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (event.clientX >= rect.right - 20) {
                 scrollModeRef.current = "manual";
-              }}
-              onTouchMove={() => {
+              }
+            }}
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              if (isUserScrollDeviation(el.scrollTop, lastProgrammaticScrollTopRef.current)) {
                 scrollModeRef.current = "manual";
-              }}
-              onPointerDown={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                if (event.clientX >= rect.right - 20) {
-                  scrollModeRef.current = "manual";
-                }
-              }}
-              onScroll={(event) => {
-                const el = event.currentTarget;
-                if (isUserScrollDeviation(el.scrollTop, lastProgrammaticScrollTopRef.current)) {
-                  scrollModeRef.current = "manual";
-                  lastProgrammaticScrollTopRef.current = null;
-                }
-                setShowJumpToBottom(
-                  distanceFromBottom(el.scrollHeight, el.scrollTop, el.clientHeight) > 28,
-                );
-              }}
-              className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
-            >
-              <div className="mx-auto max-w-xl space-y-3 pb-4">
-                {ai?.requireAuth && !user ? (
-                  <div className="rounded-xl border border-border bg-inset/70 p-4 text-sm">
-                    <p className="font-semibold text-fg">Sign in to ask Study AI</p>
-                    <p className="mt-1 text-xs leading-relaxed text-fg-muted">
-                      This server restricts AI queries to signed-in family & friend accounts. You
-                      can sign in or switch to offline Chart Ask at any time.
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {onOpenAuth ? (
-                        <button
-                          type="button"
-                          onClick={onOpenAuth}
-                          className="min-h-9 rounded-lg bg-accent-solid px-3.5 text-xs font-semibold text-on-accent"
-                        >
-                          Sign in
-                        </button>
-                      ) : null}
+                lastProgrammaticScrollTopRef.current = null;
+              }
+              setShowJumpToBottom(
+                distanceFromBottom(el.scrollHeight, el.scrollTop, el.clientHeight) > 28,
+              );
+            }}
+            className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+          >
+            <div className="mx-auto max-w-xl space-y-3 pb-4">
+              {ai?.requireAuth && !user ? (
+                <div className="rounded-xl border border-border bg-inset/70 p-4 text-sm">
+                  <p className="font-semibold text-fg">Sign in to ask Study AI</p>
+                  <p className="mt-1 text-xs leading-relaxed text-fg-muted">
+                    This server restricts AI queries to signed-in family &amp; friend accounts. You
+                    can sign in or switch to offline Chart Ask at any time.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {onOpenAuth ? (
                       <button
                         type="button"
-                        onClick={() => setModeOverride("chart")}
-                        className="min-h-9 rounded-lg border border-border bg-surface px-3.5 text-xs font-semibold text-fg hover:bg-inset"
+                        onClick={onOpenAuth}
+                        className="min-h-11 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent"
                       >
-                        Use Chart (Offline)
+                        Sign in
                       </button>
-                    </div>
-                  </div>
-                ) : null}
-
-                {turns.length === 0 ? (
-                  <div className="space-y-3">
-                    <p className="text-xs leading-relaxed text-fg-muted">
-                      Ask a one-shot question or hold a short conversation grounded in your open
-                      passage and Ussher’s chart.
-                    </p>
-                    <div>
-                      <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
-                        Try a question
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {STARTER_PROMPTS.map((prompt) => (
-                          <button
-                            key={prompt}
-                            type="button"
-                            disabled={Boolean(ai?.requireAuth && !user)}
-                            onClick={() => void runAiQuery(prompt)}
-                            className="min-h-9 rounded-full border border-border bg-inset px-3 py-1.5 text-left text-xs text-fg hover:bg-subtle/70 disabled:opacity-50"
-                          >
-                            {prompt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  turns.map((turn) => (
-                    <div
-                      key={turn.id}
-                      data-ask-turn-id={turn.id}
-                      ref={(node) => {
-                        if (node) turnNodesRef.current.set(turn.id, node);
-                        else turnNodesRef.current.delete(turn.id);
-                      }}
-                      className={
-                        turn.role === "user"
-                          ? "ml-8 rounded-2xl bg-inset px-3.5 py-2.5 text-sm text-fg"
-                          : "space-y-2.5 rounded-2xl border border-border bg-chrome/50 p-3.5 text-fg"
-                      }
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setModeOverride("chart")}
+                      className="min-h-11 rounded-lg border border-border bg-surface px-4 text-xs font-semibold text-fg hover:bg-inset"
                     >
-                      {turn.role === "user" ? (
-                        <p className="leading-relaxed whitespace-pre-wrap">{turn.content}</p>
-                      ) : (
-                        <>
-                          {turn.content ? (
-                            <div className={turn.error ? "text-accent" : "text-fg"}>
-                              <MarkdownText text={turn.content} />
-                            </div>
-                          ) : turn.streaming ? (
-                            <p className="text-xs text-fg-muted">Thinking…</p>
-                          ) : null}
+                      Use Chart (Offline)
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
-                          {turn.webSearchError ? (
-                            <p className="text-xs text-fg-muted">
-                              Web search skipped: {turn.webSearchError}
-                            </p>
-                          ) : null}
-
-                          {turn.chartSources && turn.chartSources.length > 0 ? (
-                            <div className="border-t border-border/70 pt-2">
-                              <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
-                                Tap to open on map
-                              </p>
-                              <ul className="flex flex-wrap gap-1.5">
-                                {turn.chartSources.map((source) => (
-                                  <li key={source.id}>
-                                    <button
-                                      type="button"
-                                      className="min-h-8 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-accent hover:bg-inset"
-                                      onClick={() => onSelectRecord(source.id)}
-                                    >
-                                      {source.name}
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ) : null}
-
-                          {turn.webSources && turn.webSources.length > 0 ? (
-                            <div className="border-t border-border/70 pt-2">
-                              <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
-                                Web sources
-                              </p>
-                              <ul className="space-y-1.5">
-                                {turn.webSources.map((src) => (
-                                  <li key={src.url}>
-                                    <a
-                                      href={src.url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex max-w-full items-center gap-1.5 text-xs text-accent hover:underline"
-                                    >
-                                      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-                                      <span className="truncate">{src.title}</span>
-                                    </a>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ) : null}
-
-                          {!turn.streaming && (turn.model || turn.durationMs) ? (
-                            <p className="text-[11px] text-fg-muted">
-                              {[
-                                turn.endpointLabel || turn.model,
-                                turn.model && turn.endpointLabel ? turn.model : "",
-                                turn.durationMs ? `${(turn.durationMs / 1000).toFixed(1)}s` : "",
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                          ) : null}
-                        </>
-                      )}
+              {turns.length === 0 ? (
+                <div className="space-y-4">
+                  <p className="text-sm leading-relaxed text-fg-muted">
+                    Ask a one-shot question or hold a short conversation grounded in your open
+                    passage and Ussher’s chart.
+                  </p>
+                  <div>
+                    <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                      Try a question
+                    </p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {STARTER_PROMPTS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          disabled={Boolean(ai?.requireAuth && !user)}
+                          onClick={() => void runAiQuery(prompt)}
+                          className="min-h-11 rounded-xl border border-border bg-inset px-4 py-3 text-left text-sm text-fg hover:bg-subtle/70 disabled:opacity-50"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
                     </div>
-                  ))
-                )}
-              </div>
-            </div>
+                  </div>
+                </div>
+              ) : (
+                turns.map((turn) => (
+                  <div
+                    key={turn.id}
+                    data-ask-turn-id={turn.id}
+                    ref={(node) => {
+                      if (node) turnNodesRef.current.set(turn.id, node);
+                      else turnNodesRef.current.delete(turn.id);
+                    }}
+                    className={
+                      turn.role === "user"
+                        ? "ml-8 rounded-2xl bg-inset px-4 py-3 text-sm text-fg"
+                        : "space-y-3 rounded-2xl border border-border bg-chrome/50 p-4 text-fg"
+                    }
+                  >
+                    {turn.role === "user" ? (
+                      <p className="leading-relaxed whitespace-pre-wrap">{turn.content}</p>
+                    ) : (
+                      <>
+                        {turn.content ? (
+                          <div className={turn.error ? "text-accent" : "text-fg"}>
+                            <MarkdownText text={turn.content} />
+                          </div>
+                        ) : turn.streaming ? (
+                          <p className="text-xs text-fg-muted">Thinking…</p>
+                        ) : null}
 
-            {showJumpToBottom && turns.length > 0 ? (
-              <button
-                type="button"
-                data-ask-jump-bottom="true"
-                onClick={jumpToBottom}
-                className="absolute right-4 bottom-3 z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-3 py-1 text-xs font-semibold text-fg shadow-[var(--shadow-popover)] backdrop-blur-sm hover:bg-inset"
-              >
-                {streaming ? (
-                  <span className="size-1.5 animate-pulse rounded-full bg-accent" aria-hidden="true" />
-                ) : null}
-                <ArrowDown className="size-3.5 text-accent" aria-hidden="true" />
-                Jump to bottom
-              </button>
-            ) : null}
+                        {turn.webSearchError ? (
+                          <p className="text-xs text-fg-muted">
+                            Web search skipped: {turn.webSearchError}
+                          </p>
+                        ) : null}
+
+                        {turn.chartSources && turn.chartSources.length > 0 ? (
+                          <div className="border-t border-border/70 pt-3">
+                            <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                              Tap to open on map
+                            </p>
+                            <ul className="flex flex-wrap gap-2">
+                              {turn.chartSources.map((source) => (
+                                <li key={source.id}>
+                                  <button
+                                    type="button"
+                                    className="min-h-11 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-accent hover:bg-inset"
+                                    onClick={() => onSelectRecord(source.id)}
+                                  >
+                                    {source.name}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+
+                        {turn.webSources && turn.webSources.length > 0 ? (
+                          <div className="border-t border-border/70 pt-3">
+                            <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                              Web sources
+                            </p>
+                            <ul className="space-y-2">
+                              {turn.webSources.map((src) => (
+                                <li key={src.url}>
+                                  <a
+                                    href={src.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex min-h-11 max-w-full items-center gap-2 text-xs text-accent hover:underline"
+                                  >
+                                    <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">{src.title}</span>
+                                    <span className="sr-only"> (opens in a new tab)</span>
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+
+                        {!turn.streaming && (turn.model || turn.durationMs) ? (
+                          <p className="text-xs text-fg-muted">
+                            {[
+                              turn.endpointLabel || turn.model,
+                              turn.model && turn.endpointLabel ? turn.model : "",
+                              turn.durationMs ? `${(turn.durationMs / 1000).toFixed(1)}s` : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
-          <form
-            onSubmit={handleSubmit}
-            className="shrink-0 border-t border-border bg-surface px-4 py-3"
-          >
-            <div className="mx-auto max-w-xl space-y-2">
-              <label className="sr-only" htmlFor="android-chart-ask">
-                Question
-              </label>
-              <textarea
-                id="android-chart-ask"
-                value={question}
-                rows={2}
-                maxLength={1500}
-                disabled={Boolean(ai?.requireAuth && !user)}
-                placeholder="Ask about this passage, timeline, or parallels…"
-                className="w-full resize-none rounded-lg border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted disabled:opacity-60"
-                onChange={(event) => setQuestion(event.target.value)}
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-fg-muted">{question.trim().length}/1500</span>
-                {streaming ? (
-                  <button
-                    type="button"
-                    onClick={stopStreaming}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-inset px-4 text-sm font-semibold text-fg hover:bg-subtle/70"
-                  >
-                    <Square className="size-3.5" aria-hidden="true" />
-                    Stop
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={question.trim().length < 2 || Boolean(ai?.requireAuth && !user)}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
-                  >
-                    <Sparkles className="size-4" aria-hidden="true" />
-                    Ask
-                  </button>
-                )}
-              </div>
-            </div>
-          </form>
-        </>
+          {showJumpToBottom && turns.length > 0 ? (
+            <button
+              type="button"
+              data-ask-jump-bottom="true"
+              onClick={jumpToBottom}
+              className="absolute right-4 bottom-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-surface/95 px-4 py-2 text-xs font-semibold text-fg shadow-[var(--shadow-popover)] backdrop-blur-sm hover:bg-inset"
+            >
+              {streaming ? (
+                <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+              ) : null}
+              <ArrowDown className="size-4 text-accent" aria-hidden="true" />
+              Jump to bottom
+            </button>
+          ) : null}
+        </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <div className="mx-auto max-w-xl space-y-4 pb-6">
-            {selectedRecord ? (
-              <p className="text-xs text-fg-muted">
-                Chart context includes{" "}
-                <span className="font-semibold text-fg">{selectedRecord.name}</span>.
-              </p>
-            ) : null}
-
-            <form onSubmit={handleSubmit} className="space-y-2.5">
-              <label className="sr-only" htmlFor="android-chart-ask">
-                Question
-              </label>
-              <textarea
-                id="android-chart-ask"
-                value={question}
-                rows={3}
-                maxLength={400}
-                placeholder="Who was alive during the time of Noah?"
-                className="w-full resize-none rounded-lg border border-border bg-inset px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted"
-                onChange={(event) => setQuestion(event.target.value)}
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-fg-muted">{question.trim().length}/400</span>
-                <button
-                  type="submit"
-                  disabled={question.trim().length < 2}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
-                >
-                  <MessageCircle className="size-4" aria-hidden="true" />
-                  Ask
-                </button>
-              </div>
-            </form>
-
+        <div
+          role="log"
+          aria-live="polite"
+          className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        >
+          <div className="mx-auto max-w-xl space-y-4 pb-4">
             {answer ? (
               <div className="rounded-xl border border-border bg-chrome/60 p-4">
                 <div className={failed ? "text-fg-muted" : "text-fg"}>
@@ -741,7 +695,7 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
                 </div>
                 {sources.length > 0 ? (
                   <div className="mt-3 border-t border-border pt-3">
-                    <p className="mb-2 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                    <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
                       Tap to open on map
                     </p>
                     <ul className="flex flex-wrap gap-2">
@@ -749,7 +703,7 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
                         <li key={source.id}>
                           <button
                             type="button"
-                            className="min-h-9 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-accent hover:bg-inset"
+                            className="min-h-11 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-accent hover:bg-inset"
                             onClick={() => onSelectRecord(source.id)}
                           >
                             {source.name}
@@ -760,13 +714,17 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
                   </div>
                 ) : null}
               </div>
-            ) : null}
+            ) : (
+              <p className="text-sm leading-relaxed text-fg-muted">
+                Search names, lifespans, reigns, family lines, and dates locally — works offline.
+              </p>
+            )}
 
             <div>
               <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
                 Try a question
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 {STARTER_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
@@ -775,7 +733,7 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
                       setQuestion(prompt);
                       runChartQuery(prompt);
                     }}
-                    className="min-h-9 rounded-full border border-border bg-inset px-3 py-1.5 text-left text-xs text-fg hover:bg-subtle/70"
+                    className="min-h-11 rounded-xl border border-border bg-inset px-4 py-3 text-left text-sm text-fg hover:bg-subtle/70"
                   >
                     {prompt}
                   </button>
@@ -785,6 +743,68 @@ export function AndroidAskPane({ onSelectRecord, onOpenAuth }: AndroidAskPanePro
           </div>
         </div>
       )}
+
+      <form
+        onSubmit={handleSubmit}
+        className="shrink-0 border-t border-border bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="mx-auto max-w-xl space-y-2">
+          <label className="sr-only" htmlFor="android-chart-ask">
+            Question
+          </label>
+          <textarea
+            id="android-chart-ask"
+            value={question}
+            rows={2}
+            maxLength={effectiveMode === "ai" ? 1500 : undefined}
+            disabled={aiBlocked}
+            placeholder={
+              effectiveMode === "ai"
+                ? "Ask about this passage, timeline, or parallels…"
+                : "Who was alive during the time of Noah?"
+            }
+            className="w-full resize-none rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted disabled:opacity-60"
+            onChange={(event) => setQuestion(event.target.value)}
+          />
+          {overChartLimit ? (
+            <p role="alert" className="text-xs font-medium text-accent">
+              Offline Chart search supports up to 400 characters. Shorten your question or switch to AI.
+            </p>
+          ) : null}
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`text-xs tabular-nums ${
+                overChartLimit ? "font-semibold text-accent" : "text-fg-muted"
+              }`}
+            >
+              {trimmedLen}/{maxChars}
+            </span>
+            {effectiveMode === "ai" && streaming ? (
+              <button
+                type="button"
+                onClick={stopStreaming}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-inset px-4 text-sm font-semibold text-fg hover:bg-subtle/70"
+              >
+                <Square className="size-4" aria-hidden="true" />
+                Stop
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={submitDisabled}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
+              >
+                {effectiveMode === "ai" ? (
+                  <Sparkles className="size-4" aria-hidden="true" />
+                ) : (
+                  <MessageCircle className="size-4" aria-hidden="true" />
+                )}
+                Ask
+              </button>
+            )}
+          </div>
+        </div>
+      </form>
     </section>
   );
 }

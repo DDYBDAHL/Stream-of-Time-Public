@@ -18,6 +18,7 @@ import { QuranReader } from "@/components/quran-reader";
 import { ReaderTypographyPopover } from "@/components/reader-typography-popover";
 import { ReadingPlansModal } from "@/components/reading-plans-modal";
 import { VerseCompareModal } from "@/components/verse-compare-modal";
+import { ModalShell } from "@/components/ui/modal-shell";
 import { BOOKS } from "@/data/books";
 import {
   CHRONOLOGICAL_ERAS,
@@ -57,6 +58,7 @@ import { bibleVerseKey } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
 import { resolveBibleTimelineTarget } from "@/lib/timeline-navigation";
 import { useReaderHeader } from "@/lib/use-reader-header";
+import { useRovingGroup } from "@/lib/use-roving-group";
 import { useVerseLongPress } from "@/lib/use-verse-long-press";
 import { formatYear } from "@/lib/years";
 
@@ -142,6 +144,26 @@ export function BibleReader({
   const [planLinkCopied, setPlanLinkCopied] = useState(false);
   const [narrowReaderTab, setNarrowReaderTab] = useState<"stacked" | "primary" | "secondary">(
     "stacked",
+  );
+  const { getItemProps: getSplitTabProps } = useRovingGroup(
+    ["stacked", "primary", "secondary"] as const,
+    narrowReaderTab,
+    setNarrowReaderTab,
+  );
+  const { getItemProps: getReadingOrderProps } = useRovingGroup(
+    ["canonical", "chronological"] as const,
+    readingOrder,
+    (next) => {
+      if (next === "canonical") {
+        setReadingOrder("canonical");
+      } else {
+        setReadingOrder("chronological");
+        openPassage(bookIndex, chapter, verse, {
+          pan: true,
+          fallbackYear: chronologicalStepFor(bookIndex, chapter).year,
+        });
+      }
+    },
   );
   const scroller = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -338,7 +360,7 @@ export function BibleReader({
           ? headerHeightRef.current
           : 0;
       const bottomOcclusion =
-        compactMobile && !dockOpenRef.current && headerVisibleRef.current ? 132 : 0;
+        compactMobile && !dockOpenRef.current && headerVisibleRef.current ? 160 : 0;
 
       const didScroll = scrollVerseIntoViewIfNeeded(scroller.current, node, {
         topInset: topOcclusion,
@@ -465,7 +487,7 @@ export function BibleReader({
       {mode === "split" && !hideMobileBackButton ? (
         <button
           type="button"
-          className="sticky top-0 z-20 mx-3 mt-2 self-start rounded-full border border-border bg-inset px-3 py-2 text-sm font-semibold text-fg hover:bg-subtle/70 desk:hidden"
+          className="sticky top-0 z-20 mx-3 mt-2 inline-flex min-h-11 items-center self-start rounded-full border border-border bg-inset px-4 text-sm font-semibold text-fg hover:bg-subtle/70 desk:hidden"
           onClick={() => setMobilePane("map")}
         >
           Back to map
@@ -474,7 +496,7 @@ export function BibleReader({
 
       {hasSecondColumn ? (
         <div
-          className="flex items-center gap-1 border-b border-border bg-chrome px-3 py-1.5 @[30rem]:hidden"
+          className="flex items-center gap-2 border-b border-border bg-chrome px-3 py-2 @[30rem]:hidden"
           role="tablist"
           aria-label="Reader pane layout"
         >
@@ -487,13 +509,14 @@ export function BibleReader({
                 label: showParallelBible ? (compareBibleTranslation ?? "2nd") : "Quran",
               },
             ] as const
-          ).map((tab) => (
+          ).map((tab, idx) => (
             <button
               key={tab.id}
+              {...getSplitTabProps(tab.id, idx)}
               type="button"
               role="tab"
               aria-selected={narrowReaderTab === tab.id}
-              className={`min-h-8 flex-1 rounded px-2 text-xs font-medium transition-colors ${
+              className={`min-h-11 flex-1 rounded px-3 text-xs font-medium transition-colors desk:min-h-9 ${
                 narrowReaderTab === tab.id
                   ? "bg-fg text-fg-inverse"
                   : "text-fg-soft hover:bg-inset hover:text-fg"
@@ -521,434 +544,494 @@ export function BibleReader({
               ref={headerRef}
               data-reader-header="bible"
               data-header-visible={headerVisible ? "true" : "false"}
-              aria-hidden={!headerVisible}
               onFocus={revealHeader}
               style={{
                 paddingTop: topInset + 12,
                 transform: headerVisible ? "translate3d(0, 0, 0)" : "translate3d(0, -100%, 0)",
               }}
-              className={`absolute inset-x-0 top-0 z-20 border-b border-border bg-surface px-4 pb-3 transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+              className={`absolute inset-x-0 top-0 z-20 border-b border-border bg-surface px-4 pb-3 transition-transform duration-200 ease-out will-change-transform ${
                 headerVisible ? (scrolled ? "shadow-sm" : "") : "pointer-events-none"
               }`}
             >
-              <p className="font-serif text-xl text-balance">
+              <h2 className="font-serif text-xl leading-tight font-semibold text-balance text-fg">
                 {book.name} {chapter}
-                <span className="ml-2 text-sm font-sans text-fg-muted">{translation}</span>
-              </p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                className="rounded-md border border-border bg-inset px-2.5 py-2 text-sm text-fg hover:bg-subtle/70"
-                onClick={() => setPicker("book")}
-              >
-                {book.name}
-              </button>
-              <button
-                type="button"
-                className="rounded-md border border-border bg-inset px-2.5 py-2 text-sm text-fg hover:bg-subtle/70"
-                onClick={() => setPicker("chapter")}
-              >
-                Chapter {chapter}
-              </button>
-              <button
-                type="button"
-                disabled={prevDisabled}
-                className="inline-flex size-10 items-center justify-center rounded-md border border-border text-fg hover:bg-inset disabled:opacity-40"
-                aria-label="Previous chapter"
-                title={
-                  prevChrono
-                    ? `Previous chronologically: ${BOOKS[prevChrono.bookIndex].abbr} ${prevChrono.chapter}`
-                    : "Previous chapter"
-                }
-                onClick={() => stepChapter(-1)}
-              >
-                <ChevronLeft className="size-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                disabled={nextDisabled}
-                className="inline-flex size-10 items-center justify-center rounded-md border border-border text-fg hover:bg-inset disabled:opacity-40"
-                aria-label="Next chapter"
-                title={
-                  nextChrono
-                    ? `Next chronologically: ${BOOKS[nextChrono.bookIndex].abbr} ${nextChrono.chapter}`
-                    : "Next chapter"
-                }
-                onClick={() => stepChapter(1)}
-              >
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </button>
-              <div
-                role="radiogroup"
-                aria-label="Reading order"
-                data-reading-order-toggle="true"
-                className="inline-flex rounded-md border border-border bg-inset p-0.5"
-              >
+                <span className="ml-2 font-sans text-sm font-normal text-fg-muted">
+                  {translation}
+                </span>
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  role="radio"
-                  aria-checked={!isChronological}
-                  data-reading-order="canonical"
-                  onClick={() => setReadingOrder("canonical")}
-                  className={`min-h-9 rounded px-2 text-xs font-medium transition-colors ${
-                    !isChronological ? "bg-fg text-fg-inverse" : "text-fg-soft hover:text-fg"
-                  }`}
+                  aria-haspopup="dialog"
+                  aria-expanded={picker === "book"}
+                  className="min-h-10 rounded-md border border-border bg-inset px-3 py-2 text-sm font-medium text-fg hover:bg-subtle/70"
+                  onClick={() => setPicker("book")}
                 >
-                  Canonical
+                  {book.name}
                 </button>
                 <button
                   type="button"
-                  role="radio"
-                  aria-checked={isChronological}
-                  data-reading-order="chronological"
-                  onClick={() => {
-                    setReadingOrder("chronological");
-                    openPassage(bookIndex, chapter, verse, {
-                      pan: true,
-                      fallbackYear: chronoStep.year,
-                    });
-                  }}
-                  className={`min-h-9 rounded px-2 text-xs font-medium transition-colors ${
-                    isChronological ? "bg-fg text-fg-inverse" : "text-fg-soft hover:text-fg"
-                  }`}
+                  aria-haspopup="dialog"
+                  aria-expanded={picker === "chapter"}
+                  className="min-h-10 rounded-md border border-border bg-inset px-3 py-2 text-sm font-medium text-fg hover:bg-subtle/70"
+                  onClick={() => setPicker("chapter")}
                 >
-                  Chronological
+                  Chapter {chapter}
                 </button>
-              </div>
-              <button
-                type="button"
-                data-reading-plans-toggle="true"
-                onClick={() => setPlansModalOpen(true)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-                  activePlan
-                    ? "border-accent bg-highlight text-accent"
-                    : "border-border bg-inset text-fg hover:bg-subtle/70"
-                }`}
-              >
-                <Bookmark className="size-3.5" aria-hidden="true" />
-                <span>{activePlan ? "Active Plan" : "Study Plans"}</span>
-              </button>
-              <ReaderTypographyPopover onOpenChange={setTypographyOpen} />
-              <button
-                type="button"
-                data-bible-share="true"
-                onClick={async () => {
-                  const url = buildPassageShareUrl(
-                    getCurrentBaseUrl(),
-                    bookIndex,
-                    chapter,
-                    anchorVerse ?? null,
-                    translation,
-                  );
-                  const ok = await copyShareUrl(url);
-                  if (ok) {
-                    setLinkCopied(true);
-                    window.setTimeout(() => setLinkCopied(false), 1800);
+                <button
+                  type="button"
+                  disabled={prevDisabled}
+                  className="inline-flex size-10 items-center justify-center rounded-md border border-border text-fg hover:bg-inset disabled:opacity-40"
+                  aria-label="Previous chapter"
+                  title={
+                    prevChrono
+                      ? `Previous chronologically: ${BOOKS[prevChrono.bookIndex].abbr} ${prevChrono.chapter}`
+                      : "Previous chapter"
                   }
-                }}
-                aria-label={linkCopied ? "Passage link copied" : "Copy link to this passage"}
-                title={linkCopied ? "Link copied!" : "Copy shareable link to this passage"}
-                className="inline-flex min-h-10 items-center gap-1 rounded-md border border-border bg-inset px-2 text-xs font-medium text-fg hover:bg-subtle/70"
-              >
-                {linkCopied ? (
-                  <Check className="size-3.5 text-accent" aria-hidden="true" />
-                ) : (
-                  <Link2 className="size-3.5" aria-hidden="true" />
-                )}
-                <span className="hidden sm:inline">{linkCopied ? "Copied" : "Share"}</span>
-              </button>
-              {!showQuranSplit && !hideQuranSplit ? (
-                <select
-                  aria-label="Parallel Bible translation"
-                  data-parallel-bible-select="true"
-                  value={compareBibleTranslation ?? ""}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setCompareBibleTranslation(value ? (value as TranslationId) : null);
-                  }}
-                  className="min-h-10 rounded-md border border-border bg-inset px-2 text-xs font-medium text-fg"
+                  onClick={() => stepChapter(-1)}
                 >
-                  <option value="">2nd Bible: Off</option>
-                  {bibleCatalog.filter((item) => item.id !== translation).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      2nd: {item.source === "local" ? `${item.label} (Local)` : item.label}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-              {!showQuranSplit ? (
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border bg-inset px-2.5 py-2 text-xs font-medium text-accent hover:bg-subtle/70"
-                  onClick={() => (onOpenQuran ? onOpenQuran() : setQuranOpen(true))}
-                  title="Open parallel Quran translation side-by-side"
+                  disabled={nextDisabled}
+                  className="inline-flex size-10 items-center justify-center rounded-md border border-border text-fg hover:bg-inset disabled:opacity-40"
+                  aria-label="Next chapter"
+                  title={
+                    nextChrono
+                      ? `Next chronologically: ${BOOKS[nextChrono.bookIndex].abbr} ${nextChrono.chapter}`
+                      : "Next chapter"
+                  }
+                  onClick={() => stepChapter(1)}
                 >
-                  <Columns2 className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {selectedParallel
-                      ? `Compare · ${selectedParallel.quranicName.replace(/\s*\([^)]*\)/g, "")}`
-                      : "Compare Quran"}
-                  </span>
+                  <ChevronRight className="size-4" aria-hidden="true" />
                 </button>
-              ) : null}
-            </div>
-            {activePlan && activePlanEntry ? (
-              <div
-                data-reading-plan-bar="true"
-                className="mt-2 rounded-lg border border-accent/45 bg-highlight/25 px-2.5 py-2 text-xs text-fg"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-fg">
-                      <span className="text-accent">{activePlan.title}</span> · Reading{" "}
-                      {activePlanEntry.day} of {activePlan.entries.length} ·{" "}
-                      <span className="font-serif font-semibold">{activePlanEntry.title}</span>{" "}
-                      <span className="text-fg-muted">({formatYear(activePlanEntry.year)})</span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-fg-soft">{activePlanEntry.focus}</p>
-                    <p className="mt-1 text-[11px] leading-snug text-fg">
-                      <span className="font-semibold text-accent">Reflect: </span>
-                      {activePlanEntry.reflectionPrompt}
-                    </p>
-                  </div>
-                  <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5">
-                    <label className="sr-only" htmlFor="reading-plan-day-jump">
-                      Jump to reading plan day
-                    </label>
-                    <select
-                      id="reading-plan-day-jump"
-                      data-reading-plan-day-select="true"
-                      value={activePlanEntry.day}
-                      onChange={(event) => goToReadingPlanDay(Number(event.target.value))}
-                      className="min-h-8 max-w-44 rounded-md border border-border bg-surface px-2 text-xs text-fg"
-                    >
-                      {activePlan.entries.map((entry) => (
-                        <option key={`${activePlan.id}-${entry.day}`} value={entry.day}>
-                          Day {entry.day}: {formatRefLabel(entry.ref)} — {entry.title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {!onPlanChapter ? (
-                    <button
-                      type="button"
-                      onClick={() => goToReadingPlanDay(activePlanEntry.day)}
-                      className="inline-flex min-h-7 items-center rounded-md bg-accent-solid px-2.5 text-[11px] font-semibold text-on-accent hover:opacity-95"
-                    >
-                      Resume Reading {activePlanEntry.day}
-                    </button>
-                  ) : null}
+                <div
+                  role="radiogroup"
+                  aria-label="Reading order"
+                  data-reading-order-toggle="true"
+                  className="inline-flex rounded-md border border-border bg-inset p-1"
+                >
                   <button
                     type="button"
-                    data-reading-plan-complete="true"
-                    aria-pressed={planDayDone}
-                    onClick={() => toggleReadingPlanDayComplete(activePlan.id, activePlanEntry.day)}
-                    className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors ${
-                      planDayDone
-                        ? "border-accent bg-accent text-fg-inverse"
-                        : "border-border bg-surface text-fg hover:bg-inset"
+                    role="radio"
+                    {...getReadingOrderProps("canonical", 0)}
+                    aria-checked={!isChronological}
+                    data-reading-order="canonical"
+                    onClick={() => setReadingOrder("canonical")}
+                    className={`min-h-9 rounded px-3 text-xs font-medium transition-colors ${
+                      !isChronological ? "bg-fg text-fg-inverse" : "text-fg-soft hover:text-fg"
                     }`}
                   >
-                    <Check className="size-3" aria-hidden="true" />
-                    <span>{planDayDone ? "Done" : "Mark done"}</span>
+                    Canonical
                   </button>
                   <button
                     type="button"
-                    data-reading-plan-note="true"
+                    role="radio"
+                    {...getReadingOrderProps("chronological", 1)}
+                    aria-checked={isChronological}
+                    data-reading-order="chronological"
                     onClick={() => {
-                      const study = useStudyStore.getState();
-                      study.openNewNoteEditor(buildReadingPlanNote(activePlan, activePlanEntry));
-                      if (!narrow) study.openStudyDrawer();
+                      setReadingOrder("chronological");
+                      openPassage(bookIndex, chapter, verse, {
+                        pan: true,
+                        fallbackYear: chronoStep.year,
+                      });
                     }}
-                    className="inline-flex min-h-7 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 text-[11px] font-medium text-accent hover:bg-accent/15"
+                    className={`min-h-9 rounded px-3 text-xs font-medium transition-colors ${
+                      isChronological ? "bg-fg text-fg-inverse" : "text-fg-soft hover:text-fg"
+                    }`}
                   >
-                    <StickyNote className="size-3" aria-hidden="true" />
-                    <span>Study Note</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Copy link to this reading plan day"
-                    onClick={async () => {
-                      const url = buildReadingPlanShareUrl(
-                        getCurrentBaseUrl(),
-                        activePlan.id,
-                        activePlanEntry.day,
-                      );
-                      const ok = await copyShareUrl(url);
-                      if (ok) {
-                        setPlanLinkCopied(true);
-                        window.setTimeout(() => setPlanLinkCopied(false), 1800);
-                      }
-                    }}
-                    className="inline-flex min-h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft hover:bg-inset hover:text-fg"
-                  >
-                    {planLinkCopied ? (
-                      <Check className="size-3 text-accent" aria-hidden="true" />
-                    ) : (
-                      <Link2 className="size-3" aria-hidden="true" />
-                    )}
-                    <span>{planLinkCopied ? "Copied" : "Share"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPlansModalOpen(true)}
-                    className="inline-flex min-h-7 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft hover:bg-inset hover:text-fg"
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => exitReadingPlan()}
-                    className="ml-auto inline-flex min-h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft hover:bg-inset hover:text-fg"
-                  >
-                    <X className="size-3" aria-hidden="true" />
-                    <span>Exit</span>
+                    Chronological
                   </button>
                 </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border/60">
-                  <div
-                    className="h-full rounded-full bg-accent transition-[width] duration-200"
-                    style={{
-                      width: `${Math.max(
-                        planDoneCount > 0 ? 3 : 0,
-                        (planDoneCount / activePlan.entries.length) * 100,
-                      )}%`,
+                <button
+                  type="button"
+                  data-reading-plans-toggle="true"
+                  aria-haspopup="dialog"
+                  aria-expanded={plansModalOpen}
+                  onClick={() => setPlansModalOpen(true)}
+                  className={`inline-flex min-h-10 items-center gap-2 rounded-md border px-3 text-xs font-medium transition-colors ${
+                    activePlan
+                      ? "border-accent bg-highlight text-accent"
+                      : "border-border bg-inset text-fg hover:bg-subtle/70"
+                  }`}
+                >
+                  <Bookmark className="size-4" aria-hidden="true" />
+                  <span>{activePlan ? "Active Plan" : "Study Plans"}</span>
+                </button>
+                <ReaderTypographyPopover onOpenChange={setTypographyOpen} />
+                <button
+                  type="button"
+                  data-bible-share="true"
+                  onClick={async () => {
+                    const url = buildPassageShareUrl(
+                      getCurrentBaseUrl(),
+                      bookIndex,
+                      chapter,
+                      anchorVerse ?? null,
+                      translation,
+                    );
+                    const ok = await copyShareUrl(url);
+                    if (ok) {
+                      setLinkCopied(true);
+                      window.setTimeout(() => setLinkCopied(false), 1800);
+                    }
+                  }}
+                  aria-label={linkCopied ? "Passage link copied" : "Copy link to this passage"}
+                  title={linkCopied ? "Link copied!" : "Copy shareable link to this passage"}
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70"
+                >
+                  {linkCopied ? (
+                    <Check className="size-4 text-accent" aria-hidden="true" />
+                  ) : (
+                    <Link2 className="size-4" aria-hidden="true" />
+                  )}
+                  <span className="hidden medium:inline" aria-live="polite">
+                    {linkCopied ? "Copied" : "Share"}
+                  </span>
+                </button>
+                {!showQuranSplit && !hideQuranSplit ? (
+                  <select
+                    aria-label="Parallel Bible translation"
+                    data-parallel-bible-select="true"
+                    value={compareBibleTranslation ?? ""}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setCompareBibleTranslation(value ? (value as TranslationId) : null);
                     }}
-                  />
-                </div>
-              </div>
-            ) : isChronological ? (
-              <div
-                data-chronological-bar="true"
-                className="mt-2 rounded-lg border border-border bg-inset/75 px-2.5 py-2 text-xs text-fg"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium text-fg">
-                      Step {chronoStep.step.toLocaleString()} of {TOTAL_CHAPTERS.toLocaleString()} ·{" "}
-                      <span className="text-accent">{chronoStep.eraLabel}</span> ·{" "}
-                      <span className="text-fg-muted">{formatYear(chronoStep.year)}</span>
-                    </p>
-                    {chronoStep.note ? (
-                      <p className="mt-0.5 text-[11px] text-fg-muted">{chronoStep.note}</p>
-                    ) : null}
-                  </div>
-                  <div className="flex max-w-full items-center gap-1.5">
-                    <label className="sr-only" htmlFor="chronological-era-jump">
-                      Jump to chronological reading era
-                    </label>
-                    <select
-                      id="chronological-era-jump"
-                      data-chronological-era-select="true"
-                      value={chronoStep.eraId}
-                      onChange={(event) => {
-                        const first = firstStepInEra(event.target.value);
-                        if (!first) return;
-                        openPassage(first.bookIndex, first.chapter, null, {
-                          pan: true,
-                          fallbackYear: first.year,
-                        });
-                      }}
-                      className="min-h-8 max-w-full rounded-md border border-border bg-surface px-2 text-xs text-fg"
-                    >
-                      {CHRONOLOGICAL_ERAS.map((era) => (
-                        <option key={era.id} value={era.id}>
-                          {era.label} ({era.span})
+                    className="min-h-10 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg"
+                  >
+                    <option value="">2nd Bible: Off</option>
+                    {bibleCatalog
+                      .filter((item) => item.id !== translation)
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          2nd: {item.source === "local" ? `${item.label} (Local)` : item.label}
                         </option>
                       ))}
-                    </select>
+                  </select>
+                ) : null}
+                {!showQuranSplit ? (
+                  <button
+                    type="button"
+                    className="ml-auto inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-inset px-3 text-xs font-medium text-accent hover:bg-subtle/70"
+                    onClick={() => (onOpenQuran ? onOpenQuran() : setQuranOpen(true))}
+                    title="Open parallel Quran translation side-by-side"
+                  >
+                    <Columns2 className="size-4" aria-hidden="true" />
+                    <span>
+                      {selectedParallel
+                        ? `Compare · ${selectedParallel.quranicName.replace(/\s*\([^)]*\)/g, "")}`
+                        : "Compare Quran"}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+
+              {activePlan && activePlanEntry ? (
+                <div
+                  data-reading-plan-bar="true"
+                  className="mt-2 rounded-lg border border-accent/50 bg-highlight/25 px-3 py-2 text-xs text-fg"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-fg">
+                        <span className="text-accent">{activePlan.title}</span> · Reading{" "}
+                        {activePlanEntry.day} of {activePlan.entries.length} ·{" "}
+                        <span className="font-serif font-semibold">{activePlanEntry.title}</span>{" "}
+                        <span className="text-fg-muted tabular-nums">
+                          ({formatYear(activePlanEntry.year)})
+                        </span>
+                      </p>
+                      <p className="mt-1 text-xs leading-4 text-fg-soft">{activePlanEntry.focus}</p>
+                      <p className="mt-1 text-xs leading-snug text-fg">
+                        <span className="font-semibold text-accent">Reflect: </span>
+                        {activePlanEntry.reflectionPrompt}
+                      </p>
+                    </div>
+                    <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+                      <label className="sr-only" htmlFor="reading-plan-day-jump">
+                        Jump to reading plan day
+                      </label>
+                      <select
+                        id="reading-plan-day-jump"
+                        data-reading-plan-day-select="true"
+                        value={activePlanEntry.day}
+                        onChange={(event) => goToReadingPlanDay(Number(event.target.value))}
+                        className="min-h-9 max-w-44 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+                      >
+                        {activePlan.entries.map((entry) => (
+                          <option key={`${activePlan.id}-${entry.day}`} value={entry.day}>
+                            Day {entry.day}: {formatRefLabel(entry.ref)} — {entry.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {!onPlanChapter ? (
+                      <button
+                        type="button"
+                        onClick={() => goToReadingPlanDay(activePlanEntry.day)}
+                        className="inline-flex min-h-9 items-center rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-95"
+                      >
+                        Resume Reading {activePlanEntry.day}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      data-reading-plan-complete="true"
+                      aria-pressed={planDayDone}
+                      onClick={() =>
+                        toggleReadingPlanDayComplete(activePlan.id, activePlanEntry.day)
+                      }
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-md border px-3 text-xs font-medium transition-colors ${
+                        planDayDone
+                          ? "border-accent bg-accent-solid text-on-accent"
+                          : "border-border bg-surface text-fg hover:bg-inset"
+                      }`}
+                    >
+                      <Check className="size-3" aria-hidden="true" />
+                      <span>{planDayDone ? "Done" : "Mark done"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-reading-plan-note="true"
+                      onClick={() => {
+                        const study = useStudyStore.getState();
+                        study.openNewNoteEditor(buildReadingPlanNote(activePlan, activePlanEntry));
+                        if (!narrow) study.openStudyDrawer();
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70"
+                    >
+                      <StickyNote className="size-3" aria-hidden="true" />
+                      <span>Study Note</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Copy link to this reading plan day"
+                      onClick={async () => {
+                        const url = buildReadingPlanShareUrl(
+                          getCurrentBaseUrl(),
+                          activePlan.id,
+                          activePlanEntry.day,
+                        );
+                        const ok = await copyShareUrl(url);
+                        if (ok) {
+                          setPlanLinkCopied(true);
+                          window.setTimeout(() => setPlanLinkCopied(false), 1800);
+                        }
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                    >
+                      {planLinkCopied ? (
+                        <Check className="size-3 text-accent" aria-hidden="true" />
+                      ) : (
+                        <Link2 className="size-3" aria-hidden="true" />
+                      )}
+                      <span aria-live="polite">{planLinkCopied ? "Copied" : "Share"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPlansModalOpen(true)}
+                      className="inline-flex min-h-9 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                    >
+                      Change
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exitReadingPlan()}
+                      className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                    >
+                      <X className="size-3" aria-hidden="true" />
+                      <span>Exit</span>
+                    </button>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label={`${activePlan.title} progress`}
+                    aria-valuenow={planDoneCount}
+                    aria-valuemin={0}
+                    aria-valuemax={activePlan.entries.length}
+                    className="mt-2 h-2 w-full overflow-hidden rounded-full bg-border/60"
+                  >
+                    <div
+                      className="h-full rounded-full bg-accent transition-[width] duration-200"
+                      style={{
+                        width: `${Math.max(
+                          planDoneCount > 0 ? 3 : 0,
+                          (planDoneCount / activePlan.entries.length) * 100,
+                        )}%`,
+                      }}
+                    />
                   </div>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-border/60">
+              ) : isChronological ? (
+                <div
+                  data-chronological-bar="true"
+                  className="mt-2 rounded-lg border border-border bg-inset/75 px-3 py-2 text-xs text-fg"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-fg tabular-nums">
+                        Step {chronoStep.step.toLocaleString()} of {TOTAL_CHAPTERS.toLocaleString()}{" "}
+                        · <span className="text-accent">{chronoStep.eraLabel}</span> ·{" "}
+                        <span className="text-fg-muted">{formatYear(chronoStep.year)}</span>
+                      </p>
+                      {chronoStep.note ? (
+                        <p className="mt-1 text-xs leading-4 text-fg-muted">{chronoStep.note}</p>
+                      ) : null}
+                    </div>
+                    <div className="flex max-w-full items-center gap-2">
+                      <label className="sr-only" htmlFor="chronological-era-jump">
+                        Jump to chronological reading era
+                      </label>
+                      <select
+                        id="chronological-era-jump"
+                        data-chronological-era-select="true"
+                        value={chronoStep.eraId}
+                        onChange={(event) => {
+                          const first = firstStepInEra(event.target.value);
+                          if (!first) return;
+                          openPassage(first.bookIndex, first.chapter, null, {
+                            pan: true,
+                            fallbackYear: first.year,
+                          });
+                        }}
+                        className="min-h-9 max-w-full rounded-md border border-border bg-surface px-2 text-xs text-fg"
+                      >
+                        {CHRONOLOGICAL_ERAS.map((era) => (
+                          <option key={era.id} value={era.id}>
+                            {era.label} ({era.span})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                   <div
-                    className="h-full rounded-full bg-accent transition-[width] duration-200"
-                    style={{ width: `${Math.max(1, (chronoStep.step / TOTAL_CHAPTERS) * 100)}%` }}
-                  />
-                </div>
-              </div>
-            ) : null}
-            <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1" aria-label="On the map">
-              <button
-                type="button"
-                data-bible-view-timeline="true"
-                onClick={() => handleViewOnTimeline(hasSelection ? (anchorVerse ?? null) : null)}
-                title={`Jump to ${timelineTarget.label} on the timeline`}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/15"
-              >
-                <Compass className="size-3.5" aria-hidden="true" />
-                <span>View on Timeline</span>
-              </button>
-              {chips.length === 0 ? (
-                <p className="text-xs text-fg-muted">Nothing on the chart is tied to this chapter yet.</p>
-              ) : (
-                chips.map((record) => (
-                  <button
-                    key={record.id}
-                    type="button"
-                    className="shrink-0 rounded-full border border-border bg-inset px-3 py-1.5 text-xs text-fg hover:bg-subtle/70"
-                    onClick={() =>
-                      onSelectRecord
-                        ? onSelectRecord(record.id)
-                        : selectRecord(record.id, { keepBible: true })
-                    }
+                    role="progressbar"
+                    aria-label="Chronological reading progress"
+                    aria-valuenow={chronoStep.step}
+                    aria-valuemin={1}
+                    aria-valuemax={TOTAL_CHAPTERS}
+                    className="mt-2 h-2 w-full overflow-hidden rounded-full bg-border/60"
                   >
-                    {record.name}
-                  </button>
-                ))
-              )}
-            </div>
-            <form
-              className="relative mt-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (hits[0]) openPassage(hits[0].bookIndex, hits[0].chapter, hits[0].verse, { pan: true });
-              }}
-            >
-              <label className="sr-only" htmlFor="bible-search">
-                Search this translation
-              </label>
-              <Search className="pointer-events-none absolute top-3 left-3 size-4 text-fg-muted" aria-hidden="true" />
-              <input
-                id="bible-search"
-                value={query}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setSearchFocused(false)}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`Search the ${translation}`}
-                className="w-full rounded-md border border-border bg-inset py-2 pr-10 pl-9 text-sm text-fg placeholder:text-fg-muted"
-              />
-              {query ? (
-                <button type="button" className="absolute top-1 right-1 inline-flex size-9 items-center justify-center text-fg-muted hover:text-fg" aria-label="Clear Bible search" onClick={() => setQuery("")}>
-                  <X className="size-4" aria-hidden="true" />
-                </button>
-              ) : null}
-              {query.trim().length >= 3 ? (
-                <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-40 overflow-y-auto rounded-md border border-border bg-surface shadow-[var(--shadow-popover)]">
-                  {hits.length === 0 ? (
-                    <p className="px-3 py-2 text-sm text-fg-muted">No verses contain that wording in the {translation}.</p>
-                  ) : (
-                    <ul>
-                      {hits.map((hit) => (
-                        <li key={`${hit.bookIndex}-${hit.chapter}-${hit.verse}`}>
-                          <button
-                            type="button"
-                            className="block w-full px-3 py-2 text-left text-sm hover:bg-highlight"
-                            onClick={() => openPassage(hit.bookIndex, hit.chapter, hit.verse, { pan: true })}
-                          >
-                            <span className="font-semibold">
-                              {BOOKS[hit.bookIndex].abbr} {hit.chapter}:{hit.verse}
-                            </span>
-                            <span className="mt-0.5 block text-fg-soft">{hit.text}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                    <div
+                      className="h-full rounded-full bg-accent transition-[width] duration-200"
+                      style={{ width: `${Math.max(1, (chronoStep.step / TOTAL_CHAPTERS) * 100)}%` }}
+                    />
+                  </div>
                 </div>
               ) : null}
-            </form>
+
+              <div
+                role="region"
+                aria-label="On the map"
+                className="mt-3 flex items-center gap-2 overflow-x-auto pb-1"
+              >
+                <button
+                  type="button"
+                  data-bible-view-timeline="true"
+                  onClick={() => handleViewOnTimeline(hasSelection ? (anchorVerse ?? null) : null)}
+                  title={`Jump to ${timelineTarget.label} on the timeline`}
+                  className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70"
+                >
+                  <Compass className="size-4" aria-hidden="true" />
+                  <span>View on Timeline</span>
+                </button>
+                {chips.length === 0 ? (
+                  <p className="text-xs text-fg-muted">
+                    Nothing on the chart is tied to this chapter yet.
+                  </p>
+                ) : (
+                  chips.map((record) => (
+                    <button
+                      key={record.id}
+                      type="button"
+                      className="min-h-9 shrink-0 rounded-full border border-border bg-inset px-3 text-xs text-fg hover:bg-subtle/70"
+                      onClick={() =>
+                        onSelectRecord
+                          ? onSelectRecord(record.id)
+                          : selectRecord(record.id, { keepBible: true })
+                      }
+                    >
+                      {record.name}
+                    </button>
+                  ))
+                )}
+              </div>
+
+              <form
+                className="relative mt-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (hits[0]) {
+                    openPassage(hits[0].bookIndex, hits[0].chapter, hits[0].verse, { pan: true });
+                  }
+                }}
+              >
+                <label className="sr-only" htmlFor="bible-search">
+                  Search this translation
+                </label>
+                <Search
+                  className="pointer-events-none absolute top-3 left-3 size-4 text-fg-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="bible-search"
+                  value={query}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={`Search the ${translation}`}
+                  className="min-h-10 w-full rounded-md border border-border bg-inset py-2 pr-10 pl-9 text-base text-fg placeholder:text-fg-muted desk:text-sm"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    className="absolute top-0 right-0 inline-flex size-10 items-center justify-center text-fg-muted hover:text-fg"
+                    aria-label="Clear Bible search"
+                    onClick={() => setQuery("")}
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+                {query.trim().length >= 3 ? (
+                  <div
+                    role="region"
+                    aria-label="Bible search results"
+                    className="absolute inset-x-0 top-full z-30 mt-1 max-h-40 overflow-y-auto rounded-md border border-border bg-surface shadow-[var(--shadow-popover)]"
+                  >
+                    {hits.length === 0 ? (
+                      <p className="px-3 py-2 text-sm text-fg-muted">
+                        No verses contain that wording in the {translation}.
+                      </p>
+                    ) : (
+                      <ul>
+                        {hits.map((hit) => (
+                          <li key={`${hit.bookIndex}-${hit.chapter}-${hit.verse}`}>
+                            <button
+                              type="button"
+                              className="block min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-highlight"
+                              onClick={() =>
+                                openPassage(hit.bookIndex, hit.chapter, hit.verse, { pan: true })
+                              }
+                            >
+                              <span className="font-semibold">
+                                {BOOKS[hit.bookIndex].abbr} {hit.chapter}:{hit.verse}
+                              </span>
+                              <span className="mt-1 block text-xs leading-4 text-fg-soft">
+                                {hit.text}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
+              </form>
             </header>
           ) : null}
           <div
@@ -983,46 +1066,56 @@ export function BibleReader({
             className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
             style={{
               paddingTop: (compactMobile ? topInset : headerHeight) + 16,
-              paddingBottom: compactMobile && !(dockOpen && hasSelection) ? 148 : 20,
-              scrollPaddingTop: (compactMobile ? topInset : headerHeight) + 12,
+              paddingBottom: compactMobile && !(dockOpen && hasSelection) ? 160 : 24,
+              scrollPaddingTop: (compactMobile ? topInset : headerHeight) + 16,
             }}
           >
             {error ? (
-              <div className="mx-auto max-w-2xl">
-                <p className="text-sm text-fg">{error}</p>
+              <div className="mx-auto max-w-[68ch]">
+                <p role="alert" className="text-sm text-fg">
+                  {error}
+                </p>
                 <button
                   type="button"
-                  className="mt-3 rounded-md bg-accent-solid px-3 py-2 text-sm font-semibold text-on-accent"
+                  className="mt-3 inline-flex min-h-11 items-center rounded-md bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent"
                   onClick={() => {
                     dropBible(translation);
                     setError(null);
                     setBible(null);
-                    loadBible(translation).then(setBible).catch((reason: unknown) => {
-                      setError(reason instanceof Error ? reason.message : "The translation did not open.");
-                    });
+                    loadBible(translation)
+                      .then(setBible)
+                      .catch((reason: unknown) => {
+                        setError(
+                          reason instanceof Error
+                            ? reason.message
+                            : "The translation did not open.",
+                        );
+                      });
                   }}
                 >
                   Try again
                 </button>
               </div>
             ) : !verses ? (
-              <p className="mx-auto max-w-2xl text-sm text-fg-soft">Opening the {meta?.note ?? translation}…</p>
+              <p role="status" className="mx-auto max-w-[68ch] text-sm text-fg-soft">
+                Opening the {meta?.note ?? translation}…
+              </p>
             ) : (
-              <article className="mx-auto max-w-2xl">
+              <article className="mx-auto max-w-[68ch]">
                 {compactMobile ? (
                   <div data-mobile-chapter-intro="true" className="mb-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-serif text-base font-semibold italic text-fg-soft">
+                        <h2 className="font-serif text-base leading-snug font-semibold italic text-fg-soft">
                           {book.name}
-                        </p>
+                        </h2>
                         {activePlan && activePlanEntry ? (
-                          <p className="text-[11px] font-medium text-accent">
+                          <p className="text-xs leading-4 font-medium text-accent">
                             {activePlan.title} · Day {activePlanEntry.day} of{" "}
                             {activePlan.entries.length}
                           </p>
                         ) : isChronological ? (
-                          <p className="text-[11px] font-medium text-accent">
+                          <p className="text-xs leading-4 font-medium text-accent">
                             {chronoStep.eraLabel} · {formatYear(chronoStep.year)}
                           </p>
                         ) : null}
@@ -1030,33 +1123,37 @@ export function BibleReader({
                       <button
                         type="button"
                         data-bible-view-timeline="true"
-                        onClick={() => handleViewOnTimeline(hasSelection ? (anchorVerse ?? null) : null)}
+                        onClick={() =>
+                          handleViewOnTimeline(hasSelection ? (anchorVerse ?? null) : null)
+                        }
                         title={`View ${timelineTarget.label} on the timeline`}
-                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent hover:bg-accent/15"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70"
                       >
-                        <Compass className="size-3" aria-hidden="true" />
+                        <Compass className="size-4" aria-hidden="true" />
                         <span>View on Timeline</span>
                       </button>
                     </div>
                     {activePlan && activePlanEntry ? (
                       <div
                         data-mobile-reading-plan-bar="true"
-                        className="mt-2.5 rounded-xl border border-accent/40 bg-highlight/20 p-2.5 text-xs text-fg"
+                        className="mt-3 rounded-xl border border-accent/40 bg-highlight/20 p-3 text-xs text-fg"
                       >
-                        <p className="font-serif text-sm font-semibold leading-snug text-fg">
+                        <p className="font-serif text-sm leading-snug font-semibold text-fg">
                           {activePlanEntry.title}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-fg-soft">{activePlanEntry.focus}</p>
-                        <p className="mt-1 text-[11px] leading-snug text-fg">
+                        <p className="mt-1 text-xs leading-4 text-fg-soft">
+                          {activePlanEntry.focus}
+                        </p>
+                        <p className="mt-1 text-xs leading-snug text-fg">
                           <span className="font-semibold text-accent">Reflect: </span>
                           {activePlanEntry.reflectionPrompt}
                         </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
                           {!onPlanChapter ? (
                             <button
                               type="button"
                               onClick={() => goToReadingPlanDay(activePlanEntry.day)}
-                              className="inline-flex min-h-8 items-center rounded-md bg-accent-solid px-2.5 text-[11px] font-semibold text-on-accent"
+                              className="inline-flex min-h-11 items-center rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent"
                             >
                               Resume Day {activePlanEntry.day}
                             </button>
@@ -1068,13 +1165,13 @@ export function BibleReader({
                             onClick={() =>
                               toggleReadingPlanDayComplete(activePlan.id, activePlanEntry.day)
                             }
-                            className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${
+                            className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-xs font-medium ${
                               planDayDone
-                                ? "border-accent bg-accent text-fg-inverse"
+                                ? "border-accent bg-accent-solid text-on-accent"
                                 : "border-border bg-surface text-fg"
                             }`}
                           >
-                            <Check className="size-3" aria-hidden="true" />
+                            <Check className="size-4" aria-hidden="true" />
                             <span>{planDayDone ? "Done" : "Mark done"}</span>
                           </button>
                           <button
@@ -1086,9 +1183,9 @@ export function BibleReader({
                                 buildReadingPlanNote(activePlan, activePlanEntry),
                               );
                             }}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 text-[11px] font-medium text-accent"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent"
                           >
-                            <StickyNote className="size-3" aria-hidden="true" />
+                            <StickyNote className="size-4" aria-hidden="true" />
                             <span>Note</span>
                           </button>
                           <button
@@ -1096,35 +1193,42 @@ export function BibleReader({
                             disabled={activePlanEntry.day <= 1}
                             aria-label="Previous plan reading"
                             onClick={() => stepReadingPlan(-1)}
-                            className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
+                            className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
                           >
-                            <ChevronLeft className="size-3.5" aria-hidden="true" />
+                            <ChevronLeft className="size-4" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             disabled={activePlanEntry.day >= activePlan.entries.length}
                             aria-label="Next plan reading"
                             onClick={() => stepReadingPlan(1)}
-                            className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
+                            className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
                           >
-                            <ChevronRight className="size-3.5" aria-hidden="true" />
+                            <ChevronRight className="size-4" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setPlansModalOpen(true)}
-                            className="inline-flex min-h-8 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft"
+                            className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft"
                           >
                             Plans
                           </button>
                           <button
                             type="button"
                             onClick={() => exitReadingPlan()}
-                            className="inline-flex min-h-8 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg-soft"
+                            className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft"
                           >
                             Exit
                           </button>
                         </div>
-                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border/60">
+                        <div
+                          role="progressbar"
+                          aria-label={`${activePlan.title} progress`}
+                          aria-valuenow={planDoneCount}
+                          aria-valuemin={0}
+                          aria-valuemax={activePlan.entries.length}
+                          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border/60"
+                        >
                           <div
                             className="h-full rounded-full bg-accent transition-[width] duration-200"
                             style={{
@@ -1137,7 +1241,14 @@ export function BibleReader({
                         </div>
                       </div>
                     ) : isChronological ? (
-                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-border/60">
+                      <div
+                        role="progressbar"
+                        aria-label="Chronological reading progress"
+                        aria-valuenow={chronoStep.step}
+                        aria-valuemin={1}
+                        aria-valuemax={TOTAL_CHAPTERS}
+                        className="mt-2 h-2 w-full overflow-hidden rounded-full bg-border/60"
+                      >
                         <div
                           className="h-full rounded-full bg-accent transition-[width] duration-200"
                           style={{
@@ -1157,7 +1268,7 @@ export function BibleReader({
                     {compactMobile ? (
                       <span
                         aria-hidden="true"
-                        className="float-left mt-1 mr-3 font-serif text-[3.4rem] leading-[0.82] font-normal text-fg-muted select-none"
+                        className="float-left mt-1 mr-3 font-serif text-5xl leading-none font-normal text-fg-muted select-none tabular-nums"
                       >
                         {chapter}
                       </span>
@@ -1193,7 +1304,7 @@ export function BibleReader({
                                 }
                               : undefined
                           }
-                          className={`verse-touch-target mr-1.5 inline box-decoration-clone cursor-pointer rounded px-0.5 py-0.5 text-left transition-colors ${
+                          className={`verse-touch-target mr-1 inline box-decoration-clone cursor-pointer rounded px-1 py-1 text-left transition-colors ${
                             active
                               ? hl
                                 ? "ring-1 ring-accent"
@@ -1217,17 +1328,19 @@ export function BibleReader({
                           }}
                         >
                           {!hideFirstNumber || isBookmarked || hasNote ? (
-                            <sup className="mr-1 font-sans text-xs text-accent">
+                            <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
                               {hideFirstNumber ? null : number}
                               {isBookmarked ? (
                                 <Bookmark
-                                  className="ml-0.5 inline size-2.5 fill-current text-accent"
+                                  role="img"
+                                  className="ml-1 inline size-3 fill-current text-accent"
                                   aria-label="Bookmarked"
                                 />
                               ) : null}
                               {hasNote ? (
                                 <StickyNote
-                                  className="ml-0.5 inline size-2.5 text-accent"
+                                  role="img"
+                                  className="ml-1 inline size-3 text-accent"
                                   aria-label="Has note"
                                 />
                               ) : null}
@@ -1245,11 +1358,11 @@ export function BibleReader({
                 ) : (
                   <>
                     {compactMobile ? (
-                      <div className="mb-3 flex items-baseline gap-2.5">
-                        <span className="font-serif text-[2.75rem] leading-none font-normal text-fg-muted select-none">
+                      <div className="mb-3 flex items-baseline gap-3">
+                        <span className="font-serif text-4xl leading-none font-normal text-fg-muted select-none tabular-nums">
                           {chapter}
                         </span>
-                        <span className="text-xs font-medium tracking-wide text-fg-muted uppercase">
+                        <span className="text-xs font-medium tracking-wider text-fg-muted uppercase">
                           {translation}
                         </span>
                       </div>
@@ -1280,7 +1393,7 @@ export function BibleReader({
                                     }
                                   : undefined
                               }
-                              className={`verse-touch-target flex w-full items-start justify-between gap-2 rounded-md px-2 py-1 text-left ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
+                              className={`verse-touch-target flex min-h-11 w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
                                 active
                                   ? hl
                                     ? "ring-2 ring-accent"
@@ -1303,25 +1416,28 @@ export function BibleReader({
                               }}
                             >
                               <span className="min-w-0 flex-1">
-                                <sup className="mr-1 font-sans text-xs text-accent">
+                                <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
                                   {number}
                                 </sup>
                                 {text ?? (
                                   <span className="text-sm text-fg-muted italic">
-                                    This verse is not in the {translation}. Some editions, including the KJV, print a verse here.
+                                    This verse is not in the {translation}. Some editions, including
+                                    the KJV, print a verse here.
                                   </span>
                                 )}
                               </span>
                               {isBookmarked || hasNote ? (
-                                <span className="mt-1.5 flex shrink-0 items-center gap-1 text-fg-muted">
+                                <span className="mt-2 flex shrink-0 items-center gap-1 text-fg-muted">
                                   {isBookmarked ? (
                                     <Bookmark
+                                      role="img"
                                       className="size-3 fill-current text-accent"
                                       aria-label="Bookmarked"
                                     />
                                   ) : null}
                                   {hasNote ? (
                                     <StickyNote
+                                      role="img"
                                       className="size-3 text-accent"
                                       aria-label="Has note"
                                     />
@@ -1336,20 +1452,15 @@ export function BibleReader({
                   </>
                 )}
                 <footer className="mt-8 border-t border-border pt-3 text-xs leading-relaxed text-fg-muted">
-                  {meta?.note} The chronology beside this text is the Ussher / Hebrew-text tradition, not the only way these events have been dated.
+                  {meta?.note} The chronology beside this text is the Ussher / Hebrew-text
+                  tradition, not the only way these events have been dated.
                 </footer>
               </article>
             )}
           </div>
 
           {dockOpen && hasSelection && anchorVerse != null ? (
-            <div
-              className={
-                compactMobile
-                  ? "z-30 shrink-0 bg-chrome pb-[max(env(safe-area-inset-bottom),0.5rem)]"
-                  : "z-20 shrink-0"
-              }
-            >
+            <div className={compactMobile ? "z-30 shrink-0 bg-chrome" : "z-20 shrink-0"}>
               <PassageStudyDock
                 studyKey={bibleVerseKey(bookIndex, chapter, anchorVerse)}
                 studyKeys={selectedVerses.map((v) => bibleVerseKey(bookIndex, chapter, v))}
@@ -1389,67 +1500,68 @@ export function BibleReader({
           ) : null}
 
           {picker ? (
-            <div className="absolute inset-0 z-30 flex items-end bg-scrim desk:items-center desk:justify-center" role="presentation" onClick={() => setPicker(null)}>
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label={picker === "book" ? "Choose a book" : "Choose a chapter"}
-                className="max-h-[80%] w-full overflow-y-auto rounded-t-lg border border-border bg-surface p-4 text-fg shadow-[var(--shadow-popover)] desk:max-w-lg desk:rounded-lg"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-serif text-xl">{picker === "book" ? "Books" : `${book.name} chapters`}</h2>
-                  <button type="button" className="inline-flex size-11 items-center justify-center rounded-md text-fg hover:bg-inset" aria-label="Close picker" onClick={() => setPicker(null)}>
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
+            <ModalShell
+              size="md"
+              height="tall"
+              title={picker === "book" ? "Books" : `${book.name} chapters`}
+              titleId="bible-picker-title"
+              closeLabel="Close picker"
+              onClose={() => setPicker(null)}
+            >
+              {picker === "book" ? (
+                <div className="grid gap-4 medium:grid-cols-2">
+                  {(["OT", "NT"] as const).map((testament) => (
+                    <div key={testament}>
+                      <h3 className="mb-2 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                        {testament === "OT" ? "Old Testament" : "New Testament"}
+                      </h3>
+                      <ul className="space-y-1">
+                        {BOOKS.map((item, index) =>
+                          item.testament === testament ? (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                aria-current={index === bookIndex ? "true" : undefined}
+                                className={`min-h-11 w-full rounded-md px-3 py-2 text-left text-sm ${
+                                  index === bookIndex
+                                    ? "bg-highlight font-semibold"
+                                    : "hover:bg-inset"
+                                }`}
+                                onClick={() => {
+                                  openPassage(index, 1, null, { pan: true });
+                                  setPicker(null);
+                                }}
+                              >
+                                {item.name}
+                              </button>
+                            </li>
+                          ) : null,
+                        )}
+                      </ul>
+                    </div>
+                  ))}
                 </div>
-                {picker === "book" ? (
-                  <div className="grid gap-4 desk:grid-cols-2">
-                    {(["OT", "NT"] as const).map((testament) => (
-                      <div key={testament}>
-                        <h3 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
-                          {testament === "OT" ? "Old Testament" : "New Testament"}
-                        </h3>
-                        <ul className="space-y-1">
-                          {BOOKS.map((item, index) =>
-                            item.testament === testament ? (
-                              <li key={item.id}>
-                                <button
-                                  type="button"
-                                  className={`w-full rounded-md px-2 py-2 text-left text-sm ${index === bookIndex ? "bg-highlight" : "hover:bg-inset"}`}
-                                  onClick={() => {
-                                    openPassage(index, 1, null, { pan: true });
-                                    setPicker(null);
-                                  }}
-                                >
-                                  {item.name}
-                                </button>
-                              </li>
-                            ) : null,
-                          )}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-5 gap-2">
-                    {Array.from({ length: book.chapters }, (_, index) => index + 1).map((number) => (
-                      <button
-                        key={number}
-                        type="button"
-                        className={`min-h-11 rounded-md border border-border text-sm ${number === chapter ? "bg-highlight" : "bg-inset hover:bg-subtle/70"}`}
-                        onClick={() => {
-                          openPassage(bookIndex, number, null, { pan: true });
-                          setPicker(null);
-                        }}
-                      >
-                        {number}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+              ) : (
+                <div className="grid grid-cols-5 gap-2">
+                  {Array.from({ length: book.chapters }, (_, index) => index + 1).map((number) => (
+                    <button
+                      key={number}
+                      type="button"
+                      aria-current={number === chapter ? "true" : undefined}
+                      className={`min-h-11 rounded-md border border-border text-sm font-medium tabular-nums ${
+                        number === chapter ? "bg-highlight font-semibold" : "bg-inset hover:bg-subtle/70"
+                      }`}
+                      onClick={() => {
+                        openPassage(bookIndex, number, null, { pan: true });
+                        setPicker(null);
+                      }}
+                    >
+                      {number}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </ModalShell>
           ) : null}
         </div>
 
@@ -1613,35 +1725,37 @@ function ParallelBibleColumn({
     <section
       data-parallel-bible="true"
       aria-label={`Parallel ${secondaryId} Bible reader`}
-      className="relative flex h-full min-h-0 flex-col overflow-hidden bg-surface text-fg"
+      className="@container relative flex h-full min-h-0 flex-col overflow-hidden bg-surface text-fg"
     >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-chrome/50 px-4 py-2.5">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-chrome/50 px-4 py-3">
         <div className="min-w-0">
-          <p className="font-serif text-lg leading-tight text-fg">
+          <h2 className="font-serif text-lg leading-tight font-semibold text-fg">
             {book.name} {chapter}
             <span className="ml-2 font-sans text-xs font-semibold text-accent">{secondaryId}</span>
-          </p>
+          </h2>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <select
             aria-label="Second Bible edition"
             value={secondaryId}
             onChange={(event) => onChangeTranslation(event.target.value as TranslationId)}
-            className="min-h-8 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+            className="min-h-9 rounded-md border border-border bg-surface px-2 text-xs text-fg"
           >
-            {bibleCatalog.filter((item) => item.id !== primaryId).map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.source === "local" ? `${item.label} (Local)` : item.label}
-              </option>
-            ))}
+            {bibleCatalog
+              .filter((item) => item.id !== primaryId)
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.source === "local" ? `${item.label} (Local)` : item.label}
+                </option>
+              ))}
           </select>
           <button
             type="button"
             onClick={onSwap}
             title={`Swap ${primaryId} and ${secondaryId}`}
-            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg hover:bg-inset"
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset"
           >
-            <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+            <ArrowLeftRight className="size-4" aria-hidden="true" />
             <span>Swap</span>
           </button>
           <button
@@ -1649,7 +1763,7 @@ function ParallelBibleColumn({
             onClick={onClose}
             aria-label="Close parallel Bible"
             title="Close parallel Bible"
-            className="inline-flex size-8 items-center justify-center rounded-md border border-border text-fg-soft hover:bg-inset hover:text-fg"
+            className="inline-flex size-9 items-center justify-center rounded-md border border-border text-fg-soft hover:bg-inset hover:text-fg"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -1658,13 +1772,15 @@ function ParallelBibleColumn({
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {error ? (
-          <p className="mx-auto max-w-2xl text-sm text-fg">{error}</p>
+          <p role="alert" className="mx-auto max-w-[68ch] text-sm text-fg">
+            {error}
+          </p>
         ) : !verses ? (
-          <p className="mx-auto max-w-2xl text-sm text-fg-soft">
+          <p role="status" className="mx-auto max-w-[68ch] text-sm text-fg-soft">
             Opening {meta?.note ?? secondaryId}…
           </p>
         ) : (
-          <article className="mx-auto max-w-2xl">
+          <article className="mx-auto max-w-[68ch]">
             {readerPrefs.layout === "paragraph" ? (
               <p className={`${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} text-fg`}>
                 {verses.map((text, index) => {
@@ -1689,7 +1805,7 @@ function ParallelBibleColumn({
                             }
                           : undefined
                       }
-                      className={`verse-touch-target mr-1.5 inline box-decoration-clone cursor-pointer rounded px-0.5 py-0.5 text-left transition-colors ${
+                      className={`verse-touch-target mr-1 inline box-decoration-clone cursor-pointer rounded px-1 py-1 text-left transition-colors ${
                         active
                           ? hl
                             ? "ring-1 ring-accent"
@@ -1718,7 +1834,9 @@ function ParallelBibleColumn({
                         }
                       }}
                     >
-                      <sup className="mr-1 font-sans text-xs text-accent">{number}</sup>
+                      <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
+                        {number}
+                      </sup>
                       {text ?? (
                         <span className="text-sm text-fg-muted italic">
                           [Verse omitted in {secondaryId}]
@@ -1751,7 +1869,7 @@ function ParallelBibleColumn({
                               }
                             : undefined
                         }
-                        className={`verse-touch-target block w-full rounded-md px-2 py-1 text-left ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
+                        className={`verse-touch-target block min-h-11 w-full rounded-md px-2 py-2 text-left ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
                           active
                             ? hl
                               ? "ring-2 ring-accent"
@@ -1771,7 +1889,9 @@ function ParallelBibleColumn({
                           });
                         }}
                       >
-                        <sup className="mr-1 font-sans text-xs text-accent">{number}</sup>
+                        <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
+                          {number}
+                        </sup>
                         {text ?? (
                           <span className="text-sm text-fg-muted italic">
                             This verse is not in the {secondaryId}.

@@ -50,95 +50,107 @@ export function TimeSliceInspector() {
 
   return (
     <section
-      aria-label="Pinned time slice"
+      aria-labelledby="time-slice-title"
       data-timeline-popover="true"
       data-time-slice-inspector="true"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
-      className="absolute right-2 bottom-2 left-2 z-30 flex flex-col overflow-hidden rounded-xl border border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:right-3 desk:bottom-3 desk:left-auto desk:w-[22rem]"
+      className="absolute right-2 bottom-2 left-2 z-30 flex flex-col overflow-hidden rounded-xl border border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:right-3 desk:bottom-3 desk:left-auto desk:w-88"
     >
-      <div className="flex items-center justify-between gap-1.5 border-b border-border bg-chrome/70 px-2.5 py-1.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Crosshair className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="truncate font-serif text-sm font-semibold leading-tight text-fg">
-              {formatYear(pinnedYear)}{" "}
-              <span className="font-sans text-[11px] font-normal text-fg-muted">
-                · {formatAnnoMundi(pinnedYear)}
-              </span>
-            </p>
+      <div className="space-y-2 border-b border-border bg-chrome/70 px-3 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Crosshair className="size-4 shrink-0 text-accent" aria-hidden="true" />
+            <div className="min-w-0">
+              <h3
+                id="time-slice-title"
+                className="truncate font-serif text-sm font-semibold leading-tight text-fg"
+              >
+                {formatYear(pinnedYear)}
+              </h3>
+              <p className="truncate text-xs text-fg-muted">{formatAnnoMundi(pinnedYear)}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-slice-share="true"
+              onClick={handleShare}
+              className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
+              aria-label={copied ? "Link copied" : `Copy link to ${formatYear(pinnedYear)}`}
+              title={copied ? "Link copied!" : `Copy link to ${formatYear(pinnedYear)}`}
+            >
+              {copied ? (
+                <Check className="size-4 text-accent" aria-hidden="true" />
+              ) : (
+                <Link2 className="size-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCollapsed((prev) => !prev)}
+              className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
+              aria-label={collapsed ? "Expand time slice" : "Collapse time slice"}
+              aria-expanded={!collapsed}
+            >
+              {collapsed ? (
+                <ChevronUp className="size-4" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="size-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPinnedYear(null)}
+              className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
+              aria-label="Unpin time slice"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="grid grid-cols-4 gap-2">
           {([-10, -1, 1, 10] as const).map((delta) => (
             <button
               key={delta}
               type="button"
               onClick={() => setPinnedYear(stepSliceYear(pinnedYear, delta))}
-              className="min-h-7 rounded border border-border bg-surface px-1.5 text-[11px] font-medium text-fg hover:bg-inset"
+              className="min-h-11 rounded border border-border bg-surface px-2 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
               aria-label={`Step ${delta > 0 ? `+${delta}` : delta} years`}
             >
               {delta > 0 ? `+${delta}` : delta}
             </button>
           ))}
-          <button
-            type="button"
-            data-slice-share="true"
-            onClick={handleShare}
-            className="inline-flex size-7 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg"
-            aria-label={copied ? "Link copied" : `Copy link to ${formatYear(pinnedYear)}`}
-            title={copied ? "Link copied!" : `Copy link to ${formatYear(pinnedYear)}`}
-          >
-            {copied ? (
-              <Check className="size-3.5 text-accent" aria-hidden="true" />
-            ) : (
-              <Link2 className="size-3.5" aria-hidden="true" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
-            className="inline-flex size-7 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg"
-            aria-label={collapsed ? "Expand time slice" : "Collapse time slice"}
-            aria-expanded={!collapsed}
-          >
-            {collapsed ? (
-              <ChevronUp className="size-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="size-3.5" aria-hidden="true" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPinnedYear(null)}
-            className="inline-flex size-7 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg"
-            aria-label="Unpin time slice"
-          >
-            <X className="size-3.5" aria-hidden="true" />
-          </button>
         </div>
       </div>
 
+      <span className="sr-only" aria-live="polite">
+        {copied
+          ? "Time slice link copied."
+          : `${formatYear(pinnedYear)}, ${totalCount} charted ${totalCount === 1 ? "entry" : "entries"}`}
+      </span>
+
       {!collapsed ? (
-        <div className="max-h-44 touch-pan-y space-y-2.5 overflow-y-auto overscroll-contain p-2.5 desk:max-h-56">
+        <div className="max-h-48 touch-pan-y space-y-3 overflow-y-auto overscroll-contain p-3 desk:max-h-56">
           {totalCount === 0 && snapshot.nearbyEvents.length === 0 ? (
             <p className="text-xs text-fg-muted">No charted entries at this exact year.</p>
           ) : (
             groups.map((group) => (
               <div key={group.label}>
-                <p className="text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
                   {group.label}
-                </p>
-                <ul className="mt-1 flex flex-wrap gap-1.5">
+                </h4>
+                <ul className="mt-1 flex flex-wrap gap-2">
                   {group.items.map((item) => {
                     const isSelected = item.id === selectedId;
                     return (
                       <li key={item.id}>
                         <button
                           type="button"
+                          aria-pressed={isSelected}
                           onClick={() => selectRecord(item.id, { keepPassage: true, pan: false })}
-                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-left text-xs transition-colors ${
+                          className={`inline-flex min-h-11 items-center gap-2 rounded-md border px-3 py-1 text-left text-xs transition-colors desk:min-h-9 desk:px-2 ${
                             isSelected
                               ? "border-accent bg-highlight font-semibold text-fg"
                               : "border-border bg-inset/60 text-fg hover:bg-inset"
@@ -146,7 +158,7 @@ export function TimeSliceInspector() {
                           title={`${item.name} (${formatSpan(item.startYear, item.endYear)})`}
                         >
                           <span
-                            className="size-1.5 shrink-0 rounded-full"
+                            className="size-2 shrink-0 rounded-full"
                             style={{ backgroundColor: `var(--band-${item.band}-accent)` }}
                             aria-hidden="true"
                           />

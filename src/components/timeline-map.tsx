@@ -332,6 +332,7 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
     if (!openClusterId && !filtersOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.stopPropagation();
         setOpenClusterId(null);
         setFiltersOpen(false);
       }
@@ -702,12 +703,10 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                 <div
                   data-timeline-corner="true"
                   style={{ height: RULER_H }}
-                  className="w-[84px] shrink-0 border-r border-border bg-chrome py-2 pr-1 pl-1.5 desk:w-32 desk:px-2"
+                  className="w-[84px] shrink-0 border-r border-border bg-chrome px-2 py-2 desk:w-32"
                 >
-                  <p className="font-serif text-[11px] leading-tight text-fg desk:text-xs">Stream</p>
-                  <p className="font-serif text-[11px] leading-tight text-fg-muted desk:text-xs">
-                    of time
-                  </p>
+                  <p className="font-serif text-xs leading-tight text-fg">Stream</p>
+                  <p className="font-serif text-xs leading-tight text-fg-muted">of time</p>
                 </div>
                 <div
                   style={{ height: RULER_H }}
@@ -762,7 +761,7 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                         data-active={nationActive ? "true" : undefined}
                         aria-pressed={nationSelected}
                         style={{ height: band.height, scrollMarginTop: RULER_H + 1 }}
-                        className={`swimlane-label flex w-full items-center border-b border-border py-0 pr-1 pl-1.5 text-left desk:px-2 ${
+                        className={`swimlane-label flex w-full items-center border-b border-border px-2 py-0 text-left ${
                           nationActive
                             ? "bg-surface shadow-[inset_3px_0_0_var(--accent)]"
                             : nationCompared
@@ -787,11 +786,11 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                         }}
                       >
                         <span
-                          className="mr-1 inline-block size-2 shrink-0 rounded-full desk:mr-1.5 desk:size-2.5"
+                          className="mr-1 inline-block size-2 shrink-0 rounded-full desk:mr-2"
                           style={{ background: `var(--band-${band.id}-accent)` }}
                           aria-hidden="true"
                         />
-                        <span className="truncate text-[11px] leading-tight font-semibold text-fg desk:text-xs">
+                        <span className="truncate text-xs leading-tight font-semibold text-fg">
                           {band.label}
                         </span>
                       </button>
@@ -1009,50 +1008,53 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
             </div>
           </div>
 
-          {pickingCompare && selectedRecord ? (
-            <div
-              role="status"
-              data-timeline-popover="true"
-              data-compare-picker-banner="true"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => event.stopPropagation()}
-              className="absolute top-[60px] left-1/2 z-40 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--compare-accent)] bg-surface px-3 py-1.5 text-xs text-fg shadow-[var(--shadow-popover)]"
-            >
-              <Scale
-                className="size-3.5 shrink-0 text-[var(--compare-accent)]"
-                aria-hidden="true"
-              />
-              <span className="truncate">
-                Tap any entry to compare with <strong>{selectedRecord.name}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={cancelPickingCompare}
-                className="shrink-0 rounded-full border border-border bg-inset px-2 py-0.5 text-[11px] font-medium hover:bg-subtle/70"
+          {!filtersOpen ? (
+            pickingCompare && selectedRecord ? (
+              <div
+                role="status"
+                data-timeline-popover="true"
+                data-compare-picker-banner="true"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
+                className="absolute top-[60px] left-1/2 z-40 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-compare bg-surface px-3 py-2 text-xs text-fg shadow-[var(--shadow-popover)]"
               >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <JourneyBar onOpenBible={onOpenBible} />
-          )}
+                <Scale
+                  className="size-4 shrink-0 text-compare"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  Tap any entry to compare with <strong>{selectedRecord.name}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={cancelPickingCompare}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border bg-inset px-3 text-xs font-medium hover:bg-subtle/70 desk:min-h-9"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <JourneyBar onOpenBible={onOpenBible} />
+            )
+          ) : null}
 
           {!filtersOpen && pinnedYear != null ? <TimeSliceInspector /> : null}
         </div>
 
         <div
           data-timeline-footer="true"
-          className="relative border-t border-border bg-chrome px-2.5 py-1.5 desk:px-3 desk:py-2"
+          className="@container relative border-t border-border bg-chrome px-2 py-2 desk:px-3"
         >
           {filtersOpen ? <TimelineFiltersPopover onClose={() => setFiltersOpen(false)} /> : null}
           {recentSpots.length > 0 ? (
             <div
+              role="region"
               data-recent-spots="true"
               aria-label="Recent spots"
-              className="mb-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              className="mb-2 flex items-center gap-2 overflow-x-auto pb-1"
             >
-              <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
-                <History className="size-3" aria-hidden="true" />
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                <History className="size-4" aria-hidden="true" />
                 <span>Recent</span>
               </span>
               {recentSpots.map((spot) => (
@@ -1066,14 +1068,14 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                     else jumpToRecentSpot(spot);
                   }}
                   title={`${spot.label} · ${spot.sublabel}`}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-surface px-2.5 text-[11px] font-medium text-fg transition-colors hover:border-accent hover:bg-highlight"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-surface px-3 text-xs font-medium text-fg transition-colors hover:border-accent hover:bg-highlight desk:min-h-9"
                 >
                   {spot.kind === "bible" ? (
-                    <BookOpen className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                    <BookOpen className="size-4 shrink-0 text-accent" aria-hidden="true" />
                   ) : spot.kind === "quran" ? (
-                    <BookMarked className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                    <BookMarked className="size-4 shrink-0 text-accent" aria-hidden="true" />
                   ) : (
-                    <MapPin className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                    <MapPin className="size-4 shrink-0 text-accent" aria-hidden="true" />
                   )}
                   <span className="max-w-32 truncate">{spot.label}</span>
                 </button>
@@ -1084,27 +1086,30 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                 aria-label="Clear recent spots"
                 title="Clear recent spots"
                 onClick={clearRecentSpots}
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-surface hover:text-fg"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
               >
-                <X className="size-3" aria-hidden="true" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
           ) : null}
-          <div className="mb-1 flex items-center justify-between gap-1.5 desk:gap-2">
+          <div className="mb-1 flex items-center justify-between gap-1 @[34rem]:gap-2">
             <button
               type="button"
               data-chronology-toggle="true"
               aria-expanded={chronologyOpen}
+              aria-label="Why these dates? Open chronology guide"
               onClick={() => setChronologyOpen(true)}
-              className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] leading-tight text-fg-soft hover:bg-surface/60 hover:text-fg desk:flex-none desk:text-xs"
+              className="flex min-h-11 min-w-11 shrink items-center justify-center gap-2 rounded-md px-2 text-left text-xs leading-tight text-fg-soft hover:bg-surface/60 hover:text-fg @[26rem]:justify-start desk:min-h-10"
             >
-              <Info className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-              <span className="truncate font-medium desk:hidden">Why these dates?</span>
-              <span className="hidden truncate desk:inline">
+              <Info className="size-4 shrink-0 text-accent" aria-hidden="true" />
+              <span className="hidden truncate font-medium @[26rem]:inline @[42rem]:hidden">
+                Why these dates?
+              </span>
+              <span className="hidden truncate @[42rem]:inline">
                 Ussher / Hebrew-text tradition · <span className="text-accent underline">Why these dates?</span>
               </span>
             </button>
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1 @[34rem]:gap-2">
               <button
                 type="button"
                 data-world-history-toggle="true"
@@ -1124,32 +1129,34 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                   setFiltersOpen(false);
                   toggleWorldHistory();
                 }}
-                className={`inline-flex h-9 items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors desk:h-10 desk:px-2.5 ${
+                className={`inline-flex size-11 items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors desk:size-10 @[34rem]:size-auto @[34rem]:min-h-10 @[34rem]:px-3 ${
                   filters.showWorldHistory
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
                 }`}
               >
                 <Globe className="size-4 shrink-0" aria-hidden="true" />
-                <span className="hidden desk:inline">World</span>
+                <span className="hidden @[34rem]:inline">World</span>
               </button>
               <button
                 type="button"
                 data-filters-toggle="true"
+                aria-haspopup="dialog"
+                aria-controls={filtersOpen ? "timeline-filters-popover" : undefined}
                 aria-expanded={filtersOpen}
                 aria-label="Filters and lenses"
                 title="Filters and lenses"
                 onClick={() => setFiltersOpen((open) => !open)}
-                className={`relative inline-flex h-9 items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors desk:h-10 desk:px-2.5 ${
+                className={`relative inline-flex size-11 items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors desk:size-10 @[34rem]:size-auto @[34rem]:min-h-10 @[34rem]:px-3 ${
                   filtersOpen || activeFilterCount > 0
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
                 <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
-                <span className="hidden desk:inline">Filters</span>
+                <span className="hidden @[34rem]:inline">Filters</span>
                 {activeFilterCount > 0 ? (
-                  <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-accent-solid px-1 text-[10px] font-semibold text-on-accent">
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-5 items-center justify-center rounded-full bg-accent-solid px-1 text-xs leading-4 font-semibold text-on-accent tabular-nums @[34rem]:static">
                     {activeFilterCount}
                   </span>
                 ) : null}
@@ -1178,14 +1185,14 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                     setPinnedYear(fromIndex(centerIdx));
                   }
                 }}
-                className={`inline-flex h-9 items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors desk:h-10 desk:px-2.5 ${
+                className={`inline-flex size-11 items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors desk:size-10 @[34rem]:size-auto @[34rem]:min-h-10 @[34rem]:px-3 ${
                   pinnedYear != null
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
                 <Crosshair className="size-4 shrink-0" aria-hidden="true" />
-                <span className="hidden desk:inline">
+                <span className="hidden @[34rem]:inline">
                   {pinnedYear != null ? formatYear(pinnedYear) : "Slice"}
                 </span>
               </button>
@@ -1200,18 +1207,18 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
                     : "Select an item to view cross-band relationship arcs"
                 }
                 onClick={toggleShowArcs}
-                className={`inline-flex h-9 items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors desk:h-10 desk:px-2.5 ${
+                className={`inline-flex size-11 items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors desk:size-10 @[34rem]:size-auto @[34rem]:min-h-10 @[34rem]:px-3 ${
                   showArcs
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
                 <GitFork className="size-4 shrink-0" aria-hidden="true" />
-                <span className="hidden desk:inline">Links</span>
+                <span className="hidden @[34rem]:inline">Links</span>
               </button>
               <button
                 type="button"
-                className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset desk:size-10"
+                className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset desk:size-10"
                 aria-label="Zoom out"
                 onClick={() => useStream.getState().requestZoom(0.8)}
               >
@@ -1219,7 +1226,7 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
               </button>
               <button
                 type="button"
-                className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset desk:size-10"
+                className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset desk:size-10"
                 aria-label="Zoom in"
                 onClick={() => useStream.getState().requestZoom(1.25)}
               >
@@ -1230,55 +1237,80 @@ export function TimelineMap({ onNavigateSpot, onOpenBible }: TimelineMapProps = 
           {chronologyOpen ? (
             <ChronologyGuideModal onClose={() => setChronologyOpen(false)} />
           ) : null}
-          <div
-            className="relative h-6 cursor-pointer touch-none select-none overflow-hidden rounded-md border border-border bg-chrome desk:h-7"
-            onPointerDown={(event) => {
-              cancelAnimations();
-              setOpenClusterId(null);
-              const rect = event.currentTarget.getBoundingClientRect();
-              const scrub = (clientX: number) => {
-                const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
-                const index = ratio * SPAN - width / 2 / pxRef.current;
-                setOriginIndex(clampOrigin(index, pxRef.current, width));
-              };
-              scrub(event.clientX);
-              const move = (ev: PointerEvent) => scrub(ev.clientX);
-              const up = () => {
-                window.removeEventListener("pointermove", move);
-                window.removeEventListener("pointerup", up);
-                window.removeEventListener("pointercancel", up);
-              };
-              window.addEventListener("pointermove", move);
-              window.addEventListener("pointerup", up);
-              window.addEventListener("pointercancel", up);
-            }}
-            role="slider"
-            aria-label="Century scrubber"
-            aria-valuemin={-4004}
-            aria-valuemax={1900}
-            aria-valuenow={Math.round(yearAt(viewportCenterIndex(originIndex, pxPerYear, width)))}
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                cancelAnimations();
-                setOriginIndex(clampOrigin(originIndex - 80 / pxPerYear, pxPerYear, width));
-              }
-              if (event.key === "ArrowRight") {
-                event.preventDefault();
-                cancelAnimations();
-                setOriginIndex(clampOrigin(originIndex + 80 / pxPerYear, pxPerYear, width));
-              }
-            }}
-          >
-            <MiniSvg
-              origin={originIndex}
-              px={pxPerYear}
-              viewWidth={width}
-              hiddenBands={filters.hiddenBands}
-              pinnedYear={pinnedYear}
-            />
-          </div>
+          {(() => {
+            const centerYear = Math.round(
+              yearAt(viewportCenterIndex(originIndex, pxPerYear, width)),
+            );
+            return (
+              <div
+                className="flex h-11 cursor-pointer touch-none select-none items-center desk:h-8"
+                onPointerDown={(event) => {
+                  cancelAnimations();
+                  setOpenClusterId(null);
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const scrub = (clientX: number) => {
+                    const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+                    const index = ratio * SPAN - width / 2 / pxRef.current;
+                    setOriginIndex(clampOrigin(index, pxRef.current, width));
+                  };
+                  scrub(event.clientX);
+                  const move = (ev: PointerEvent) => scrub(ev.clientX);
+                  const up = () => {
+                    window.removeEventListener("pointermove", move);
+                    window.removeEventListener("pointerup", up);
+                    window.removeEventListener("pointercancel", up);
+                  };
+                  window.addEventListener("pointermove", move);
+                  window.addEventListener("pointerup", up);
+                  window.addEventListener("pointercancel", up);
+                }}
+                role="slider"
+                aria-label="Century scrubber"
+                aria-valuemin={-4004}
+                aria-valuemax={1900}
+                aria-valuenow={centerYear}
+                aria-valuetext={formatYear(centerYear)}
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    cancelAnimations();
+                    setOriginIndex(clampOrigin(originIndex - 80 / pxPerYear, pxPerYear, width));
+                  } else if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    cancelAnimations();
+                    setOriginIndex(clampOrigin(originIndex + 80 / pxPerYear, pxPerYear, width));
+                  } else if (event.key === "PageUp") {
+                    event.preventDefault();
+                    cancelAnimations();
+                    setOriginIndex(clampOrigin(originIndex - width / pxPerYear, pxPerYear, width));
+                  } else if (event.key === "PageDown") {
+                    event.preventDefault();
+                    cancelAnimations();
+                    setOriginIndex(clampOrigin(originIndex + width / pxPerYear, pxPerYear, width));
+                  } else if (event.key === "Home") {
+                    event.preventDefault();
+                    cancelAnimations();
+                    setOriginIndex(clampOrigin(0, pxPerYear, width));
+                  } else if (event.key === "End") {
+                    event.preventDefault();
+                    cancelAnimations();
+                    setOriginIndex(clampOrigin(SPAN, pxPerYear, width));
+                  }
+                }}
+              >
+                <div className="relative h-7 w-full overflow-hidden rounded-md border border-border bg-chrome">
+                  <MiniSvg
+                    origin={originIndex}
+                    px={pxPerYear}
+                    viewWidth={width}
+                    hiddenBands={filters.hiddenBands}
+                    pinnedYear={pinnedYear}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
       {!narrow && selectedId ? (
@@ -1528,7 +1560,7 @@ function SpanButton({
   const tone = selected
     ? "bg-item-hover text-fg shadow-sm ring-2 ring-accent"
     : compared
-      ? "bg-item-hover text-fg shadow-sm ring-2 ring-[var(--compare-accent)]"
+      ? "bg-item-hover text-fg shadow-sm ring-2 ring-compare"
       : highlighted
         ? "bg-item-hover text-fg shadow-sm ring-2 ring-accent"
         : sliceActive
@@ -1544,8 +1576,8 @@ function SpanButton({
       data-record-scope={record.scope ?? "biblical"}
       data-compare-item={compared ? "true" : undefined}
       data-quran-parallel={quranBadge ? "true" : undefined}
-      className={`absolute z-20 select-none overflow-hidden rounded px-1.5 text-left text-[11px] font-medium transition-opacity transition-shadow ${tone} ${
-        dimmed ? "opacity-35 hover:opacity-85" : ""
+      className={`absolute z-20 select-none overflow-hidden rounded px-2 text-left text-xs font-medium transition-opacity transition-shadow ${tone} ${
+        dimmed ? "opacity-55 hover:opacity-90" : ""
       }`}
       style={{
         left: item.left,
@@ -1655,7 +1687,7 @@ function PointButton({
   const tone = selected
     ? "bg-item-hover text-fg font-medium shadow-sm ring-2 ring-accent"
     : compared
-      ? "bg-item-hover text-fg font-medium shadow-sm ring-2 ring-[var(--compare-accent)]"
+      ? "bg-item-hover text-fg font-medium shadow-sm ring-2 ring-compare"
       : highlighted
         ? "bg-item-hover text-fg font-medium shadow-sm ring-2 ring-accent"
         : sliceActive
@@ -1686,9 +1718,9 @@ function PointButton({
       data-record-scope={record.scope ?? "biblical"}
       data-compare-item={compared ? "true" : undefined}
       data-quran-parallel={quranBadge ? "true" : undefined}
-      className={`absolute z-20 inline-flex select-none items-center gap-1.5 rounded-md text-xs whitespace-nowrap transition-opacity transition-shadow ${
+      className={`absolute z-20 inline-flex select-none items-center gap-1 rounded-md text-xs whitespace-nowrap transition-opacity transition-shadow ${
         item.align === "right" ? "flex-row-reverse pr-1 pl-2" : "pr-2 pl-1"
-      } ${tone} ${dimmed ? "opacity-35 hover:opacity-85" : ""}`}
+      } ${tone} ${dimmed ? "opacity-55 hover:opacity-90" : ""}`}
       style={{
         ...posStyle,
         ...(sliceActive && !selected && !compared && !highlighted
@@ -1735,7 +1767,7 @@ function ClusterButton({
     <button
       type="button"
       data-timeline-cluster={cluster.id}
-      className={`absolute z-20 inline-flex select-none items-center justify-center rounded-full px-2 text-[11px] font-semibold whitespace-nowrap transition-shadow ${
+      className={`absolute z-20 inline-flex select-none items-center justify-center rounded-full px-2 text-xs font-semibold whitespace-nowrap transition-shadow ${
         isOpen
           ? "bg-item-hover text-fg shadow-sm ring-2 ring-accent"
           : "bg-subtle/95 text-fg-soft ring-1 ring-border-strong/75 hover:bg-item-hover hover:text-fg"
@@ -1746,6 +1778,8 @@ function ClusterButton({
         maxWidth: cluster.width,
         height: ITEM_H,
       }}
+      aria-haspopup="dialog"
+      aria-controls={isOpen ? `cluster-popover-${cluster.id}` : undefined}
       aria-expanded={isOpen}
       aria-label={`${cluster.records.length} overlapping entries in ${cluster.band}`}
       onClick={(event) => {
@@ -1776,10 +1810,10 @@ function ClusterPopover({
   onSelectRecord: (id: string) => void;
   onZoomIn: () => void;
 }) {
-  const popWidth = Math.min(240, Math.max(180, stageWidth - 16));
+  const popWidth = Math.min(264, Math.max(200, stageWidth - 16));
   const left = clamp(cluster.left, 8, Math.max(8, stageWidth - popWidth - 8));
   const absTop = band.top + cluster.top;
-  const popHeight = Math.min(228, 52 + cluster.records.length * 28);
+  const popHeight = Math.min(264, 68 + cluster.records.length * 44);
   const openBelow = absTop + ITEM_H + popHeight + 8 <= totalHeight || absTop < popHeight;
   const top = clamp(
     openBelow ? absTop + ITEM_H + 4 : absTop - popHeight - 4,
@@ -1789,24 +1823,28 @@ function ClusterPopover({
 
   return (
     <div
+      id={`cluster-popover-${cluster.id}`}
       role="dialog"
       data-timeline-popover="true"
-      aria-label={`${band.label} entries`}
+      aria-labelledby={`cluster-popover-title-${cluster.id}`}
       className="absolute z-40 touch-auto rounded-lg border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)]"
       style={{ left, top, width: popWidth }}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-border pb-1">
-        <span className="truncate text-xs font-semibold text-fg">
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-border pb-2">
+        <h3
+          id={`cluster-popover-title-${cluster.id}`}
+          className="truncate text-xs font-semibold text-fg"
+        >
           {band.label} ({cluster.records.length})
-        </span>
-        <div className="flex items-center gap-1">
+        </h3>
+        <div className="flex shrink-0 items-center gap-1">
           {cluster.maxYear > cluster.minYear ? (
             <button
               type="button"
-              className="rounded border border-border bg-inset px-1.5 py-0.5 text-[11px] font-medium text-fg hover:bg-highlight"
+              className="inline-flex min-h-11 items-center rounded border border-border bg-inset px-2 text-xs font-medium text-fg hover:bg-highlight desk:min-h-9"
               onClick={onZoomIn}
             >
               Zoom in
@@ -1814,24 +1852,24 @@ function ClusterPopover({
           ) : null}
           <button
             type="button"
-            className="inline-flex size-6 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg"
+            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
             aria-label="Close list"
             onClick={onClose}
           >
-            <X className="size-3.5" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
       </div>
-      <ul className="max-h-44 touch-pan-y space-y-0.5 overflow-y-auto">
+      <ul className="max-h-48 touch-pan-y space-y-1 overflow-y-auto">
         {cluster.records.map((record) => (
           <li key={record.id}>
             <button
               type="button"
-              className="flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-highlight"
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs hover:bg-highlight desk:min-h-9"
               onClick={() => onSelectRecord(record.id)}
             >
               <span className="truncate font-medium text-fg">{record.name}</span>
-              <span className="shrink-0 text-[11px] text-fg-muted">
+              <span className="shrink-0 text-xs text-fg-muted tabular-nums">
                 {formatYear(record.startYear)}
               </span>
             </button>
@@ -2026,7 +2064,7 @@ function RulerCompareOverlay({
         }}
       />
       <div
-        className="absolute bottom-[3px] -translate-x-1/2 rounded-full border border-[var(--compare-accent)] bg-surface/95 px-2 py-[1px] text-[10px] font-semibold whitespace-nowrap text-fg shadow-sm"
+        className="absolute bottom-[3px] -translate-x-1/2 rounded-full border border-compare bg-surface/95 px-2 py-[1px] text-[10px] font-semibold whitespace-nowrap text-fg shadow-sm"
         style={{ left: pillX }}
       >
         {pillText}
@@ -2057,7 +2095,7 @@ function CompareBridgeOverlay({
       <div
         aria-hidden="true"
         data-compare-bridge="true"
-        className="pointer-events-none absolute top-0 z-[14] border-x border-[var(--compare-accent)]/70"
+        className="pointer-events-none absolute top-0 z-[14] border-x border-compare/70"
         style={{
           left,
           width: Math.max(1.5, right - left),

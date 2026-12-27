@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from "react";
 import { Capacitor } from "@capacitor/core";
 import {
   BookMarked,
@@ -35,8 +42,12 @@ import {
   type StudyTarget,
 } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
+import { useFocusTrap } from "@/lib/use-focus-trap";
+import { useRovingGroup } from "@/lib/use-roving-group";
 
 type StudyTab = "all" | "bookmarks" | "highlights" | "notes";
+
+const STUDY_TABS: readonly StudyTab[] = ["all", "bookmarks", "highlights", "notes"];
 
 interface CombinedStudyItem {
   key: string;
@@ -131,10 +142,10 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 function StudyNoteRefIcon({ kind }: { kind: StudyNoteReference["kind"] }) {
-  if (kind === "bible") return <BookOpen className="size-3 shrink-0 text-accent" aria-hidden="true" />;
-  if (kind === "quran") return <BookMarked className="size-3 shrink-0 text-accent" aria-hidden="true" />;
-  if (kind === "record") return <MapPin className="size-3 shrink-0 text-accent" aria-hidden="true" />;
-  return <Compass className="size-3 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "bible") return <BookOpen className="size-4 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "quran") return <BookMarked className="size-4 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "record") return <MapPin className="size-4 shrink-0 text-accent" aria-hidden="true" />;
+  return <Compass className="size-4 shrink-0 text-accent" aria-hidden="true" />;
 }
 
 export interface StudyPanelContentProps {
@@ -142,6 +153,7 @@ export interface StudyPanelContentProps {
   onNavigateReference?: (ref: StudyNoteReference) => void;
   onViewOnTimeline?: (ref: StudyNoteReference) => void;
   editorPresentation?: "inline" | "fullscreen" | "external";
+  escapeHandlerRef?: MutableRefObject<(() => boolean) | null>;
 }
 
 export function StudyPanelContent({
@@ -149,6 +161,7 @@ export function StudyPanelContent({
   onNavigateReference,
   onViewOnTimeline,
   editorPresentation = "inline",
+  escapeHandlerRef,
 }: StudyPanelContentProps) {
   const data = useStudyStore((state) => state.data);
   const activeDraft = useStudyStore((state) => state.activeDraft);
@@ -165,9 +178,38 @@ export function StudyPanelContent({
   const [statusMessage, setStatusMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [confirmRemoveKey, setConfirmRemoveKey] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const templatesMenuRef = useRef<HTMLDivElement>(null);
+
+  const { getItemProps } = useRovingGroup(STUDY_TABS, tab, setTab);
+
+  useEffect(() => {
+    setConfirmRemoveKey(null);
+  }, [tab]);
+
+  useEffect(() => {
+    if (!escapeHandlerRef) return;
+    escapeHandlerRef.current = () => {
+      if (exportOpen) {
+        setExportOpen(false);
+        return true;
+      }
+      if (templatesOpen) {
+        setTemplatesOpen(false);
+        return true;
+      }
+      if (confirmRemoveKey) {
+        setConfirmRemoveKey(null);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      escapeHandlerRef.current = null;
+    };
+  }, [escapeHandlerRef, exportOpen, templatesOpen, confirmRemoveKey]);
 
   useEffect(() => {
     if (!exportOpen && !templatesOpen) return;
@@ -182,17 +224,24 @@ export function StudyPanelContent({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
         setExportOpen(false);
         setTemplatesOpen(false);
       }
     };
     document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
+    if (!escapeHandlerRef) {
+      window.addEventListener("keydown", onKeyDown, true);
+    }
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
+      if (!escapeHandlerRef) {
+        window.removeEventListener("keydown", onKeyDown, true);
+      }
     };
-  }, [exportOpen, templatesOpen]);
+  }, [exportOpen, templatesOpen, escapeHandlerRef]);
 
   function startFromTemplate(templateId: string) {
     const template = STUDY_NOTE_TEMPLATES.find((item) => item.id === templateId);
@@ -304,6 +353,8 @@ export function StudyPanelContent({
       if (item.highlightColor) setHighlight(item.key, null);
       if (item.hasNote) deleteNote(item.key);
     }
+    setConfirmRemoveKey(null);
+    setStatusMessage({ ok: true, text: `Removed ${item.title}.` });
   }
 
   if (activeDraft && editorPresentation === "inline") {
@@ -324,8 +375,12 @@ export function StudyPanelContent({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-b border-border px-4 py-2.5">
-        <div role="tablist" aria-label="Study categories" className="grid grid-cols-4 gap-1">
+      <div className="border-b border-border px-4 py-3">
+        <div
+          role="tablist"
+          aria-label="Study categories"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-inset p-1 medium:grid-cols-4"
+        >
           {(
             [
               { id: "all", label: `All (${counts.all})` },
@@ -333,7 +388,7 @@ export function StudyPanelContent({
               { id: "highlights", label: `Colors (${counts.highlights})` },
               { id: "notes", label: `Notes (${counts.notes})` },
             ] as const
-          ).map((entry) => {
+          ).map((entry, index) => {
             const active = tab === entry.id;
             return (
               <button
@@ -342,10 +397,11 @@ export function StudyPanelContent({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTab(entry.id)}
-                className={`min-h-8 rounded-md px-1.5 text-xs font-medium transition-colors ${
+                {...getItemProps(entry.id, index)}
+                className={`min-h-11 rounded-md px-2 text-xs font-semibold tabular-nums transition-colors desk:min-h-9 ${
                   active
                     ? "bg-fg text-fg-inverse"
-                    : "bg-inset text-fg-soft hover:bg-subtle/70 hover:text-fg"
+                    : "text-fg-soft hover:bg-subtle/70 hover:text-fg"
                 }`}
               >
                 {entry.label}
@@ -353,10 +409,11 @@ export function StudyPanelContent({
             );
           })}
         </div>
-        <div className="mt-2 flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 medium:flex-nowrap">
+          <div className="relative min-w-0 basis-full medium:flex-1 medium:basis-auto">
             <Search
-              className="pointer-events-none absolute top-2.5 left-3 size-4 text-fg-muted"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
               aria-hidden="true"
             />
             <input
@@ -364,72 +421,77 @@ export function StudyPanelContent({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Filter notes, verses, or names…"
               aria-label="Filter study items"
-              className="w-full rounded-md border border-border bg-inset py-1.5 pr-8 pl-9 text-sm text-fg placeholder:text-fg-muted"
+              className="min-h-11 w-full rounded-lg border border-border bg-inset py-2 pr-11 pl-10 text-base text-fg placeholder:text-fg-muted desk:min-h-9 desk:py-1 desk:pr-9 desk:text-sm"
             />
             {query ? (
               <button
                 type="button"
                 aria-label="Clear filter"
                 onClick={() => setQuery("")}
-                className="absolute top-1 right-1 inline-flex size-7 items-center justify-center text-fg-muted hover:text-fg"
+                className="absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:text-fg desk:size-9"
               >
-                <X className="size-3.5" aria-hidden="true" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             ) : null}
           </div>
-          <div className="relative shrink-0" ref={templatesMenuRef}>
+
+          <div className="flex flex-1 items-center justify-end gap-2 medium:flex-none">
+            <div className="relative shrink-0" ref={templatesMenuRef}>
+              <button
+                type="button"
+                data-study-templates-toggle="true"
+                aria-label="Study templates"
+                aria-haspopup="menu"
+                aria-expanded={templatesOpen}
+                onClick={() => setTemplatesOpen((prev) => !prev)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70 desk:min-h-9"
+              >
+                <Sparkles className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                <span>Templates</span>
+              </button>
+              {templatesOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Bible study note templates"
+                  data-study-templates-menu="true"
+                  className="absolute right-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)]"
+                >
+                  <p className="px-2 py-1 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                    Start from a Study Template
+                  </p>
+                  <div className="mt-1 max-h-72 space-y-1 overflow-y-auto overscroll-contain">
+                    {STUDY_NOTE_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        role="menuitem"
+                        data-study-template-option={tpl.id}
+                        onClick={() => startFromTemplate(tpl.id)}
+                        className="block min-h-11 w-full rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
+                      >
+                        <span className="block font-serif text-sm font-semibold text-fg">
+                          {tpl.name}
+                        </span>
+                        <span className="mt-1 block text-xs text-fg-muted">
+                          {tpl.description}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
             <button
               type="button"
-              data-study-templates-toggle="true"
-              aria-haspopup="menu"
-              aria-expanded={templatesOpen}
-              onClick={() => setTemplatesOpen((prev) => !prev)}
-              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-inset px-2.5 text-xs font-semibold text-fg hover:bg-subtle/70"
+              data-new-note="true"
+              onClick={() => openNewNoteEditor()}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90 desk:min-h-9"
             >
-              <Sparkles className="size-3.5 text-accent" aria-hidden="true" />
-              <span className="hidden sm:inline">Templates</span>
+              <Plus className="size-4 shrink-0" aria-hidden="true" />
+              <span>New Note</span>
             </button>
-            {templatesOpen ? (
-              <div
-                role="menu"
-                aria-label="Bible study note templates"
-                data-study-templates-menu="true"
-                className="absolute right-0 z-30 mt-1.5 w-72 overflow-hidden rounded-xl border border-border bg-surface p-1.5 text-fg shadow-[var(--shadow-popover)]"
-              >
-                <p className="px-2 py-1 text-[10px] font-semibold tracking-wider text-fg-muted uppercase">
-                  Start from a Study Template
-                </p>
-                <div className="mt-0.5 max-h-72 space-y-0.5 overflow-y-auto overscroll-contain">
-                  {STUDY_NOTE_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      role="menuitem"
-                      data-study-template-option={tpl.id}
-                      onClick={() => startFromTemplate(tpl.id)}
-                      className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-inset"
-                    >
-                      <span className="block font-serif text-xs font-semibold text-fg">
-                        {tpl.name}
-                      </span>
-                      <span className="mt-0.5 block text-[11px] text-fg-muted">
-                        {tpl.description}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
           </div>
-          <button
-            type="button"
-            data-new-note="true"
-            onClick={() => openNewNoteEditor()}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>New Note</span>
-          </button>
         </div>
       </div>
 
@@ -444,18 +506,18 @@ export function StudyPanelContent({
                   : "No study items match that filter."}
             </p>
             {showNewNoteCta ? (
-              <div className="mt-3 space-y-3">
+              <div className="mt-4 space-y-4">
                 <button
                   type="button"
                   onClick={() => openNewNoteEditor()}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent-solid px-3.5 text-xs font-semibold text-on-accent hover:opacity-90"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent hover:opacity-90 desk:min-h-9"
                 >
-                  <Plus className="size-3.5" aria-hidden="true" />
+                  <Plus className="size-4" aria-hidden="true" />
                   <span>Write a new note</span>
                 </button>
                 <div className="pt-1">
-                  <p className="text-[11px] font-medium text-fg-muted">Or start from a study template:</p>
-                  <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  <p className="text-xs font-medium text-fg-muted">Or start from a study template:</p>
+                  <div className="mt-2 flex flex-wrap justify-center gap-2">
                     {STUDY_NOTE_TEMPLATES.map((tpl) => (
                       <button
                         key={tpl.id}
@@ -463,9 +525,9 @@ export function StudyPanelContent({
                         data-empty-template={tpl.id}
                         onClick={() => startFromTemplate(tpl.id)}
                         title={tpl.description}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-inset px-2.5 py-1 text-xs font-medium text-fg hover:border-accent hover:bg-highlight/60"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-inset px-3 py-1 text-xs font-medium text-fg hover:border-accent hover:bg-highlight/60 desk:min-h-9"
                       >
-                        <Sparkles className="size-3 text-accent" aria-hidden="true" />
+                        <Sparkles className="size-4 text-accent" aria-hidden="true" />
                         <span>{tpl.shortLabel}</span>
                       </button>
                     ))}
@@ -476,143 +538,186 @@ export function StudyPanelContent({
           </div>
         ) : (
           <ul className="space-y-2">
-            {filtered.map((item) => (
-              <li
-                key={item.key}
-                data-study-item={item.key}
-                className="flex items-start gap-2 rounded-lg border border-border bg-inset/50 p-2.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (item.target.kind === "note") {
-                        openEditNoteEditor(item.key);
-                      } else {
-                        onNavigateTarget(item.target);
-                      }
-                    }}
-                    className="block w-full text-left"
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-serif text-sm font-semibold text-fg hover:text-accent hover:underline">
-                        {item.title}
-                      </span>
-                      <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-fg-muted uppercase ring-1 ring-border">
-                        {item.target.kind === "note" ? "Note" : item.target.kind}
-                      </span>
-                      {item.highlightColor ? (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium text-fg"
-                          style={{
-                            backgroundColor: `var(--hl-${item.highlightColor}-bg)`,
-                            borderColor: `var(--hl-${item.highlightColor}-border)`,
-                          }}
-                        >
-                          {colorLabels.get(item.highlightColor)}
-                        </span>
-                      ) : null}
-                      {item.bookmarked ? (
-                        <span className="text-[10px] font-semibold text-accent">Saved</span>
-                      ) : null}
-                    </div>
-                    {item.notePreview ? (
-                      <p className="mt-1 line-clamp-3 text-xs leading-relaxed whitespace-pre-wrap text-fg-soft">
-                        {item.notePreview}
-                      </p>
-                    ) : null}
-                  </button>
-
-                  {item.target.kind === "note" && item.noteRef && item.noteRefLabel ? (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {filtered.map((item) => {
+              const confirmingRemove = confirmRemoveKey === item.key;
+              return (
+                <li
+                  key={item.key}
+                  data-study-item={item.key}
+                  className="rounded-lg border border-border bg-inset/50 p-3"
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
                       <button
                         type="button"
-                        data-note-ref-link={item.key}
-                        onClick={() => onNavigateReference?.(item.noteRef!)}
-                        className="inline-flex min-h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-fg hover:bg-inset"
+                        onClick={() => {
+                          if (item.target.kind === "note") {
+                            openEditNoteEditor(item.key);
+                          } else {
+                            onNavigateTarget(item.target);
+                          }
+                        }}
+                        className="block w-full rounded-md text-left"
                       >
-                        <StudyNoteRefIcon kind={item.noteRef.kind} />
-                        <span>{item.noteRefLabel}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-serif text-sm font-semibold text-fg hover:text-accent hover:underline">
+                            {item.title}
+                          </span>
+                          <span className="rounded bg-surface px-2 py-1 text-xs leading-none font-semibold tracking-wide text-fg-muted uppercase ring-1 ring-border">
+                            {item.target.kind === "note" ? "Note" : item.target.kind}
+                          </span>
+                          {item.highlightColor ? (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs leading-none font-medium text-fg"
+                              style={{
+                                backgroundColor: `var(--hl-${item.highlightColor}-bg)`,
+                                borderColor: `var(--hl-${item.highlightColor}-border)`,
+                              }}
+                            >
+                              {colorLabels.get(item.highlightColor)}
+                            </span>
+                          ) : null}
+                          {item.bookmarked ? (
+                            <span className="text-xs font-semibold text-accent">Saved</span>
+                          ) : null}
+                        </div>
+                        {item.notePreview ? (
+                          <p className="mt-2 line-clamp-3 text-xs leading-relaxed whitespace-pre-wrap text-fg-soft">
+                            {item.notePreview}
+                          </p>
+                        ) : null}
                       </button>
-                      {onViewOnTimeline &&
-                      (item.noteRef.kind === "bible" || item.noteRef.kind === "quran") ? (
-                        <button
-                          type="button"
-                          data-note-timeline-link={item.key}
-                          onClick={() => onViewOnTimeline(item.noteRef!)}
-                          className="inline-flex min-h-7 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-accent/15"
-                        >
-                          <Compass className="size-3" aria-hidden="true" />
-                          <span>View on Timeline</span>
-                        </button>
+
+                      {item.target.kind === "note" && item.noteRef && item.noteRefLabel ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            data-note-ref-link={item.key}
+                            onClick={() => onNavigateReference?.(item.noteRef!)}
+                            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
+                          >
+                            <StudyNoteRefIcon kind={item.noteRef.kind} />
+                            <span>{item.noteRefLabel}</span>
+                          </button>
+                          {onViewOnTimeline &&
+                          (item.noteRef.kind === "bible" || item.noteRef.kind === "quran") ? (
+                            <button
+                              type="button"
+                              data-note-timeline-link={item.key}
+                              onClick={() => onViewOnTimeline(item.noteRef!)}
+                              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 desk:min-h-9"
+                            >
+                              <Compass className="size-4" aria-hidden="true" />
+                              <span>View on Timeline</span>
+                            </button>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
-                  ) : null}
-                </div>
 
-                <div className="flex shrink-0 items-center gap-0.5">
-                  {item.hasNote ? (
-                    <button
-                      type="button"
-                      data-study-edit={item.key}
-                      aria-label={`Edit ${item.title}`}
-                      title="Edit note"
-                      onClick={() => openEditNoteEditor(item.key)}
-                      className="inline-flex size-8 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
+                    <div className="flex shrink-0 items-center gap-1">
+                      {item.hasNote ? (
+                        <button
+                          type="button"
+                          data-study-edit={item.key}
+                          aria-label={`Edit ${item.title}`}
+                          title="Edit note"
+                          onClick={() => openEditNoteEditor(item.key)}
+                          className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        data-study-remove={item.key}
+                        aria-label={`Remove ${item.title}`}
+                        aria-expanded={confirmingRemove}
+                        title="Remove"
+                        onClick={() =>
+                          setConfirmRemoveKey((cur) => (cur === item.key ? null : item.key))
+                        }
+                        className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {confirmingRemove ? (
+                    <div
+                      role="alert"
+                      aria-label={`Confirm removal of ${item.title}`}
+                      className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
                     >
-                      <Pencil className="size-3.5" aria-hidden="true" />
-                    </button>
+                      <span className="text-xs font-medium text-fg">
+                        {tab === "bookmarks"
+                          ? "Remove bookmark?"
+                          : tab === "highlights"
+                            ? "Remove highlight?"
+                            : tab === "notes"
+                              ? "Delete this note?"
+                              : "Remove this study item?"}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveKey(null)}
+                          className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          data-study-remove-confirm={item.key}
+                          onClick={() => removeItem(item)}
+                          className="min-h-11 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90 desk:min-h-9"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
                   ) : null}
-                  <button
-                    type="button"
-                    data-study-remove={item.key}
-                    aria-label={`Remove ${item.title}`}
-                    title="Remove"
-                    onClick={() => removeItem(item)}
-                    className="inline-flex size-8 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
 
-      <footer className="border-t border-border bg-chrome/70 px-4 py-3">
+      <footer className="border-t border-border bg-chrome/70 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="relative flex flex-wrap items-center gap-1.5" ref={exportMenuRef}>
+          <div className="relative flex flex-wrap items-center gap-2" ref={exportMenuRef}>
             <button
               type="button"
               data-export-notes-toggle="true"
               aria-haspopup="menu"
               aria-expanded={exportOpen}
               onClick={() => setExportOpen((open) => !open)}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-fg hover:bg-inset"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
             >
-              <Download className="size-3.5" aria-hidden="true" />
+              <Download className="size-4" aria-hidden="true" />
               <span>Export Notes</span>
-              <ChevronDown className="size-3.5 opacity-75" aria-hidden="true" />
+              <ChevronDown className="size-4 opacity-75" aria-hidden="true" />
             </button>
             {exportOpen ? (
               <div
                 data-export-notes-menu="true"
                 role="menu"
                 aria-label="Export notes format"
-                className="absolute bottom-full left-0 z-30 mb-1.5 w-56 rounded-lg border border-border bg-surface p-1 text-fg shadow-[var(--shadow-popover)]"
+                className="absolute bottom-full left-0 z-30 mb-2 w-60 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface p-1 text-fg shadow-[var(--shadow-popover)]"
               >
                 <button
                   type="button"
                   role="menuitem"
                   data-export-format="json"
                   onClick={() => void handleExport("json")}
-                  className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left hover:bg-inset"
+                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
                 >
-                  <FileJson className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                  <FileJson className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-semibold text-fg">JSON (Full Backup)</span>
-                    <span className="block text-[11px] text-fg-muted">Bookmarks, highlights & notes</span>
+                    <span className="block text-xs text-fg-muted">Bookmarks, highlights &amp; notes</span>
                   </span>
                 </button>
                 <button
@@ -620,12 +725,12 @@ export function StudyPanelContent({
                   role="menuitem"
                   data-export-format="markdown"
                   onClick={() => void handleExport("markdown")}
-                  className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left hover:bg-inset"
+                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
                 >
-                  <FileText className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                  <FileText className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-semibold text-fg">Markdown (.md)</span>
-                    <span className="block text-[11px] text-fg-muted">Clean readable study document</span>
+                    <span className="block text-xs text-fg-muted">Clean readable study document</span>
                   </span>
                 </button>
                 <button
@@ -633,24 +738,24 @@ export function StudyPanelContent({
                   role="menuitem"
                   data-export-format="copy-markdown"
                   onClick={() => void handleExport("copy-markdown")}
-                  className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left hover:bg-inset"
+                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
                 >
-                  <Copy className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                  <Copy className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-semibold text-fg">Copy Markdown</span>
-                    <span className="block text-[11px] text-fg-muted">Copy formatted notes</span>
+                    <span className="block text-xs text-fg-muted">Copy formatted notes</span>
                   </span>
                 </button>
               </div>
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <select
               aria-label="Import mode"
               value={importMode}
               onChange={(event) => setImportMode(event.target.value as "merge" | "replace")}
-              className="min-h-8 rounded-md border border-border bg-surface px-1.5 text-xs text-fg"
+              className="min-h-11 rounded-lg border border-border bg-surface px-2 text-base text-fg desk:min-h-9 desk:text-sm"
             >
               <option value="merge">Merge</option>
               <option value="replace">Replace</option>
@@ -659,6 +764,7 @@ export function StudyPanelContent({
               ref={fileRef}
               type="file"
               accept=".json,application/json"
+              aria-label="Import study backup JSON file"
               className="sr-only"
               onChange={async (event) => {
                 const file = event.target.files?.[0];
@@ -687,9 +793,9 @@ export function StudyPanelContent({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-accent hover:bg-inset"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
             >
-              <Upload className="size-3.5" aria-hidden="true" />
+              <Upload className="size-4" aria-hidden="true" />
               Import JSON
             </button>
           </div>
@@ -697,6 +803,7 @@ export function StudyPanelContent({
         {statusMessage ? (
           <p
             role="status"
+            aria-live="polite"
             className={`mt-2 text-xs ${statusMessage.ok ? "text-fg-soft" : "text-accent"}`}
           >
             {statusMessage.text}
@@ -726,6 +833,9 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
   const setMode = useStream((state) => state.setMode);
   const setMobilePane = useStream((state) => state.setMobilePane);
 
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const escapeHandlerRef = useRef<(() => boolean) | null>(null);
+
   const handleClose = useCallback(() => {
     if (useStudyStore.getState().activeDraft) {
       useStudyStore.getState().closeActiveDraft();
@@ -733,18 +843,23 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
     onClose();
   }, [onClose]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (useStudyStore.getState().activeDraft) {
-        useStudyStore.getState().closeActiveDraft();
-        return;
-      }
-      handleClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  const handleEscape = useCallback(() => {
+    if (escapeHandlerRef.current?.()) return;
+    if (
+      drawerRef.current?.querySelector(
+        "[data-note-ref-picker], [data-note-template-picker], [data-note-delete-confirm]",
+      )
+    ) {
+      return;
+    }
+    if (useStudyStore.getState().activeDraft) {
+      useStudyStore.getState().closeActiveDraft();
+      return;
+    }
+    handleClose();
   }, [handleClose]);
+
+  useFocusTrap(drawerRef, true, { onEscape: handleEscape });
 
   function handleNavigate(target: StudyTarget) {
     if (target.kind === "note") return;
@@ -758,6 +873,8 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
         openReader: true,
         keepSelection: true,
       });
+      if (state.mode === "map") setMode("split");
+      if (state.narrow) setMobilePane("bible");
     } else if (target.kind === "record" && target.recordId) {
       selectRecord(target.recordId);
       if (state.mode === "bible") setMode("split");
@@ -777,6 +894,8 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
         openReader: true,
         keepSelection: true,
       });
+      if (state.mode === "map") setMode("split");
+      if (state.narrow) setMobilePane("bible");
     } else if (ref.kind === "record") {
       selectRecord(ref.recordId);
       if (state.mode === "bible") setMode("split");
@@ -816,25 +935,32 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
       onClick={handleClose}
     >
       <div
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Study bookmarks, highlights, and notes"
+        aria-labelledby="study-drawer-title"
         data-study-drawer="true"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className="flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:h-full desk:max-w-md desk:rounded-none desk:border-t-0 desk:border-l"
       >
         <header className="flex items-center justify-between gap-2 border-b border-border bg-chrome/70 px-4 py-3">
           <div>
-            <h2 className="font-serif text-xl leading-tight">Study Notes</h2>
+            <h2
+              id="study-drawer-title"
+              className="font-serif text-xl leading-tight font-semibold"
+            >
+              Study Notes
+            </h2>
             <p className="text-xs text-fg-muted">Saved locally on this device</p>
           </div>
           <button
             type="button"
             aria-label="Close study drawer"
             onClick={handleClose}
-            className="inline-flex size-10 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg"
+            className="inline-flex size-11 items-center justify-center rounded-full text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
           >
-            <X className="size-4" aria-hidden="true" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </header>
         <StudyPanelContent
@@ -842,6 +968,7 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
           onNavigateReference={handleNavigateReference}
           onViewOnTimeline={handleViewOnTimeline}
           editorPresentation="inline"
+          escapeHandlerRef={escapeHandlerRef}
         />
       </div>
     </div>

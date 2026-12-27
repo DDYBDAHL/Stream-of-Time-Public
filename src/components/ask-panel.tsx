@@ -29,6 +29,16 @@ import { clampDockWidth, clampFloatRect, useAskWindow } from "@/lib/ask-window";
 import { useAuthStore } from "@/lib/auth-store";
 import type { ChartSource } from "@/lib/chart-notes";
 import { useStream } from "@/lib/store";
+import { useRovingGroup } from "@/lib/use-roving-group";
+
+const ASK_MODES = ["ai", "chart"] as const;
+
+const STARTER_PROMPTS = [
+  "Who was alive during the time of Noah?",
+  "Who was ruling when Isaiah was preaching?",
+  "What happened during the Exodus?",
+  "Compare Moses in the Bible and Quran",
+];
 
 interface ConversationTurn {
   id: string;
@@ -54,7 +64,11 @@ export function AskToggleButton() {
     <button
       type="button"
       data-ask-toggle="true"
-      className={`inline-flex min-h-11 items-center gap-1 rounded-md border border-border px-3 text-sm transition-colors ${open ? "bg-fg text-fg-inverse" : "bg-surface text-fg hover:bg-inset"}`}
+      className={`inline-flex min-h-10 items-center gap-1 rounded-md border px-3 text-xs font-medium transition-colors ${
+        open
+          ? "border-accent bg-highlight text-accent"
+          : "border-border bg-surface text-fg hover:bg-inset"
+      }`}
       aria-expanded={open}
       onClick={toggleOpen}
     >
@@ -124,6 +138,7 @@ export function AskPanel() {
 
   const aiEnabled = Boolean(ai?.enabled && ai.endpoints.length > 0);
   const effectiveMode = aiEnabled ? (modeOverride ?? "ai") : "chart";
+  const modeTabs = useRovingGroup(ASK_MODES, effectiveMode, (next) => setModeOverride(next));
   const canSwitchEndpoint = Boolean(
     ai &&
       ai.endpoints.length > 1 &&
@@ -329,6 +344,18 @@ export function AskPanel() {
       window.removeEventListener("pointercancel", onPointerUp);
     };
   }, [floatWidth, floatHeight, setDockWidth, setFloatRect, setPlacement, viewport]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      event.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, setOpen]);
 
   useEffect(() => {
     return () => {
@@ -579,15 +606,28 @@ export function AskPanel() {
         <div
           data-ask-dock-resize="true"
           role="separator"
+          tabIndex={0}
           aria-orientation="vertical"
           aria-label="Resize Ask panel"
+          aria-valuenow={Math.round(effectiveDockWidth)}
+          aria-valuemin={280}
+          aria-valuemax={Math.min(720, Math.max(320, Math.round(viewport.width * 0.6)))}
           onPointerDown={(event) =>
             handleResizePointerDown(
               placement === "dock-left" ? "dock-left" : "dock-right",
               event,
             )
           }
-          className={`absolute inset-y-0 z-20 w-1.5 cursor-col-resize transition-colors hover:bg-accent/30 ${
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const step = event.shiftKey ? 40 : 16;
+            const grow =
+              (placement === "dock-left" && event.key === "ArrowRight") ||
+              (placement === "dock-right" && event.key === "ArrowLeft");
+            setDockWidth(clampDockWidth(effectiveDockWidth + (grow ? step : -step), viewport.width));
+          }}
+          className={`absolute inset-y-0 z-20 w-2 cursor-col-resize transition-colors hover:bg-accent/30 ${
             placement === "dock-left" ? "right-0" : "left-0"
           }`}
         />
@@ -596,16 +636,16 @@ export function AskPanel() {
       <div
         data-ask-drag-handle="true"
         onPointerDown={handleHeaderPointerDown}
-        className="shrink-0 cursor-grab border-b border-border bg-chrome/60 px-3 py-2.5 select-none active:cursor-grabbing"
+        className="shrink-0 cursor-grab border-b border-border bg-chrome/60 px-3 py-3 select-none active:cursor-grabbing"
       >
         <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-1.5">
-            <GripVertical className="mt-1 size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+          <div className="flex min-w-0 items-start gap-2">
+            <GripVertical className="mt-1 size-4 shrink-0 text-fg-muted" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="font-serif text-lg leading-tight">
+              <h2 className="font-serif text-lg font-semibold leading-tight text-fg">
                 {effectiveMode === "ai" ? "Ask Study AI" : "Ask the chart"}
-              </p>
-              <p className="truncate text-[11px] text-fg-muted">
+              </h2>
+              <p className="truncate text-xs text-fg-muted">
                 {effectiveMode === "ai"
                   ? contextSummary
                     ? `Context: ${contextSummary}`
@@ -619,7 +659,7 @@ export function AskPanel() {
             <div
               role="group"
               aria-label="Ask window placement"
-              className="inline-flex shrink-0 items-center rounded-md border border-border bg-surface p-0.5"
+              className="inline-flex shrink-0 items-center rounded-md border border-border bg-surface p-1"
             >
               <button
                 type="button"
@@ -628,13 +668,13 @@ export function AskPanel() {
                 title="Dock left"
                 aria-pressed={placement === "dock-left"}
                 onClick={() => setPlacement("dock-left")}
-                className={`inline-flex size-7 items-center justify-center rounded transition-colors ${
+                className={`inline-flex size-9 items-center justify-center rounded transition-colors ${
                   placement === "dock-left"
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:bg-inset hover:text-fg"
                 }`}
               >
-                <PanelLeft className="size-3.5" aria-hidden="true" />
+                <PanelLeft className="size-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -643,13 +683,13 @@ export function AskPanel() {
                 title="Float & move anywhere"
                 aria-pressed={placement === "float"}
                 onClick={() => setPlacement("float")}
-                className={`inline-flex size-7 items-center justify-center rounded transition-colors ${
+                className={`inline-flex size-9 items-center justify-center rounded transition-colors ${
                   placement === "float"
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:bg-inset hover:text-fg"
                 }`}
               >
-                <PictureInPicture2 className="size-3.5" aria-hidden="true" />
+                <PictureInPicture2 className="size-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -658,13 +698,13 @@ export function AskPanel() {
                 title="Dock right"
                 aria-pressed={placement === "dock-right"}
                 onClick={() => setPlacement("dock-right")}
-                className={`inline-flex size-7 items-center justify-center rounded transition-colors ${
+                className={`inline-flex size-9 items-center justify-center rounded transition-colors ${
                   placement === "dock-right"
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:bg-inset hover:text-fg"
                 }`}
               >
-                <PanelRight className="size-3.5" aria-hidden="true" />
+                <PanelRight className="size-4" aria-hidden="true" />
               </button>
             </div>
             <button
@@ -673,7 +713,7 @@ export function AskPanel() {
               aria-label="Close Ask panel"
               title="Close"
               onClick={() => setOpen(false)}
-              className="inline-flex size-7 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg"
+              className="inline-flex size-9 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -681,24 +721,25 @@ export function AskPanel() {
         </div>
 
         {aiEnabled ? (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <div
               role="tablist"
               aria-label="Ask mode"
-              className="inline-flex shrink-0 rounded-md border border-border bg-surface p-0.5"
+              className="inline-flex shrink-0 rounded-md border border-border bg-surface p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={effectiveMode === "ai"}
                 onClick={() => setModeOverride("ai")}
-                className={`inline-flex min-h-6 items-center gap-1 rounded px-2 text-[11px] font-semibold transition-colors ${
+                {...modeTabs.getItemProps("ai", 0)}
+                className={`inline-flex min-h-9 items-center gap-1 rounded px-3 text-xs font-semibold transition-colors ${
                   effectiveMode === "ai"
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:text-fg"
                 }`}
               >
-                <Sparkles className="size-3" aria-hidden="true" />
+                <Sparkles className="size-4" aria-hidden="true" />
                 AI
               </button>
               <button
@@ -706,7 +747,8 @@ export function AskPanel() {
                 role="tab"
                 aria-selected={effectiveMode === "chart"}
                 onClick={() => setModeOverride("chart")}
-                className={`inline-flex min-h-6 items-center rounded px-2 text-[11px] font-semibold transition-colors ${
+                {...modeTabs.getItemProps("chart", 1)}
+                className={`inline-flex min-h-9 items-center rounded px-3 text-xs font-semibold transition-colors ${
                   effectiveMode === "chart"
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:text-fg"
@@ -723,7 +765,7 @@ export function AskPanel() {
                     aria-label="AI model endpoint"
                     value={activeEndpointId}
                     onChange={(event) => setSelectedEndpointId(event.target.value)}
-                    className="min-h-7 max-w-full rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-fg"
+                    className="min-h-9 min-w-0 max-w-full rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg"
                   >
                     {ai.endpoints.map((ep) => (
                       <option key={ep.id} value={ep.id}>
@@ -732,8 +774,10 @@ export function AskPanel() {
                     ))}
                   </select>
                 ) : activeEndpoint ? (
-                  <span className="inline-flex min-h-7 items-center rounded-md border border-border bg-inset px-2 text-[11px] text-fg-muted">
-                    {activeEndpoint.label} · {activeEndpoint.model}
+                  <span className="inline-flex min-h-9 max-w-full items-center truncate rounded-md border border-border bg-inset px-2 text-xs text-fg-muted">
+                    <span className="truncate">
+                      {activeEndpoint.label} · {activeEndpoint.model}
+                    </span>
                   </span>
                 ) : null}
 
@@ -742,13 +786,13 @@ export function AskPanel() {
                     type="button"
                     aria-pressed={useWebSearch}
                     onClick={() => setUseWebSearch((prev) => !prev)}
-                    className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex min-h-9 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors ${
                       useWebSearch
                         ? "border-accent bg-highlight text-accent"
                         : "border-border bg-surface text-fg-soft hover:text-fg"
                     }`}
                   >
-                    <Globe className="size-3" aria-hidden="true" />
+                    <Globe className="size-4" aria-hidden="true" />
                     Web search
                   </button>
                 ) : null}
@@ -757,9 +801,9 @@ export function AskPanel() {
                   <button
                     type="button"
                     onClick={clearConversation}
-                    className="ml-auto inline-flex min-h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 text-[11px] text-fg-muted hover:text-fg"
+                    className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs text-fg-muted hover:text-fg"
                   >
-                    <RotateCcw className="size-3" aria-hidden="true" />
+                    <RotateCcw className="size-4" aria-hidden="true" />
                     Clear
                   </button>
                 ) : null}
@@ -774,6 +818,8 @@ export function AskPanel() {
               <div className="relative flex min-h-0 flex-1 flex-col">
                 <div
                   ref={scrollRef}
+                  role="log"
+                  aria-live="polite"
                   onWheel={() => {
                     scrollModeRef.current = "manual";
                   }}
@@ -813,11 +859,33 @@ export function AskPanel() {
                         .
                       </p>
                     </div>
-                  ) : turns.length === 0 ? (
-                    <p className="text-xs leading-relaxed text-fg-muted">
-                      Ask a one-shot question or start a short study conversation grounded in the
-                      currently open passage and Ussher chart.
-                    </p>
+                  ) : null}
+
+                  {turns.length === 0 ? (
+                    <div className="space-y-3">
+                      <p className="text-xs leading-relaxed text-fg-muted">
+                        Ask a one-shot question or start a short study conversation grounded in the
+                        currently open passage and Ussher chart.
+                      </p>
+                      <div>
+                        <p className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                          Try a question
+                        </p>
+                        <div className="grid grid-cols-1 gap-2">
+                          {STARTER_PROMPTS.map((prompt) => (
+                            <button
+                              key={prompt}
+                              type="button"
+                              disabled={Boolean(ai?.requireAuth && !user)}
+                              onClick={() => void submitAi(prompt)}
+                              className="min-h-9 rounded-lg border border-border bg-inset px-3 py-2 text-left text-xs text-fg hover:bg-subtle/70 disabled:opacity-50"
+                            >
+                              {prompt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     turns.map((turn) => (
                       <div
@@ -830,7 +898,7 @@ export function AskPanel() {
                         className={
                           turn.role === "user"
                             ? "ml-6 rounded-lg bg-inset px-3 py-2 text-sm text-fg"
-                            : "space-y-2 rounded-lg border border-border bg-canvas/50 px-3 py-2.5 text-fg"
+                            : "space-y-2 rounded-lg border border-border bg-canvas/50 px-3 py-3 text-fg"
                         }
                       >
                         {turn.role === "user" ? (
@@ -848,18 +916,18 @@ export function AskPanel() {
                             ) : null}
 
                             {turn.webSearchError ? (
-                              <p className="text-[11px] text-fg-muted">
+                              <p className="text-xs text-fg-muted">
                                 Web search skipped: {turn.webSearchError}
                               </p>
                             ) : null}
 
                             {turn.chartSources && turn.chartSources.length > 0 ? (
-                              <ul className="flex flex-wrap gap-1.5 pt-1">
+                              <ul className="flex flex-wrap gap-2 pt-1">
                                 {turn.chartSources.map((source) => (
                                   <li key={source.id}>
                                     <button
                                       type="button"
-                                      className="rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-inset"
+                                      className="inline-flex min-h-9 items-center rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-accent hover:bg-inset"
                                       onClick={() => {
                                         selectRecord(source.id, { keepPassage: true });
                                       }}
@@ -872,8 +940,8 @@ export function AskPanel() {
                             ) : null}
 
                             {turn.webSources && turn.webSources.length > 0 ? (
-                              <div className="border-t border-border/70 pt-1.5">
-                                <p className="mb-1 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                              <div className="border-t border-border/70 pt-2">
+                                <p className="mb-1 text-xs font-semibold tracking-wide text-fg-muted uppercase">
                                   Web sources
                                 </p>
                                 <ul className="space-y-1">
@@ -883,10 +951,11 @@ export function AskPanel() {
                                         href={src.url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex max-w-full items-center gap-1 text-[11px] text-accent hover:underline"
+                                        className="inline-flex max-w-full items-center gap-1 text-xs text-accent hover:underline"
                                       >
-                                        <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                                        <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
                                         <span className="truncate">{src.title}</span>
+                                        <span className="sr-only"> (opens in a new tab)</span>
                                       </a>
                                     </li>
                                   ))}
@@ -895,7 +964,7 @@ export function AskPanel() {
                             ) : null}
 
                             {!turn.streaming && (turn.model || turn.durationMs) ? (
-                              <p className="text-[10px] text-fg-muted">
+                              <p className="text-xs text-fg-muted">
                                 {[
                                   turn.model,
                                   turn.durationMs ? `${(turn.durationMs / 1000).toFixed(1)}s` : "",
@@ -916,15 +985,15 @@ export function AskPanel() {
                     type="button"
                     data-ask-jump-bottom="true"
                     onClick={jumpToBottom}
-                    className="absolute right-3 bottom-3 z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-3 py-1 text-xs font-semibold text-fg shadow-[var(--shadow-popover)] backdrop-blur-sm hover:bg-inset"
+                    className="absolute right-3 bottom-3 z-10 inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-surface/95 px-3 py-1 text-xs font-semibold text-fg shadow-[var(--shadow-popover)] backdrop-blur-sm hover:bg-inset"
                   >
                     {streaming ? (
                       <span
-                        className="size-1.5 animate-pulse rounded-full bg-accent"
+                        className="size-2 animate-pulse rounded-full bg-accent"
                         aria-hidden="true"
                       />
                     ) : null}
-                    <ArrowDown className="size-3.5 text-accent" aria-hidden="true" />
+                    <ArrowDown className="size-4 text-accent" aria-hidden="true" />
                     Jump to bottom
                   </button>
                 ) : null}
@@ -941,7 +1010,7 @@ export function AskPanel() {
                   maxLength={maxChars}
                   disabled={Boolean(ai?.requireAuth && !user)}
                   placeholder="Ask about this passage, chronology, or parallels…"
-                  className="w-full resize-none rounded-md border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted disabled:opacity-60"
+                  className="w-full resize-none rounded-md border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted disabled:opacity-60 desk:text-sm"
                   onChange={(event) => setQuestion(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Escape") {
@@ -958,23 +1027,23 @@ export function AskPanel() {
                   }}
                 />
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-fg-muted">
+                  <span className="text-xs text-fg-muted">
                     Enter to send · Shift+Enter newline
                   </span>
                   {streaming ? (
                     <button
                       type="button"
                       onClick={stopStreaming}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70"
+                      className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70"
                     >
-                      <Square className="size-3" aria-hidden="true" />
+                      <Square className="size-4" aria-hidden="true" />
                       Stop
                     </button>
                   ) : (
                     <button
                       type="submit"
                       disabled={question.trim().length < 2 || Boolean(ai?.requireAuth && !user)}
-                      className="min-h-9 rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent disabled:opacity-50"
+                      className="min-h-10 rounded-md bg-accent-solid px-4 text-xs font-semibold text-on-accent disabled:opacity-50"
                     >
                       Ask
                     </button>
@@ -983,7 +1052,7 @@ export function AskPanel() {
               </form>
             </>
           ) : (
-            <form onSubmit={submit} className="min-h-0 flex-1 overflow-y-auto p-3">
+            <form onSubmit={submit} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
               <label className="sr-only" htmlFor="chart-ask">
                 Question
               </label>
@@ -993,7 +1062,7 @@ export function AskPanel() {
                 rows={3}
                 maxLength={400}
                 placeholder="Who was alive during the time of Noah?"
-                className="w-full resize-none rounded-md border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted"
+                className="w-full resize-none rounded-md border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                 onChange={(event) => setQuestion(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
@@ -1005,36 +1074,59 @@ export function AskPanel() {
               <button
                 type="submit"
                 disabled={question.trim().length < 2}
-                className="mt-2 min-h-11 rounded-md bg-accent-solid px-3 text-sm font-semibold text-on-accent disabled:opacity-50"
+                className="min-h-10 rounded-md bg-accent-solid px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
               >
                 Ask
               </button>
-              {answer ? (
-                <div className={`mt-3 ${failed ? "text-fg-muted" : "text-fg"}`}>
-                  {failed ? (
-                    <p className="text-sm leading-relaxed text-pretty">{answer}</p>
-                  ) : (
-                    <MarkdownText text={answer} />
-                  )}
-                </div>
-              ) : null}
-              {sources.length > 0 ? (
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {sources.map((source) => (
-                    <li key={source.id}>
-                      <button
-                        type="button"
-                        className="rounded-md border border-border bg-inset/60 px-2 py-1 text-xs text-fg hover:bg-inset"
-                        onClick={() => {
-                          selectRecord(source.id, { keepPassage: true });
-                        }}
-                      >
-                        {source.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <div role="log" aria-live="polite" className="space-y-3">
+                {answer ? (
+                  <div className={failed ? "text-fg-muted" : "text-fg"}>
+                    {failed ? (
+                      <p className="text-sm leading-relaxed text-pretty">{answer}</p>
+                    ) : (
+                      <MarkdownText text={answer} />
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                      Try a question
+                    </p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {STARTER_PROMPTS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => {
+                            setQuestion(prompt);
+                            submitChart(prompt);
+                          }}
+                          className="min-h-9 rounded-lg border border-border bg-inset px-3 py-2 text-left text-xs text-fg hover:bg-subtle/70"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {sources.length > 0 ? (
+                  <ul className="flex flex-wrap gap-2">
+                    {sources.map((source) => (
+                      <li key={source.id}>
+                        <button
+                          type="button"
+                          className="min-h-9 rounded-md border border-border bg-inset/60 px-3 py-1 text-xs text-fg hover:bg-inset"
+                          onClick={() => {
+                            selectRecord(source.id, { keepPassage: true });
+                          }}
+                        >
+                          {source.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             </form>
           )}
 
@@ -1044,9 +1136,9 @@ export function AskPanel() {
           role="separator"
           aria-label="Resize Ask window"
           onPointerDown={(event) => handleResizePointerDown("float", event)}
-          className="absolute right-0 bottom-0 z-20 flex size-5 cursor-nwse-resize items-end justify-end p-1 text-fg-muted hover:text-fg"
+          className="absolute right-0 bottom-0 z-20 flex size-8 cursor-nwse-resize items-end justify-end p-1 text-fg-muted hover:text-fg"
         >
-          <svg viewBox="0 0 12 12" className="size-2.5" aria-hidden="true">
+          <svg viewBox="0 0 12 12" className="size-3" aria-hidden="true">
             <path
               d="M11 1L1 11M11 5L5 11M11 9L9 11"
               stroke="currentColor"
@@ -1113,9 +1205,9 @@ export function MarkdownText({ text }: { text: string }) {
       flushPara();
       flushList();
       blocks.push(
-        <p key={key} className="text-sm font-semibold leading-snug text-fg">
+        <h3 key={key} className="text-sm font-semibold leading-snug text-fg">
           {renderInline(heading[1] ?? "", key)}
-        </p>,
+        </h3>,
       );
       key += 1;
       continue;
@@ -1163,6 +1255,7 @@ function renderInline(text: string, keyBase: number): React.ReactNode[] {
       nodes.push(
         <a key={key} href={match[2]} target="_blank" rel="noreferrer" className="underline">
           {match[1]}
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>,
       );
     } else if (match[3] || match[4]) {

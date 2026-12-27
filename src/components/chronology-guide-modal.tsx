@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { BookOpen, Compass, Feather, Globe, Scale, X } from "lucide-react";
+import { BookOpen, Compass, Feather, Globe, Scale } from "lucide-react";
+import { ModalShell } from "@/components/ui/modal-shell";
 import { useStream } from "@/lib/store";
 
 const SECTIONS = [
@@ -33,17 +33,6 @@ export function ChronologyGuideModal({ onClose }: { onClose: () => void }) {
   const mode = useStream((state) => state.mode);
   const setShowWorldHistory = useStream((state) => state.setShowWorldHistory);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const jumpToRecord = (id: string, compareId?: string) => {
     setShowWorldHistory(true);
     if (mode === "bible") setMode("split");
@@ -56,111 +45,82 @@ export function ChronologyGuideModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-0 sm:items-center sm:p-4"
-      role="presentation"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="chronology-guide-title"
-        data-chronology-guide="true"
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface text-fg shadow-[var(--shadow-popover)] sm:max-w-2xl sm:rounded-2xl"
-      >
-        <div className="flex shrink-0 justify-center bg-chrome/70 pt-2.5 sm:hidden" aria-hidden="true">
-          <span className="h-1 w-10 rounded-full bg-border-strong" />
-        </div>
-
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-chrome/70 px-4 py-3.5 sm:px-5">
-          <div>
-            <p className="text-[11px] font-semibold tracking-wider text-accent uppercase">
-              Chronology Guide
-            </p>
-            <h2 id="chronology-guide-title" className="font-serif text-xl leading-tight text-fg sm:text-2xl">
-              Why These Dates?
-            </h2>
-            <p className="mt-0.5 text-xs text-fg-soft sm:text-sm">
-              How Stream of Time keeps biblical counts, archaeology, and folklore honest side by side.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close chronology guide"
-            onClick={onClose}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-fg-soft transition-colors hover:bg-inset hover:text-fg"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </header>
-
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {SECTIONS.map((section) => {
-              const Icon = section.icon;
-              return (
-                <article
-                  key={section.title}
-                  className="rounded-xl border border-border bg-inset/60 p-3.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent">
-                      <Icon className="size-3.5" aria-hidden="true" />
-                    </span>
-                    <h3 className="font-serif text-sm font-semibold leading-snug text-fg">
-                      {section.title}
-                    </h3>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-fg-soft">{section.body}</p>
-                </article>
-              );
-            })}
-          </div>
-
-          <section className="rounded-xl border border-border bg-chrome/45 p-3.5">
-            <p className="text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
-              See It on the Chart
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => jumpToRecord("kingdom-gap")}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-accent hover:bg-highlight"
-              >
-                <Compass className="size-3.5 text-accent" aria-hidden="true" />
-                Inspect Disputed Decades
-              </button>
-              <button
-                type="button"
-                onClick={() => jumpToRecord("flood", "pyramids")}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-accent hover:bg-highlight"
-              >
-                <Scale className="size-3.5 text-accent" aria-hidden="true" />
-                Compare Flood &amp; Giza Pyramids
-              </button>
-              <button
-                type="button"
-                onClick={() => jumpToRecord("merneptah")}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-accent hover:bg-highlight"
-              >
-                <Globe className="size-3.5 text-accent" aria-hidden="true" />
-                Jump to Merneptah Stele
-              </button>
-            </div>
-          </section>
-        </div>
-
-        <footer className="flex shrink-0 items-center justify-end border-t border-border bg-chrome/70 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5">
+    <ModalShell
+      onClose={onClose}
+      size="lg"
+      eyebrow="Chronology Guide"
+      title="Why These Dates?"
+      titleId="chronology-guide-title"
+      subtitle="How Stream of Time keeps biblical counts, archaeology, and folklore honest side by side."
+      subtitleId="chronology-guide-subtitle"
+      closeLabel="Close chronology guide"
+      dataAttributes={{ "data-chronology-guide": "true" }}
+      bodyClassName="space-y-4"
+      footer={
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-9 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent hover:opacity-95"
+            className="min-h-11 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent hover:opacity-95 desk:min-h-10"
           >
             Got it
           </button>
-        </footer>
+        </div>
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 medium:grid-cols-2">
+        {SECTIONS.map((section) => {
+          const Icon = section.icon;
+          return (
+            <article
+              key={section.title}
+              className="rounded-xl border border-border bg-inset/60 p-4"
+            >
+              <div className="flex items-center gap-2">
+                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent">
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <h3 className="font-serif text-sm font-semibold leading-snug text-fg">
+                  {section.title}
+                </h3>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-fg-soft">{section.body}</p>
+            </article>
+          );
+        })}
       </div>
-    </div>
+
+      <section className="rounded-xl border border-border bg-chrome/45 p-4">
+        <h3 className="text-xs font-semibold tracking-wider text-fg-muted uppercase">
+          See It on the Chart
+        </h3>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => jumpToRecord("kingdom-gap")}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-accent hover:bg-highlight desk:min-h-10"
+          >
+            <Compass className="size-4 text-accent" aria-hidden="true" />
+            Inspect Disputed Decades
+          </button>
+          <button
+            type="button"
+            onClick={() => jumpToRecord("flood", "pyramids")}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-accent hover:bg-highlight desk:min-h-10"
+          >
+            <Scale className="size-4 text-accent" aria-hidden="true" />
+            Compare Flood &amp; Giza Pyramids
+          </button>
+          <button
+            type="button"
+            onClick={() => jumpToRecord("merneptah")}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-accent hover:bg-highlight desk:min-h-10"
+          >
+            <Globe className="size-4 text-accent" aria-hidden="true" />
+            Jump to Merneptah Stele
+          </button>
+        </div>
+      </section>
+    </ModalShell>
   );
 }

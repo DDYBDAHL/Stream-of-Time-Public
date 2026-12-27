@@ -61,7 +61,7 @@ export function readerTypographyClasses(prefs: ReaderPrefs): {
   const fontClass = prefs.fontFamily === "sans" ? "font-sans" : "font-serif";
   const sizeClass =
     prefs.fontSize === "sm"
-      ? "text-sm @[44rem]:text-[15px]"
+      ? "text-sm @[44rem]:text-subheadline"
       : prefs.fontSize === "lg"
         ? "text-lg @[44rem]:text-xl"
         : prefs.fontSize === "xl"
@@ -75,7 +75,7 @@ export function readerTypographyClasses(prefs: ReaderPrefs): {
         : "leading-relaxed";
   const listSpacingClass =
     prefs.lineHeight === "compact"
-      ? "space-y-1.5"
+      ? "space-y-2"
       : prefs.lineHeight === "relaxed"
         ? "space-y-4"
         : "space-y-3";

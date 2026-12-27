@@ -11,27 +11,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { StreamCrest } from "@/components/ui/stream-crest";
 import { useAuthStore } from "@/lib/auth-store";
+import { useRovingGroup } from "@/lib/use-roving-group";
+
+const AUTH_MODES = ["login", "register"] as const;
 
 export interface AuthGateProps {
   loading?: boolean;
-}
-
-function StreamCrest() {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      className="size-10 shrink-0 rounded-lg border border-border/80 shadow-xs"
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="7" fill="#f4ead7" />
-      <rect x="3" y="20" width="26" height="2.4" rx="0.4" fill="#1a1614" />
-      <rect x="6" y="12" width="2" height="8" fill="#7a2e24" />
-      <rect x="12" y="9" width="2" height="11" fill="#1c1612" />
-      <rect x="18" y="13" width="2" height="7" fill="#6b7350" />
-      <rect x="24" y="11" width="2" height="9" fill="#4e5964" />
-    </svg>
-  );
 }
 
 export function AuthGate({ loading = false }: AuthGateProps) {
@@ -85,6 +72,11 @@ export function AuthGate({ loading = false }: AuthGateProps) {
   }, [config.hasUsers, registrationAllowed]);
 
   const effectiveMode: "login" | "register" = registrationAllowed ? mode : "login";
+  const authTabs = useRovingGroup(AUTH_MODES, effectiveMode, (next) => {
+    userToggledModeRef.current = true;
+    setMode(next);
+    setError(null);
+  });
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -133,7 +125,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
   return (
     <div
       data-auth-gate={loading ? "loading" : "true"}
-      className="flex min-h-dvh flex-col bg-canvas text-fg"
+      className="flex min-h-dvh flex-col bg-canvas text-fg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="flex items-center justify-end px-4 pt-3">
         <ThemeSwitcher />
@@ -142,8 +134,10 @@ export function AuthGate({ loading = false }: AuthGateProps) {
       <main className="flex flex-1 items-center justify-center px-4 py-6">
         <div className="w-full max-w-md space-y-5">
           <div className="flex flex-col items-center text-center">
-            <StreamCrest />
-            <h1 className="mt-3 font-serif text-3xl leading-tight text-fg">Stream of Time</h1>
+            <StreamCrest className="size-10 shrink-0 rounded-lg border border-border shadow-xs" />
+            <h1 className="mt-3 font-serif text-3xl font-semibold leading-tight text-fg">
+              Stream of Time
+            </h1>
             <p className="mt-1 text-xs text-fg-muted">
               Scripture &amp; Ussher Chronology Study
             </p>
@@ -157,7 +151,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
           ) : serverError && !config.accountsEnabled ? (
             <div className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-popover)]">
               <div className="flex items-start gap-3">
-                <CloudOff className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
+                <CloudOff className="mt-1 size-5 shrink-0 text-accent" aria-hidden="true" />
                 <div>
                   <h2 className="font-serif text-lg font-semibold text-fg">
                     Server Connection Needed
@@ -180,7 +174,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
               className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-popover)]"
             >
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
+                <CheckCircle2 className="mt-1 size-5 shrink-0 text-accent" aria-hidden="true" />
                 <div>
                   <h2 className="font-serif text-lg font-semibold text-fg">
                     Access Request Submitted
@@ -208,7 +202,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="space-y-3.5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-popover)]"
+              className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-popover)]"
             >
               <div className="flex items-center gap-2 border-b border-border/70 pb-3">
                 <Lock className="size-4 text-accent" aria-hidden="true" />
@@ -239,7 +233,8 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                       setMode("login");
                       setError(null);
                     }}
-                    className={`min-h-9 rounded-md text-xs font-semibold transition-colors ${
+                    {...authTabs.getItemProps("login", 0)}
+                    className={`min-h-11 rounded-md text-xs font-semibold transition-colors ${
                       effectiveMode === "login"
                         ? "bg-fg text-fg-inverse"
                         : "text-fg-soft hover:text-fg"
@@ -257,7 +252,8 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                       setMode("register");
                       setError(null);
                     }}
-                    className={`min-h-9 rounded-md text-xs font-semibold transition-colors ${
+                    {...authTabs.getItemProps("register", 1)}
+                    className={`min-h-11 rounded-md text-xs font-semibold transition-colors ${
                       effectiveMode === "register"
                         ? "bg-fg text-fg-inverse"
                         : "text-fg-soft hover:text-fg"
@@ -274,7 +270,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
 
               {config.hasUsers === false && effectiveMode === "register" ? (
                 <div className="flex items-start gap-2 rounded-lg border border-accent/35 bg-highlight/40 px-3 py-2 text-xs text-fg">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                  <ShieldCheck className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                   <p className="leading-relaxed">
                     Welcome! The first account created automatically becomes the{" "}
                     <strong className="font-semibold">administrator</strong> and enters immediately.
@@ -301,7 +297,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
                   placeholder="david"
-                  className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                 />
               </div>
 
@@ -322,7 +318,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                     value={displayName}
                     onChange={(event) => setDisplayName(event.target.value)}
                     placeholder="Uncle Dave"
-                    className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted"
+                    className="mt-1 min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                   />
                 </div>
               ) : null}
@@ -342,7 +338,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder={effectiveMode === "register" ? "At least 8 characters" : "Password"}
-                  className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                 />
               </div>
 
@@ -365,7 +361,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     placeholder="Re-enter password"
-                    className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted"
+                    className="mt-1 min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                   />
                 </div>
               ) : null}
@@ -386,7 +382,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                     value={requestNote}
                     onChange={(event) => setRequestNote(event.target.value)}
                     placeholder="e.g., Hey Derek, it's Uncle Dave"
-                    className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted"
+                    className="mt-1 min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                   />
                 </div>
               ) : null}
@@ -397,7 +393,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                     htmlFor="gate-invite-code"
                     className="flex items-center gap-1 text-xs font-medium text-fg-soft"
                   >
-                    <KeyRound className="size-3.5 text-accent" aria-hidden="true" />
+                    <KeyRound className="size-4 text-accent" aria-hidden="true" />
                     <span>Family invite code</span>
                   </label>
                   <input
@@ -408,7 +404,7 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                     value={inviteCode}
                     onChange={(event) => setInviteCode(event.target.value)}
                     placeholder="Ask your host for the invite code"
-                    className="mt-1 w-full rounded-lg border border-border bg-inset px-3 py-2 text-sm text-fg placeholder:text-fg-muted"
+                    className="mt-1 min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                   />
                 </div>
               ) : null}
@@ -418,9 +414,9 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                   <div
                     role="status"
                     data-auth-pending-notice="true"
-                    className="flex items-start gap-2 rounded-lg border border-accent/40 bg-highlight/60 px-3 py-2.5 text-xs text-fg"
+                    className="flex items-start gap-2 rounded-lg border border-accent/40 bg-highlight/60 px-3 py-3 text-xs text-fg"
                   >
-                    <Clock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                    <Clock className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                     <p className="leading-relaxed">{error.message}</p>
                   </div>
                 ) : (
@@ -459,15 +455,16 @@ export function AuthGate({ loading = false }: AuthGateProps) {
             <div className="text-center">
               <button
                 type="button"
+                aria-expanded={serverEditorOpen}
                 onClick={() => setServerEditorOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-xs text-fg-muted hover:text-fg"
               >
-                <Server className="size-3.5" aria-hidden="true" />
+                <Server className="size-4" aria-hidden="true" />
                 <span>Change server URL / use offline</span>
               </button>
               {serverEditorOpen ? (
                 <form
-                  className="mt-2 flex gap-1.5 rounded-xl border border-border bg-surface p-2.5"
+                  className="mt-2 flex gap-2 rounded-xl border border-border bg-surface p-3"
                   onSubmit={(event) => {
                     event.preventDefault();
                     setServerUrl(serverDraft);
@@ -480,11 +477,11 @@ export function AuthGate({ loading = false }: AuthGateProps) {
                     onChange={(event) => setServerDraft(event.target.value)}
                     placeholder="Leave blank for offline mode"
                     aria-label="Self-hosted server URL"
-                    className="min-w-0 flex-1 rounded-md border border-border bg-inset px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
+                    className="min-h-11 min-w-0 flex-1 rounded-md border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
                   />
                   <button
                     type="submit"
-                    className="rounded-md bg-fg px-3 py-1.5 text-xs font-semibold text-fg-inverse"
+                    className="min-h-11 rounded-md bg-fg px-4 text-xs font-semibold text-fg-inverse"
                   >
                     Apply
                   </button>

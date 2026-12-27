@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookMarked,
@@ -32,6 +32,7 @@ import {
   type StudyTarget,
 } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 export interface NoteEditorProps {
   presentation: "inline" | "fullscreen";
@@ -151,10 +152,10 @@ function buildReferenceMatches(query: string): ReferenceMatch[] {
 }
 
 function ReferenceIcon({ kind }: { kind: StudyNoteReference["kind"] }) {
-  if (kind === "bible") return <BookOpen className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
-  if (kind === "quran") return <BookMarked className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
-  if (kind === "record") return <MapPin className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
-  return <Compass className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "bible") return <BookOpen className="size-4 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "quran") return <BookMarked className="size-4 shrink-0 text-accent" aria-hidden="true" />;
+  if (kind === "record") return <MapPin className="size-4 shrink-0 text-accent" aria-hidden="true" />;
+  return <Compass className="size-4 shrink-0 text-accent" aria-hidden="true" />;
 }
 
 export function NoteEditor({
@@ -185,6 +186,7 @@ export function NoteEditor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saveIndicator, setSaveIndicator] = useState<"idle" | "saving" | "saved">("idle");
 
+  const containerRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const refInputRef = useRef<HTMLInputElement>(null);
   const activeKey = activeDraft?.key ?? "";
@@ -291,6 +293,26 @@ export function NoteEditor({
 
   const isEditorOpen = Boolean(activeDraft);
 
+  const handleFullscreenEscape = useCallback(() => {
+    if (confirmDelete) {
+      setConfirmDelete(false);
+      return;
+    }
+    if (refPickerOpen) {
+      setRefPickerOpen(false);
+      return;
+    }
+    if (templatePickerOpen) {
+      setTemplatePickerOpen(false);
+      return;
+    }
+    useStudyStore.getState().closeActiveDraft();
+  }, [confirmDelete, refPickerOpen, templatePickerOpen]);
+
+  useFocusTrap(containerRef, presentation === "fullscreen" && isEditorOpen, {
+    onEscape: handleFullscreenEscape,
+  });
+
   useEffect(() => {
     if (!isEditorOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -305,7 +327,7 @@ export function NoteEditor({
         onStatusMessage?.({ ok: true, text: "Note saved." });
         return;
       }
-      if (event.key === "Escape") {
+      if (presentation !== "fullscreen" && event.key === "Escape") {
         if (confirmDelete) {
           event.stopPropagation();
           event.stopImmediatePropagation();
@@ -323,11 +345,6 @@ export function NoteEditor({
           event.stopImmediatePropagation();
           setTemplatePickerOpen(false);
           return;
-        }
-        if (presentation === "fullscreen") {
-          event.stopPropagation();
-          event.stopImmediatePropagation();
-          useStudyStore.getState().closeActiveDraft();
         }
       }
     };
@@ -453,46 +470,51 @@ export function NoteEditor({
 
   return (
     <section
+      ref={containerRef}
       data-note-editor="true"
-      aria-label={activeDraft.mode === "new" ? "New note editor" : "Edit note editor"}
+      role={presentation === "fullscreen" ? "dialog" : undefined}
+      aria-modal={presentation === "fullscreen" ? "true" : undefined}
+      aria-labelledby="note-editor-title"
+      tabIndex={presentation === "fullscreen" ? -1 : undefined}
       className={containerClass}
     >
       {presentation === "fullscreen" ? (
         <div aria-hidden="true" className="shrink-0 bg-chrome pt-[env(safe-area-inset-top)]" />
       ) : null}
 
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-chrome/70 px-3 py-2">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-chrome/70 px-4 py-2">
         <button
           type="button"
           data-note-back="true"
           aria-label="Back to notes"
           onClick={() => closeActiveDraft()}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-fg hover:bg-inset"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-fg hover:bg-inset desk:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           <span>Back</span>
         </button>
 
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-xs font-semibold text-fg-soft">
+          <h2 id="note-editor-title" className="truncate font-serif text-base font-semibold text-fg">
             {activeDraft.mode === "new" ? "New Note" : "Edit Note"}
-          </span>
+          </h2>
           <span
             role="status"
+            aria-live="polite"
             data-note-save-status="true"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-xs leading-none font-medium ${
               showSavedCheck
                 ? "border-accent/35 bg-highlight/60 text-accent"
                 : "border-border bg-surface text-fg-muted"
             }`}
           >
-            {showSavedCheck ? <Check className="size-3" aria-hidden="true" /> : null}
+            {showSavedCheck ? <Check className="size-4" aria-hidden="true" /> : null}
             <span>{statusText}</span>
           </span>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-3">
         <div>
           <label className="sr-only" htmlFor="study-note-title">
             Note title
@@ -505,7 +527,7 @@ export function NoteEditor({
             value={activeDraft.title}
             onChange={(event) => updateActiveDraft({ title: event.target.value })}
             placeholder={titlePlaceholder}
-            className="w-full rounded-lg border border-border bg-inset px-3 py-2 font-serif text-base font-semibold text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+            className="min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 font-serif text-base font-semibold text-fg placeholder:text-fg-muted focus:border-accent desk:min-h-10"
           />
         </div>
 
@@ -516,19 +538,19 @@ export function NoteEditor({
                 data-note-ref-chip="true"
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-inset/70 px-3 py-2 text-xs"
               >
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <ReferenceIcon kind={activeDraft.ref.kind} />
                   <span className="truncate font-medium text-fg">
                     {formatStudyNoteReference(activeDraft.ref)}
                   </span>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-2">
                   {onNavigateReference ? (
                     <button
                       type="button"
                       data-note-ref-open="true"
                       onClick={() => handleOpenRef(activeDraft.ref!)}
-                      className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-accent hover:bg-inset"
+                      className="min-h-11 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
                     >
                       Open
                     </button>
@@ -539,9 +561,9 @@ export function NoteEditor({
                       type="button"
                       data-note-ref-timeline="true"
                       onClick={() => handleOpenTimeline(activeDraft.ref!)}
-                      className="inline-flex items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent/15"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 desk:min-h-9"
                     >
-                      <Compass className="size-3" aria-hidden="true" />
+                      <Compass className="size-4" aria-hidden="true" />
                       <span>Timeline</span>
                     </button>
                   ) : null}
@@ -550,9 +572,9 @@ export function NoteEditor({
                     data-note-ref-clear="true"
                     aria-label="Remove linked reference"
                     onClick={() => updateActiveDraft({ ref: null })}
-                    className="inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
+                    className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
                   >
-                    <X className="size-3.5" aria-hidden="true" />
+                    <X className="size-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -563,9 +585,9 @@ export function NoteEditor({
                   data-note-ref-toggle="true"
                   aria-expanded={refPickerOpen}
                   onClick={() => setRefPickerOpen((prev) => !prev)}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-inset/60 px-2.5 py-1 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-inset/60 px-3 py-2 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
                 >
-                  <Link2 className="size-3.5 text-accent" aria-hidden="true" />
+                  <Link2 className="size-4 text-accent" aria-hidden="true" />
                   <span>Link verse, chapter, or timeline spot (optional)</span>
                 </button>
               </div>
@@ -574,25 +596,25 @@ export function NoteEditor({
             {refPickerOpen ? (
               <div
                 data-note-ref-picker="true"
-                className="space-y-2.5 rounded-lg border border-border bg-inset/70 p-2.5"
+                className="space-y-3 rounded-lg border border-border bg-inset/70 p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                  <span className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     Optional context reference
                   </span>
                   <button
                     type="button"
                     aria-label="Close reference picker"
                     onClick={() => setRefPickerOpen(false)}
-                    className="inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
+                    className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
                   >
-                    <X className="size-3.5" aria-hidden="true" />
+                    <X className="size-4" aria-hidden="true" />
                   </button>
                 </div>
 
                 <div className="relative">
                   <Search
-                    className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-fg-muted"
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
                     aria-hidden="true"
                   />
                   <input
@@ -602,16 +624,16 @@ export function NoteEditor({
                     onChange={(event) => setRefQuery(event.target.value)}
                     placeholder="e.g. Genesis 1:1, John 3:16-18, Abraham, Surah 12…"
                     aria-label="Search verse, surah, timeline entry, or year"
-                    className="w-full rounded-md border border-border bg-surface py-1.5 pr-7 pl-8 text-sm text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+                    className="min-h-11 w-full rounded-lg border border-border bg-surface py-2 pr-11 pl-10 text-base text-fg placeholder:text-fg-muted focus:border-accent desk:min-h-10 desk:pr-9 desk:text-sm"
                   />
                   {refQuery ? (
                     <button
                       type="button"
                       aria-label="Clear reference search"
                       onClick={() => setRefQuery("")}
-                      className="absolute top-1 right-1 inline-flex size-6 items-center justify-center text-fg-muted hover:text-fg"
+                      className="absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:text-fg desk:size-9"
                     >
-                      <X className="size-3.5" aria-hidden="true" />
+                      <X className="size-4" aria-hidden="true" />
                     </button>
                   ) : null}
                 </div>
@@ -622,7 +644,7 @@ export function NoteEditor({
                       No passage, timeline spot, or year matches that.
                     </p>
                   ) : (
-                    <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-md border border-border bg-surface">
+                    <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-surface">
                       {refMatches.map((match) => (
                         <li key={match.id}>
                           <button
@@ -632,14 +654,14 @@ export function NoteEditor({
                               setRefPickerOpen(false);
                               setRefQuery("");
                             }}
-                            className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-inset"
+                            className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-inset desk:min-h-9"
                           >
                             <ReferenceIcon kind={match.ref.kind} />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-xs font-semibold text-fg">
                                 {match.label}
                               </span>
-                              <span className="block truncate text-[11px] text-fg-muted">
+                              <span className="block truncate text-xs text-fg-muted">
                                 {match.detail}
                               </span>
                             </span>
@@ -649,9 +671,9 @@ export function NoteEditor({
                     </ul>
                   )
                 ) : quickRefs.length > 0 ? (
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] text-fg-muted">Current study context:</p>
-                    <div className="flex flex-wrap gap-1.5">
+                  <div className="space-y-2">
+                    <p className="text-xs text-fg-muted">Current study context:</p>
+                    <div className="flex flex-wrap gap-2">
                       {quickRefs.map((item) => (
                         <button
                           key={refIdentityKey(item.ref)}
@@ -660,7 +682,7 @@ export function NoteEditor({
                             updateActiveDraft({ ref: item.ref });
                             setRefPickerOpen(false);
                           }}
-                          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-fg hover:bg-subtle/70"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-fg hover:bg-subtle/70 desk:min-h-9"
                         >
                           <ReferenceIcon kind={item.ref.kind} />
                           <span>{item.label}</span>
@@ -677,18 +699,18 @@ export function NoteEditor({
             data-note-anchor-chip="true"
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-inset/70 px-3 py-2 text-xs"
           >
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-2">
               <ReferenceIcon kind={anchorRef.kind} />
               <span className="truncate font-medium text-fg">
                 {target ? formatStudyTargetTitle(target) : formatStudyNoteReference(anchorRef)}
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               {onNavigateReference ? (
                 <button
                   type="button"
                   onClick={() => handleOpenRef(anchorRef)}
-                  className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-accent hover:bg-inset"
+                  className="min-h-11 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
                 >
                   Open
                 </button>
@@ -697,9 +719,9 @@ export function NoteEditor({
                 <button
                   type="button"
                   onClick={() => handleOpenTimeline(anchorRef)}
-                  className="inline-flex items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent/15"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 desk:min-h-9"
                 >
-                  <Compass className="size-3" aria-hidden="true" />
+                  <Compass className="size-4" aria-hidden="true" />
                   <span>Timeline</span>
                 </button>
               ) : null}
@@ -711,13 +733,13 @@ export function NoteEditor({
           activeDraft.text.trim().length === 0 ? (
             <div
               data-note-templates="true"
-              className="rounded-lg border border-border bg-inset/60 p-2.5"
+              className="rounded-lg border border-border bg-inset/60 p-3"
             >
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
-                <Sparkles className="size-3 text-accent" aria-hidden="true" />
+              <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                <Sparkles className="size-4 text-accent" aria-hidden="true" />
                 <span>Study templates (optional)</span>
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {STUDY_NOTE_TEMPLATES.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -725,7 +747,7 @@ export function NoteEditor({
                     data-note-template={tpl.id}
                     title={tpl.description}
                     onClick={() => applyTemplate(tpl)}
-                    className="inline-flex min-h-8 items-center rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg transition-colors hover:border-accent hover:bg-highlight/60"
+                    className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-fg transition-colors hover:border-accent hover:bg-highlight/60 desk:min-h-9"
                   >
                     {tpl.shortLabel}
                   </button>
@@ -739,30 +761,30 @@ export function NoteEditor({
                 data-note-template-toggle="true"
                 aria-expanded={templatePickerOpen}
                 onClick={() => setTemplatePickerOpen((prev) => !prev)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-inset/60 px-2.5 py-1 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-inset/60 px-3 py-2 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
               >
-                <Sparkles className="size-3.5 text-accent" aria-hidden="true" />
+                <Sparkles className="size-4 text-accent" aria-hidden="true" />
                 <span>Insert template</span>
               </button>
               {templatePickerOpen ? (
                 <div
                   data-note-template-picker="true"
-                  className="rounded-lg border border-border bg-inset/70 p-2.5"
+                  className="rounded-lg border border-border bg-inset/70 p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                    <span className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
                       Append outline to note
                     </span>
                     <button
                       type="button"
                       aria-label="Close template picker"
                       onClick={() => setTemplatePickerOpen(false)}
-                      className="inline-flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg"
+                      className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
                     >
-                      <X className="size-3.5" aria-hidden="true" />
+                      <X className="size-4" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-2">
                     {STUDY_NOTE_TEMPLATES.map((tpl) => (
                       <button
                         key={tpl.id}
@@ -770,7 +792,7 @@ export function NoteEditor({
                         data-note-template-append={tpl.id}
                         title={tpl.description}
                         onClick={() => applyTemplate(tpl)}
-                        className="inline-flex min-h-8 items-center rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg transition-colors hover:border-accent hover:bg-highlight/60"
+                        className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-fg transition-colors hover:border-accent hover:bg-highlight/60 desk:min-h-9"
                       >
                         {tpl.shortLabel}
                       </button>
@@ -782,7 +804,7 @@ export function NoteEditor({
           )
         ) : null}
 
-        <div className="flex flex-col">
+        <div className="flex flex-1 flex-col">
           <label className="sr-only" htmlFor="study-note-body">
             Note body
           </label>
@@ -794,20 +816,20 @@ export function NoteEditor({
             onChange={(event) => updateActiveDraft({ text: event.target.value })}
             rows={presentation === "fullscreen" ? 8 : 7}
             placeholder="Write your study note…"
-            className="min-h-36 w-full flex-1 resize-y scroll-mb-24 rounded-lg border border-border bg-inset p-3 text-base leading-relaxed text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none desk:min-h-48"
+            className="min-h-36 w-full flex-1 resize-y scroll-mb-24 rounded-lg border border-border bg-inset p-3 text-base leading-relaxed text-fg placeholder:text-fg-muted focus:border-accent desk:min-h-48"
           />
         </div>
       </div>
 
-      <footer className="shrink-0 border-t border-border bg-chrome/80 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+      <footer className="shrink-0 border-t border-border bg-chrome/80 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {confirmDelete ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-fg">Delete this note?</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="min-h-10 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset"
+                className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
               >
                 Cancel
               </button>
@@ -815,7 +837,7 @@ export function NoteEditor({
                 type="button"
                 data-note-delete-confirm="true"
                 onClick={handleConfirmDelete}
-                className="min-h-10 rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90"
+                className="min-h-11 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90 desk:min-h-9"
               >
                 Confirm delete
               </button>
@@ -829,9 +851,9 @@ export function NoteEditor({
                   type="button"
                   data-note-delete="true"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
                 >
-                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <Trash2 className="size-4" aria-hidden="true" />
                   <span>Delete</span>
                 </button>
               ) : null}
@@ -841,7 +863,7 @@ export function NoteEditor({
                 type="button"
                 data-note-discard="true"
                 onClick={handleDiscard}
-                className="min-h-10 rounded-md border border-border bg-surface px-3 text-xs font-semibold text-fg-soft hover:bg-inset hover:text-fg"
+                className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
               >
                 Discard
               </button>
@@ -850,7 +872,7 @@ export function NoteEditor({
                 data-note-save="true"
                 disabled={!hasContent}
                 onClick={handleSaveAndClose}
-                className="min-h-10 rounded-md bg-accent-solid px-3.5 text-xs font-semibold text-on-accent hover:opacity-90 disabled:opacity-40"
+                className="min-h-11 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent hover:opacity-90 disabled:opacity-40 desk:min-h-9"
               >
                 Save
               </button>

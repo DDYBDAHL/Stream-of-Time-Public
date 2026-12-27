@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, Bookmark, Check, Compass, GitFork, Link2, Scale, StickyNote, Trash2, X } from "lucide-react";
 import { CompareCard } from "@/components/compare-card";
 import { FamilyTree } from "@/components/family-tree";
@@ -12,9 +12,11 @@ import { parseRef, formatRefLabel } from "@/lib/refs";
 import { useStream } from "@/lib/store";
 import { recordKey } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
+import { useRovingGroup } from "@/lib/use-roving-group";
 import { formatAnnoMundi, formatSpan, formatYear, yearsBetween } from "@/lib/years";
 
 type DetailTab = "biblical" | "quran";
+const DETAIL_TABS: readonly DetailTab[] = ["biblical", "quran"];
 
 export interface DetailPanelProps {
   onOpenBible?: () => void;
@@ -45,19 +47,19 @@ function RecordNoteEditor({
   return (
     <section
       data-record-note="true"
-      className="mb-3 rounded-lg border border-border bg-inset/70 p-2.5 text-fg"
+      className="mb-3 rounded-lg border border-border bg-inset/70 p-3 text-fg"
       aria-label="Personal note"
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-accent uppercase">
-          <StickyNote className="size-3.5" aria-hidden="true" />
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-accent uppercase">
+          <StickyNote className="size-4" aria-hidden="true" />
           <span>My Note</span>
         </h3>
         {!savedText ? (
           <button
             type="button"
             onClick={onClose}
-            className="text-xs text-fg-muted hover:text-fg"
+            className="min-h-11 px-2 text-xs text-fg-muted hover:text-fg desk:min-h-9"
           >
             Hide
           </button>
@@ -69,7 +71,7 @@ function RecordNoteEditor({
         onChange={(event) => setDraft(event.target.value)}
         placeholder="Write a personal note for this timeline entry…"
         aria-label="Personal note for this timeline entry"
-        className="w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+        className="w-full rounded-md border border-border bg-surface px-3 py-2 text-base text-fg placeholder:text-fg-muted focus:border-accent desk:text-sm"
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <div>
@@ -77,9 +79,9 @@ function RecordNoteEditor({
             <button
               type="button"
               onClick={onDelete}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg-soft hover:text-fg"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-3 py-1 text-xs text-fg-soft hover:text-fg desk:min-h-9 desk:px-2"
             >
-              <Trash2 className="size-3.5" aria-hidden="true" />
+              <Trash2 className="size-4" aria-hidden="true" />
               <span>Delete</span>
             </button>
           ) : null}
@@ -88,7 +90,7 @@ function RecordNoteEditor({
           type="button"
           disabled={!trimmed || !isDirty}
           onClick={() => onSave(trimmed)}
-          className="inline-flex min-h-8 items-center rounded-md bg-fg px-2.5 py-1 text-xs font-medium text-fg-inverse hover:opacity-90 disabled:opacity-40"
+          className="inline-flex min-h-11 items-center rounded-md bg-fg px-3 py-1 text-xs font-medium text-fg-inverse hover:opacity-90 disabled:opacity-40 desk:min-h-9"
         >
           {savedText ? (isDirty ? "Update note" : "Saved") : "Save note"}
         </button>
@@ -197,13 +199,6 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
     else setMobilePane("bible");
   };
 
-  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      setTab(activeTab === "biblical" ? "quran" : "biblical");
-    }
-  };
-
   const handleViewOnTimeline = () => {
     if (mode === "bible") setMode("split");
     selectRecord(record.id, { pan: true, keepPassage: true });
@@ -216,7 +211,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
         className="flex h-full max-h-[92dvh] flex-col border-t border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:max-h-none desk:border-t-0 desk:border-l desk:shadow-none"
         aria-labelledby="detail-title"
       >
-        <header className="flex items-start gap-2.5 border-b border-border px-3.5 py-2.5 desk:gap-3 desk:px-4 desk:py-3">
+        <header className="flex items-start gap-3 border-b border-border px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold tracking-wide text-accent uppercase">Named only</p>
             <h2 id="detail-title" className="font-serif text-xl leading-tight text-balance desk:text-2xl">
@@ -228,12 +223,16 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                 type="button"
                 data-detail-view-timeline="true"
                 onClick={handleViewOnTimeline}
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-1 text-xs font-medium text-accent hover:bg-accent/15"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 desk:min-h-9"
               >
-                <Compass className="size-3.5 shrink-0" aria-hidden="true" />
+                <Compass className="size-4 shrink-0" aria-hidden="true" />
                 <span>View on Timeline</span>
               </button>
-              <button type="button" className="text-sm text-accent underline" onClick={clearKinFocus}>
+              <button
+                type="button"
+                className="min-h-11 px-2 text-sm text-accent underline desk:min-h-9"
+                onClick={clearKinFocus}
+              >
                 Back to {record.name}
               </button>
             </div>
@@ -247,14 +246,12 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
             <X className="size-4" aria-hidden="true" />
           </button>
         </header>
-        {activeQuran ? (
-          <PerspectiveTabs activeTab={activeTab} onSelect={setTab} onKeyDown={onTabKeyDown} />
-        ) : null}
+        {activeQuran ? <PerspectiveTabs activeTab={activeTab} onSelect={setTab} /> : null}
         <div
           role={activeQuran ? "tabpanel" : undefined}
           id={activeQuran ? `detail-tabpanel-${activeTab}` : undefined}
           aria-labelledby={activeQuran ? `detail-tab-${activeTab}` : undefined}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-2.5 desk:px-4 desk:py-3"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
         >
           {activeTab === "quran" && activeQuran ? (
             <QuranParallelView
@@ -273,7 +270,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                     <li key={ref}>
                       <button
                         type="button"
-                        className="rounded-md border border-border bg-inset px-3 py-2 text-sm text-accent underline hover:bg-subtle/70"
+                        className="inline-flex min-h-11 items-center rounded-md border border-border bg-inset px-3 py-2 text-sm text-accent underline hover:bg-subtle/70 desk:min-h-9"
                         onClick={() => openRef(ref, true)}
                       >
                         {formatRefLabel(ref)}
@@ -308,16 +305,16 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
       className="flex h-full max-h-[92dvh] flex-col border-t border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:max-h-none desk:border-t-0 desk:border-l desk:shadow-none"
       aria-labelledby="detail-title"
     >
-      <header className="flex items-start gap-2.5 border-b border-border px-3.5 py-2.5 desk:gap-3 desk:px-4 desk:py-3">
+      <header className="flex items-start gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs font-semibold tracking-wide text-accent uppercase">{typeLabel(record)}</p>
             {record.scope === "world" ? (
-              <span className="rounded-full border border-border bg-inset px-2 py-0.5 text-[10px] font-semibold tracking-wide text-fg-soft uppercase">
+              <span className="rounded-full border border-border bg-inset px-2 py-1 text-xs font-semibold tracking-wide text-fg-soft uppercase">
                 World history
               </span>
             ) : record.scope === "folklore" ? (
-              <span className="rounded-full border border-dashed border-accent/60 bg-highlight/60 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent uppercase">
+              <span className="rounded-full border border-dashed border-accent/60 bg-highlight/60 px-2 py-1 text-xs font-semibold tracking-wide text-accent uppercase">
                 Myth &amp; folklore
               </span>
             ) : null}
@@ -342,14 +339,14 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
             {" · "}
             {record.band}
           </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-nowrap gap-2 overflow-x-auto pb-1 desk:flex-wrap desk:overflow-visible desk:pb-0">
             <button
               type="button"
               data-detail-view-timeline="true"
               onClick={handleViewOnTimeline}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-1 text-xs font-medium text-accent hover:bg-accent/15"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-accent hover:bg-accent/15 desk:min-h-9"
             >
-              <Compass className="size-3.5 shrink-0" aria-hidden="true" />
+              <Compass className="size-4 shrink-0" aria-hidden="true" />
               <span>View on Timeline</span>
             </button>
             <button
@@ -361,13 +358,13 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                 else if (compareRecord) clearCompare();
                 else startPickingCompare();
               }}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
                 pickingCompare || compareRecord
-                  ? "border-[var(--compare-accent)] bg-inset text-[var(--compare-accent)]"
+                  ? "border-compare bg-inset text-compare"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
               }`}
             >
-              <Scale className="size-3.5 shrink-0" aria-hidden="true" />
+              <Scale className="size-4 shrink-0" aria-hidden="true" />
               <span>
                 {pickingCompare
                   ? "Picking…"
@@ -381,13 +378,13 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               data-detail-arcs-toggle="true"
               aria-pressed={showArcs}
               onClick={toggleShowArcs}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
                 showArcs
                   ? "border-accent bg-highlight text-accent"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
               }`}
             >
-              <GitFork className="size-3.5 shrink-0" aria-hidden="true" />
+              <GitFork className="size-4 shrink-0" aria-hidden="true" />
               <span>{showArcs ? "Hide links" : "Show links"}</span>
             </button>
             <button
@@ -395,14 +392,14 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               data-detail-bookmark="true"
               aria-pressed={studyBookmarked}
               onClick={() => toggleBookmark(recordRecKey)}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
                 studyBookmarked
                   ? "border-accent bg-highlight text-accent"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
               }`}
             >
               <Bookmark
-                className={`size-3.5 shrink-0 ${studyBookmarked ? "fill-current" : ""}`}
+                className={`size-4 shrink-0 ${studyBookmarked ? "fill-current" : ""}`}
                 aria-hidden="true"
               />
               <span>{studyBookmarked ? "Saved" : "Save"}</span>
@@ -419,13 +416,13 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                   setNoteOpenForId((prev) => (prev === record.id ? "" : record.id));
                 }
               }}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
                 hasSavedNote || noteOpenForId === record.id
                   ? "border-accent bg-highlight text-accent"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
               }`}
             >
-              <StickyNote className="size-3.5 shrink-0" aria-hidden="true" />
+              <StickyNote className="size-4 shrink-0" aria-hidden="true" />
               <span>{hasSavedNote ? "Note" : "Add note"}</span>
             </button>
             <button
@@ -449,15 +446,18 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                   ? `Copy link comparing ${record.name} & ${compareRecord.name}`
                   : `Copy link to ${record.name}`
               }
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-inset/60 px-2 py-1 text-xs font-medium text-fg transition-colors hover:bg-inset"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-border bg-inset/60 px-3 py-1 text-xs font-medium whitespace-nowrap text-fg transition-colors hover:bg-inset desk:min-h-9"
             >
               {linkCopied ? (
-                <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                <Check className="size-4 shrink-0 text-accent" aria-hidden="true" />
               ) : (
-                <Link2 className="size-3.5 shrink-0" aria-hidden="true" />
+                <Link2 className="size-4 shrink-0" aria-hidden="true" />
               )}
               <span>{linkCopied ? "Copied" : "Share"}</span>
             </button>
+            <span className="sr-only" aria-live="polite">
+              {linkCopied ? `Link to ${record.name} copied.` : ""}
+            </span>
           </div>
         </div>
         <button
@@ -469,14 +469,12 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
           <X className="size-4" aria-hidden="true" />
         </button>
       </header>
-      {activeQuran ? (
-        <PerspectiveTabs activeTab={activeTab} onSelect={setTab} onKeyDown={onTabKeyDown} />
-      ) : null}
+      {activeQuran ? <PerspectiveTabs activeTab={activeTab} onSelect={setTab} /> : null}
       <div
         role={activeQuran ? "tabpanel" : undefined}
         id={activeQuran ? `detail-tabpanel-${activeTab}` : undefined}
         aria-labelledby={activeQuran ? `detail-tab-${activeTab}` : undefined}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-2.5 desk:px-4 desk:py-3"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         {activeTab === "quran" && activeQuran ? (
           <QuranParallelView
@@ -521,7 +519,11 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                       {marker.ref ? (
                         <>
                           {" "}
-                          <button type="button" className="text-accent underline" onClick={() => openRef(marker.ref!)}>
+                          <button
+                            type="button"
+                            className="inline-flex min-h-11 items-center text-accent underline desk:min-h-9"
+                            onClick={() => openRef(marker.ref!)}
+                          >
                             {formatRefLabel(marker.ref)}
                           </button>
                         </>
@@ -545,11 +547,11 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                         <li key={ref}>
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-inset px-2.5 py-1.5 text-sm hover:bg-subtle/70"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-inset px-3 py-2 text-sm hover:bg-subtle/70 desk:min-h-9"
                             onClick={() => openQuranRef(ref)}
                             title={badge ? `Open Surah ${badge.surahName} ${badge.citation}` : `Open ${ref}`}
                           >
-                            <BookOpen className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                            <BookOpen className="size-4 shrink-0 text-accent" aria-hidden="true" />
                             <span className="font-semibold text-accent underline">
                               {badge ? badge.citation : ref}
                             </span>
@@ -570,7 +572,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                     <li key={ref}>
                       <button
                         type="button"
-                        className="rounded-md border border-border bg-inset px-3 py-2 text-sm text-accent underline hover:bg-subtle/70"
+                        className="inline-flex min-h-11 items-center rounded-md border border-border bg-inset px-3 py-2 text-sm text-accent underline hover:bg-subtle/70 desk:min-h-9"
                         onClick={() => openRef(ref)}
                       >
                         {formatRefLabel(ref)}
@@ -582,7 +584,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               {record.refs.length > 0 ? (
                 <button
                   type="button"
-                  className="mt-3 rounded-md bg-accent-solid px-3 py-2 text-sm font-semibold text-on-accent desk:hidden"
+                  className="mt-3 min-h-11 rounded-md bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent desk:hidden"
                   onClick={goToBible}
                 >
                   Read this passage
@@ -600,7 +602,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                       <li key={id}>
                         <button
                           type="button"
-                          className="rounded-md border border-border bg-inset/50 px-3 py-2 text-sm text-fg hover:bg-inset"
+                          className="inline-flex min-h-11 items-center rounded-md border border-border bg-inset/50 px-3 py-2 text-sm text-fg hover:bg-inset desk:min-h-9"
                           onClick={() => selectRecord(id)}
                         >
                           {related.name}
@@ -621,11 +623,13 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                     <li key={person.id}>
                       <button
                         type="button"
-                        className="text-left text-sm text-fg underline"
+                        className="inline-flex min-h-11 items-center text-left text-sm text-fg underline desk:min-h-9"
                         onClick={() => selectRecord(person.id, { keepPassage: true })}
                       >
-                        {person.name}
-                        <span className="text-fg-muted"> · {formatSpan(person.startYear, person.endYear)}</span>
+                        <span>
+                          {person.name}
+                          <span className="text-fg-muted"> · {formatSpan(person.startYear, person.endYear)}</span>
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -645,18 +649,16 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
 function PerspectiveTabs({
   activeTab,
   onSelect,
-  onKeyDown,
 }: {
   activeTab: DetailTab;
   onSelect: (tab: DetailTab) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }) {
+  const tabs = useRovingGroup(DETAIL_TABS, activeTab, onSelect);
   return (
     <div
       role="tablist"
       aria-label="Perspective"
       className="flex shrink-0 border-b border-border bg-surface px-2"
-      onKeyDown={onKeyDown}
     >
       <button
         type="button"
@@ -664,8 +666,8 @@ function PerspectiveTabs({
         id="detail-tab-biblical"
         aria-selected={activeTab === "biblical"}
         aria-controls="detail-tabpanel-biblical"
-        tabIndex={activeTab === "biblical" ? 0 : -1}
-        className={`min-h-10 flex-1 border-b-2 px-2 text-sm whitespace-nowrap transition-colors ${
+        {...tabs.getItemProps("biblical", 0)}
+        className={`min-h-11 flex-1 border-b-2 px-2 text-sm whitespace-nowrap transition-colors desk:min-h-10 ${
           activeTab === "biblical"
             ? "border-accent font-semibold text-fg"
             : "border-transparent text-fg-muted hover:text-fg"
@@ -680,8 +682,8 @@ function PerspectiveTabs({
         id="detail-tab-quran"
         aria-selected={activeTab === "quran"}
         aria-controls="detail-tabpanel-quran"
-        tabIndex={activeTab === "quran" ? 0 : -1}
-        className={`min-h-10 flex-1 border-b-2 px-2 text-sm whitespace-nowrap transition-colors ${
+        {...tabs.getItemProps("quran", 1)}
+        className={`min-h-11 flex-1 border-b-2 px-2 text-sm whitespace-nowrap transition-colors desk:min-h-10 ${
           activeTab === "quran"
             ? "border-accent font-semibold text-fg"
             : "border-transparent text-fg-muted hover:text-fg"
@@ -709,12 +711,12 @@ function QuranParallelView({
 }) {
   return (
     <div className="space-y-4 pb-6">
-      <section className="rounded-md border border-border bg-inset/60 px-3 py-2.5">
-        <p className="text-[11px] font-semibold tracking-wide text-accent uppercase">Quranic Name</p>
+      <section className="rounded-md border border-border bg-inset/60 px-3 py-3">
+        <p className="text-xs font-semibold tracking-wide text-accent uppercase">Quranic Name</p>
         <div className="mt-1 flex items-baseline justify-between gap-3">
           <h3 className="font-serif text-xl leading-tight text-fg">{quran.quranicName}</h3>
           {quran.arabicName ? (
-            <span dir="rtl" lang="ar" className="font-serif text-xl text-accent">
+            <span dir="rtl" lang="ar" className="font-arabic text-xl text-accent">
               {quran.arabicName}
             </span>
           ) : null}
@@ -730,11 +732,11 @@ function QuranParallelView({
               <li key={ref}>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-inset px-2.5 py-1.5 text-sm hover:bg-subtle/70"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-inset px-3 py-2 text-sm hover:bg-subtle/70 desk:min-h-9"
                   onClick={() => onOpenQuranRef(ref)}
                   title={badge ? `Open Surah ${badge.surahName} ${badge.citation}` : `Open ${ref}`}
                 >
-                  <BookOpen className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                  <BookOpen className="size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span className="font-semibold text-accent underline">
                     {badge ? badge.citation : ref}
                   </span>
@@ -756,7 +758,7 @@ function QuranParallelView({
 
       <section>
         <h3 className="font-serif text-lg">Shared Teachings</h3>
-        <ul className="mt-1.5 list-disc space-y-2 pl-4 text-sm leading-relaxed text-pretty text-fg-soft marker:text-accent">
+        <ul className="mt-2 list-disc space-y-2 pl-4 text-sm leading-relaxed text-pretty text-fg-soft marker:text-accent">
           {quran.sharedTeachings.map((item, index) => (
             <li key={index}>{item}</li>
           ))}
@@ -765,7 +767,7 @@ function QuranParallelView({
 
       <section className="rounded-md border border-border bg-inset/50 p-3">
         <h3 className="font-serif text-lg">Key Distinctions</h3>
-        <ul className="mt-1.5 list-disc space-y-2 pl-4 text-sm leading-relaxed text-pretty text-fg-soft marker:text-accent">
+        <ul className="mt-2 list-disc space-y-2 pl-4 text-sm leading-relaxed text-pretty text-fg-soft marker:text-accent">
           {quran.distinctions.map((item, index) => (
             <li key={index}>{item}</li>
           ))}
@@ -773,7 +775,11 @@ function QuranParallelView({
       </section>
 
       <div className="border-t border-border pt-3">
-        <button type="button" className="text-sm text-accent underline" onClick={onOpenQuranRecord}>
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center text-sm text-accent underline desk:min-h-9"
+          onClick={onOpenQuranRecord}
+        >
           Quran, AD 610–632
         </button>
       </div>
@@ -806,7 +812,7 @@ function AtThisTime({ record, onOpen }: { record: TimelineRecord; onOpen: (id: s
               <li key={item.id}>
                 <button
                   type="button"
-                  className="rounded-md border border-border bg-inset/50 px-3 py-2 text-left text-sm text-fg hover:bg-inset"
+                  className="inline-flex min-h-11 items-center rounded-md border border-border bg-inset/50 px-3 py-2 text-left text-sm text-fg hover:bg-inset desk:min-h-9"
                   onClick={() => onOpen(item.id)}
                 >
                   {item.name}

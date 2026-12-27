@@ -77,7 +77,7 @@ export function PassageStudyDock({
   timelineTitle,
   onCompare,
   compareLabel = "Compare 3",
-  compareTitle = "Compare all 3 Bible translations",
+  compareTitle = "Compare Bible translations",
   onClose,
   onClear,
 }: PassageStudyDockProps) {
@@ -114,6 +114,7 @@ export function PassageStudyDock({
   const [draft, setDraft] = useState(note?.text ?? "");
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noteInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     setDraft(note?.text ?? "");
@@ -124,6 +125,26 @@ export function PassageStudyDock({
   useEffect(() => {
     setCopied(false);
   }, [label]);
+
+  useEffect(() => {
+    if (noteOpen) {
+      window.requestAnimationFrame(() => noteInputRef.current?.focus());
+    }
+  }, [noteOpen]);
+
+  useEffect(() => {
+    if (!noteOpen && !highlightPickerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setNoteOpen(false);
+        setHighlightPickerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [noteOpen, highlightPickerOpen]);
 
   useEffect(() => {
     return () => {
@@ -148,24 +169,30 @@ export function PassageStudyDock({
 
   return (
     <div
+      role="region"
+      aria-label="Passage study actions"
       data-study-dock="true"
       data-study-dock-mode={isMulti ? "range" : "single"}
-      className="@container z-20 shrink-0 border-t border-border bg-chrome px-3 py-2 text-fg shadow-[0_-4px_14px_rgba(0,0,0,0.06)]"
+      className="@container z-20 shrink-0 border-t border-border bg-chrome px-3 py-2 text-fg shadow-[var(--shadow-dock)]"
     >
+      <span className="sr-only" aria-live="polite">
+        {copied ? "Copied passage to clipboard." : ""}
+      </span>
+
       {isMulti ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 data-dock-range-label="true"
-                className="truncate rounded-md bg-surface px-2 py-0.5 font-serif text-xs font-semibold text-fg ring-1 ring-border"
+                className="truncate rounded-md bg-surface px-2 py-1 font-serif text-xs font-semibold text-fg ring-1 ring-border"
               >
                 {label}
               </span>
-              <span className="shrink-0 rounded-full bg-inset px-2 py-0.5 text-[11px] font-medium text-fg-soft ring-1 ring-border/70">
+              <span className="shrink-0 rounded-full bg-inset px-2 py-1 text-xs leading-none font-medium text-fg-soft ring-1 ring-border tabular-nums">
                 {keys.length} {unitLabel}s
               </span>
-              <span className="hidden truncate text-[11px] text-fg-muted @[30rem]:inline">
+              <span className="hidden truncate text-xs text-fg-muted @[30rem]:inline">
                 Tap {unitLabel}s to refine
               </span>
             </div>
@@ -174,29 +201,29 @@ export function PassageStudyDock({
               type="button"
               data-dock-clear="true"
               onClick={onClear ?? onClose}
-              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
             >
-              <X className="size-3.5" aria-hidden="true" />
+              <X className="size-4" aria-hidden="true" />
               <span>Clear</span>
             </button>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             {getCopyText ? (
               <button
                 type="button"
                 data-dock-copy-range="true"
                 onClick={() => void handleCopy()}
-                className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
                   copied
                     ? "border-accent bg-highlight text-accent"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
                 {copied ? (
-                  <Check className="size-3.5" aria-hidden="true" />
+                  <Check className="size-4" aria-hidden="true" />
                 ) : (
-                  <Copy className="size-3.5" aria-hidden="true" />
+                  <Copy className="size-4" aria-hidden="true" />
                 )}
                 <span>{copied ? "Copied" : "Copy Passage"}</span>
               </button>
@@ -210,18 +237,18 @@ export function PassageStudyDock({
                 setNoteOpen(false);
                 setHighlightPickerOpen((prev) => !prev);
               }}
-              className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
                 highlightPickerOpen || anyHighlighted
                   ? "border-accent bg-highlight text-fg"
                   : "border-border bg-surface text-fg hover:bg-inset"
               }`}
             >
-              <Highlighter className="size-3.5" aria-hidden="true" />
+              <Highlighter className="size-4" aria-hidden="true" />
               <span>Highlight Range</span>
               {sharedColor ? (
                 <span
                   aria-hidden="true"
-                  className="size-2.5 rounded-full border"
+                  className="size-3 rounded-full border"
                   style={{
                     backgroundColor: `var(--hl-${sharedColor}-bg)`,
                     borderColor: `var(--hl-${sharedColor}-border)`,
@@ -239,26 +266,27 @@ export function PassageStudyDock({
                 setDraft(note?.text ?? "");
                 setNoteOpen((prev) => !prev);
               }}
-              className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
                 noteOpen || note
                   ? "border-accent bg-highlight text-fg"
                   : "border-border bg-surface text-fg hover:bg-inset"
               }`}
             >
-              <StickyNote className="size-3.5" aria-hidden="true" />
+              <StickyNote className="size-4" aria-hidden="true" />
               <span>{note ? "Edit Note" : "Add Note"}</span>
-              {note ? <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" /> : null}
+              {note ? <span className="size-2 rounded-full bg-accent" aria-hidden="true" /> : null}
             </button>
 
             {onViewOnTimeline ? (
               <button
                 type="button"
                 data-dock-view-timeline-range="true"
+                aria-label={timelineTitle ?? timelineLabel}
                 onClick={onViewOnTimeline}
                 title={timelineTitle ?? timelineLabel}
-                className="inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-accent/35 bg-accent/10 px-2.5 text-xs font-medium text-accent hover:bg-accent/15"
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70 desk:min-h-9"
               >
-                <Compass className="size-3.5" aria-hidden="true" />
+                <Compass className="size-4" aria-hidden="true" />
                 <span>{timelineLabel}</span>
               </button>
             ) : null}
@@ -268,9 +296,9 @@ export function PassageStudyDock({
                 type="button"
                 data-dock-compare-range="true"
                 onClick={onCompare}
-                className="inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-accent hover:bg-inset"
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
               >
-                <Columns2 className="size-3.5" aria-hidden="true" />
+                <Columns2 className="size-4" aria-hidden="true" />
                 <span>Compare Range</span>
               </button>
             ) : null}
@@ -279,7 +307,7 @@ export function PassageStudyDock({
           {highlightPickerOpen ? (
             <div
               data-dock-highlight-picker="true"
-              className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-2"
+              className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2"
               role="group"
               aria-label="Highlight passage color"
             >
@@ -292,7 +320,7 @@ export function PassageStudyDock({
                     data-range-highlight-swatch={swatch.id}
                     aria-pressed={active}
                     onClick={() => setHighlights(keys, active ? null : swatch.id)}
-                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
                       active
                         ? "border-accent bg-surface text-fg ring-1 ring-accent"
                         : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
@@ -314,7 +342,7 @@ export function PassageStudyDock({
                 <button
                   type="button"
                   onClick={() => setHighlights(keys, null)}
-                  className="ml-auto min-h-8 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                  className="ml-auto min-h-11 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
                 >
                   Clear highlights
                 </button>
@@ -326,10 +354,10 @@ export function PassageStudyDock({
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate rounded-md bg-surface px-2 py-0.5 font-serif text-xs font-semibold text-fg ring-1 ring-border">
+              <span className="truncate rounded-md bg-surface px-2 py-1 font-serif text-xs font-semibold text-fg ring-1 ring-border">
                 {label}
               </span>
-              <div className="flex items-center gap-1.5" role="group" aria-label="Highlight color">
+              <div className="flex items-center" role="group" aria-label="Highlight color">
                 {HIGHLIGHT_COLORS.map((swatch) => {
                   const active = highlight?.color === swatch.id;
                   return (
@@ -341,22 +369,27 @@ export function PassageStudyDock({
                       aria-label={`${active ? "Clear" : "Apply"} ${swatch.label} highlight`}
                       title={`${swatch.label} highlight`}
                       onClick={() => setHighlight(studyKey, active ? null : swatch.id)}
-                      style={{
-                        backgroundColor: `var(--hl-${swatch.id}-bg)`,
-                        borderColor: `var(--hl-${swatch.id}-border)`,
-                      }}
-                      className={`size-6 rounded-full border-2 transition-transform ${
-                        active
-                          ? "scale-110 ring-2 ring-fg ring-offset-1 ring-offset-chrome"
-                          : "hover:scale-105"
-                      }`}
-                    />
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-inset desk:size-9"
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          backgroundColor: `var(--hl-${swatch.id}-bg)`,
+                          borderColor: `var(--hl-${swatch.id}-border)`,
+                        }}
+                        className={`size-6 rounded-full border-2 transition-transform ${
+                          active
+                            ? "scale-110 ring-2 ring-fg ring-offset-1 ring-offset-chrome"
+                            : ""
+                        }`}
+                      />
+                    </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 data-dock-bookmark="true"
@@ -364,14 +397,14 @@ export function PassageStudyDock({
                 aria-label={bookmark ? "Remove bookmark" : "Bookmark passage"}
                 title={bookmark ? "Remove bookmark" : "Bookmark passage"}
                 onClick={() => toggleBookmark(studyKey)}
-                className={`inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors desk:min-h-9 desk:min-w-9 ${
                   bookmark
                     ? "border-accent bg-highlight text-accent"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
                 <Bookmark
-                  className={`size-3.5 ${bookmark ? "fill-current" : ""}`}
+                  className={`size-4 ${bookmark ? "fill-current" : ""}`}
                   aria-hidden="true"
                 />
                 <span className="hidden @[26rem]:inline">{bookmark ? "Saved" : "Save"}</span>
@@ -387,16 +420,16 @@ export function PassageStudyDock({
                   setDraft(note?.text ?? "");
                   setNoteOpen((prev) => !prev);
                 }}
-                className={`relative inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors ${
+                className={`relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors desk:min-h-9 desk:min-w-9 ${
                   noteOpen || note
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
-                <StickyNote className="size-3.5" aria-hidden="true" />
+                <StickyNote className="size-4" aria-hidden="true" />
                 <span className="hidden @[26rem]:inline">{note ? "Note" : "Add note"}</span>
                 {note ? (
-                  <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                  <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
                 ) : null}
               </button>
 
@@ -407,16 +440,16 @@ export function PassageStudyDock({
                   aria-label={copied ? "Copied verse" : "Copy verse"}
                   title="Copy verse with citation"
                   onClick={() => void handleCopy()}
-                  className={`inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors desk:min-h-9 desk:min-w-9 ${
                     copied
                       ? "border-accent bg-highlight text-accent"
                       : "border-border bg-surface text-fg hover:bg-inset"
                   }`}
                 >
                   {copied ? (
-                    <Check className="size-3.5" aria-hidden="true" />
+                    <Check className="size-4" aria-hidden="true" />
                   ) : (
-                    <Copy className="size-3.5" aria-hidden="true" />
+                    <Copy className="size-4" aria-hidden="true" />
                   )}
                   <span className="hidden @[28rem]:inline">{copied ? "Copied" : "Copy"}</span>
                 </button>
@@ -433,13 +466,13 @@ export function PassageStudyDock({
                       : `Select a multi-${unitLabel} range`
                   }
                   onClick={onToggleRangeMode}
-                  className={`inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
                     rangeMode
                       ? "border-accent bg-fg text-fg-inverse"
                       : "border-border bg-surface text-fg hover:bg-inset"
                   }`}
                 >
-                  <TextSelect className="size-3.5" aria-hidden="true" />
+                  <TextSelect className="size-4" aria-hidden="true" />
                   <span>Select Range</span>
                 </button>
               ) : null}
@@ -448,11 +481,12 @@ export function PassageStudyDock({
                 <button
                   type="button"
                   data-dock-view-timeline="true"
+                  aria-label={timelineTitle ?? timelineLabel}
                   onClick={onViewOnTimeline}
                   title={timelineTitle ?? timelineLabel}
-                  className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-accent/35 bg-accent/10 px-2 text-xs font-medium text-accent hover:bg-accent/15"
+                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-accent/40 bg-highlight/40 px-2 text-xs font-medium text-accent hover:bg-highlight/70 desk:min-h-9 desk:min-w-9"
                 >
-                  <Compass className="size-3.5" aria-hidden="true" />
+                  <Compass className="size-4" aria-hidden="true" />
                   <span className="hidden @[28rem]:inline">{timelineLabel}</span>
                 </button>
               ) : null}
@@ -463,9 +497,9 @@ export function PassageStudyDock({
                   data-dock-compare="true"
                   onClick={onCompare}
                   title={compareTitle}
-                  className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-2 text-xs font-medium text-accent hover:bg-inset"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
                 >
-                  <Columns2 className="size-3.5" aria-hidden="true" />
+                  <Columns2 className="size-4" aria-hidden="true" />
                   <span>{compareLabel}</span>
                 </button>
               ) : null}
@@ -474,7 +508,7 @@ export function PassageStudyDock({
                 type="button"
                 aria-label="Close verse actions"
                 onClick={onClose}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -484,15 +518,13 @@ export function PassageStudyDock({
           {rangeMode && onToggleRangeMode ? (
             <div
               data-dock-range-hint="true"
-              className="mt-1.5 flex items-center justify-between gap-2 rounded-md border border-accent/35 bg-highlight/60 px-2.5 py-1.5 text-xs text-fg"
+              className="mt-2 flex items-center justify-between gap-2 rounded-md border border-accent/40 bg-highlight/60 px-3 py-2 text-xs text-fg"
             >
-              <span>
-                Range mode: tap another {unitLabel} to select a passage
-              </span>
+              <span>Range mode: tap another {unitLabel} to select a passage</span>
               <button
                 type="button"
                 onClick={onToggleRangeMode}
-                className="shrink-0 font-semibold text-accent hover:underline"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-md px-3 font-semibold text-accent hover:bg-surface/60 desk:min-h-8"
               >
                 Cancel
               </button>
@@ -503,7 +535,7 @@ export function PassageStudyDock({
 
       {noteOpen ? (
         <form
-          className="mt-2 space-y-2 border-t border-border/70 pt-2"
+          className="mt-2 space-y-2 border-t border-border pt-2"
           onSubmit={(event) => {
             event.preventDefault();
             if (isMulti) {
@@ -520,17 +552,18 @@ export function PassageStudyDock({
             Margin note for {label}
           </label>
           {isMulti ? (
-            <p className="text-[11px] text-fg-muted">
+            <p className="text-xs leading-4 text-fg-muted">
               Attached to {anchorLabel ?? label} · tagged [{label}]
             </p>
           ) : null}
           <textarea
+            ref={noteInputRef}
             id={`note-${studyKey}`}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             rows={2}
             placeholder={`Write a study note for ${label}…`}
-            className="w-full resize-y rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-fg placeholder:text-fg-muted"
+            className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
           />
           <div className="flex items-center justify-between gap-2">
             {note ? (
@@ -541,25 +574,25 @@ export function PassageStudyDock({
                   setDraft("");
                   setNoteOpen(false);
                 }}
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
               >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                Delete
+                <Trash2 className="size-4" aria-hidden="true" />
+                <span>Delete</span>
               </button>
             ) : (
               <span />
             )}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setNoteOpen(false)}
-                className="min-h-8 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-fg hover:bg-inset"
+                className="min-h-11 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-8 rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent"
+                className="min-h-11 rounded-md bg-accent-solid px-4 text-xs font-semibold text-on-accent desk:min-h-9"
               >
                 Save note
               </button>

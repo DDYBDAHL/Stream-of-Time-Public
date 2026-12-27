@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { BANDS } from "@/data/bands";
 import { RECORDS } from "@/data/timeline";
@@ -10,6 +11,7 @@ import {
   isWorldHistoryRecord,
   type RecordCategory,
 } from "@/lib/timeline-filters";
+import { useRovingGroup } from "@/lib/use-roving-group";
 
 const CATEGORY_LABELS: Record<RecordCategory, string> = {
   people: "People",
@@ -17,6 +19,9 @@ const CATEGORY_LABELS: Record<RecordCategory, string> = {
   events: "Events",
   books: "Books",
 };
+
+const LENS_OPTIONS = ["all", "quran"] as const;
+const SCOPE_OPTIONS = ["world", "biblical"] as const;
 
 const QURAN_PARALLEL_COUNT = RECORDS.filter(isQuranParallelRecord).length;
 const WORLD_HISTORY_COUNT = RECORDS.filter(isWorldHistoryRecord).length;
@@ -32,57 +37,103 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
   const setShowFolklore = useStream((state) => state.setShowFolklore);
   const resetFilters = useStream((state) => state.resetFilters);
 
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    popoverRef.current?.focus({ preventScroll: true });
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (popoverRef.current?.contains(target)) return;
+      if (target.closest("[data-filters-toggle]")) return;
+      onCloseRef.current();
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onCloseRef.current();
+    };
+
+    document.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  const lensGroup = useRovingGroup(LENS_OPTIONS, filters.lens, (next) => setMapLens(next));
+  const scopeValue = filters.showWorldHistory ? "world" : "biblical";
+  const scopeGroup = useRovingGroup(SCOPE_OPTIONS, scopeValue, (next) =>
+    setShowWorldHistory(next === "world"),
+  );
+
   const visibleBandsCount = BANDS.length - filters.hiddenBands.length;
   const active = hasActiveFilters(filters);
 
   return (
     <div
+      ref={popoverRef}
+      id="timeline-filters-popover"
       role="dialog"
-      aria-label="Map filters and lenses"
+      aria-labelledby="filters-popover-title"
+      tabIndex={-1}
       data-timeline-popover="true"
       data-filters-popover="true"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
-      className="absolute right-2 bottom-full left-2 z-40 mb-2 flex max-h-[min(26rem,62dvh)] flex-col overflow-hidden rounded-xl border border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:right-3 desk:left-auto desk:w-80"
+      className="absolute right-2 bottom-full left-2 z-40 mb-2 flex max-h-[min(28rem,64dvh)] flex-col overflow-hidden rounded-xl border border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:right-3 desk:left-auto desk:w-88"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border bg-chrome/60 px-3 py-2">
-        <h3 className="font-serif text-base font-semibold leading-tight">Filters &amp; Lenses</h3>
+        <h3 id="filters-popover-title" className="font-serif text-base font-semibold leading-tight">
+          Filters &amp; Lenses
+        </h3>
         <div className="flex items-center gap-1">
           <button
             type="button"
             disabled={!active}
             onClick={resetFilters}
-            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg hover:bg-inset disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset disabled:opacity-40 desk:min-h-9 desk:px-2"
           >
-            <RotateCcw className="size-3" aria-hidden="true" />
+            <RotateCcw className="size-4" aria-hidden="true" />
             Reset
           </button>
           <button
             type="button"
             aria-label="Close filters"
             onClick={onClose}
-            className="inline-flex size-8 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg"
+            className="inline-flex size-11 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 touch-pan-y space-y-3.5 overflow-y-auto overscroll-contain p-3">
+      <div className="min-h-0 flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain p-3">
         <section>
-          <p className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">Lens</p>
+          <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">Lens</h4>
           <div
             role="radiogroup"
             aria-label="Map lens"
-            className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg border border-border bg-inset p-1"
+            className="mt-2 grid grid-cols-1 gap-1 rounded-lg border border-border bg-inset p-1 medium:grid-cols-2"
           >
             <button
               type="button"
               role="radio"
               aria-checked={filters.lens === "all"}
               onClick={() => setMapLens("all")}
-              className={`min-h-9 rounded-md px-2 text-xs font-medium transition-colors ${
+              {...lensGroup.getItemProps("all", 0)}
+              className={`min-h-11 rounded-md px-3 text-xs font-medium transition-colors desk:min-h-9 desk:px-2 ${
                 filters.lens === "all"
                   ? "bg-fg text-fg-inverse"
                   : "text-fg-soft hover:bg-surface/60 hover:text-fg"
@@ -95,7 +146,8 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
               role="radio"
               aria-checked={filters.lens === "quran"}
               onClick={() => setMapLens("quran")}
-              className={`min-h-9 rounded-md px-2 text-xs font-medium transition-colors ${
+              {...lensGroup.getItemProps("quran", 1)}
+              className={`min-h-11 rounded-md px-3 text-xs font-medium transition-colors desk:min-h-9 desk:px-2 ${
                 filters.lens === "quran"
                   ? "bg-accent-solid text-on-accent"
                   : "text-fg-soft hover:bg-surface/60 hover:text-fg"
@@ -105,28 +157,29 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
             </button>
           </div>
           {filters.lens === "quran" ? (
-            <p className="mt-1.5 text-[11px] leading-snug text-fg-muted">
+            <p className="mt-2 text-xs leading-snug text-fg-muted">
               Highlights shared Biblical &amp; Quranic figures and promotes them out of clusters.
             </p>
           ) : null}
         </section>
 
         <section>
-          <p className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+          <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
             History Scope
-          </p>
+          </h4>
           <div
             role="radiogroup"
             aria-label="History scope"
             data-history-scope-group="true"
-            className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg border border-border bg-inset p-1"
+            className="mt-2 grid grid-cols-1 gap-1 rounded-lg border border-border bg-inset p-1 medium:grid-cols-2"
           >
             <button
               type="button"
               role="radio"
               aria-checked={filters.showWorldHistory}
               onClick={() => setShowWorldHistory(true)}
-              className={`min-h-9 rounded-md px-2 text-xs font-medium transition-colors ${
+              {...scopeGroup.getItemProps("world", 0)}
+              className={`min-h-11 rounded-md px-3 text-xs font-medium transition-colors desk:min-h-9 desk:px-2 ${
                 filters.showWorldHistory
                   ? "bg-fg text-fg-inverse"
                   : "text-fg-soft hover:bg-surface/60 hover:text-fg"
@@ -139,7 +192,8 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
               role="radio"
               aria-checked={!filters.showWorldHistory}
               onClick={() => setShowWorldHistory(false)}
-              className={`min-h-9 rounded-md px-2 text-xs font-medium transition-colors ${
+              {...scopeGroup.getItemProps("biblical", 1)}
+              className={`min-h-11 rounded-md px-3 text-xs font-medium transition-colors desk:min-h-9 desk:px-2 ${
                 !filters.showWorldHistory
                   ? "bg-accent-solid text-on-accent"
                   : "text-fg-soft hover:bg-surface/60 hover:text-fg"
@@ -154,7 +208,7 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
             disabled={!filters.showWorldHistory}
             aria-pressed={filters.showWorldHistory && filters.showFolklore}
             onClick={() => setShowFolklore(!filters.showFolklore)}
-            className={`mt-2 flex min-h-9 w-full items-center justify-between rounded-md border border-dashed px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`mt-2 flex min-h-11 w-full items-center justify-between rounded-md border border-dashed px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 desk:min-h-9 ${
               filters.showWorldHistory && filters.showFolklore
                 ? "border-accent/60 bg-highlight text-fg"
                 : "border-border bg-inset/60 text-fg-muted hover:bg-inset hover:text-fg"
@@ -169,25 +223,25 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
             />
           </button>
           {!filters.showWorldHistory ? (
-            <p className="mt-1.5 text-[11px] leading-snug text-fg-muted">
+            <p className="mt-2 text-xs leading-snug text-fg-muted">
               Hides broader non-biblical world history and folklore to keep focus on the biblical spine.
             </p>
           ) : !filters.showFolklore ? (
-            <p className="mt-1.5 text-[11px] leading-snug text-fg-muted">
+            <p className="mt-2 text-xs leading-snug text-fg-muted">
               Hides ancient epics, myths, and folk stories while keeping dated world history visible.
             </p>
           ) : (
-            <p className="mt-1.5 text-[11px] leading-snug text-fg-muted">
+            <p className="mt-2 text-xs leading-snug text-fg-muted">
               Dashed italic entries mark literary epics and folklore separately from dated history.
             </p>
           )}
         </section>
 
         <section>
-          <p className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+          <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
             Show types
-          </p>
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+          </h4>
+          <div className="mt-2 grid grid-cols-2 gap-2">
             {ALL_CATEGORIES.map((category) => {
               const checked = filters.categories[category];
               return (
@@ -196,7 +250,7 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
                   type="button"
                   aria-pressed={checked}
                   onClick={() => toggleCategory(category)}
-                  className={`flex min-h-9 items-center justify-between rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                  className={`flex min-h-11 items-center justify-between rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
                     checked
                       ? "border-accent/60 bg-highlight text-fg"
                       : "border-border bg-inset/60 text-fg-muted hover:bg-inset hover:text-fg"
@@ -214,14 +268,14 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
         </section>
 
         <section>
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
               Swimlanes ({visibleBandsCount}/{BANDS.length})
-            </p>
+            </h4>
             {filters.hiddenBands.length > 0 ? (
               <button
                 type="button"
-                className="text-[11px] font-medium text-accent underline"
+                className="min-h-11 px-2 text-xs font-medium text-accent underline desk:min-h-9"
                 onClick={() => {
                   const visible = BANDS.find((b) => !filters.hiddenBands.includes(b.id));
                   if (visible && visibleBandsCount === 1) {
@@ -237,17 +291,17 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
               </button>
             ) : null}
           </div>
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+          <div className="mt-2 grid grid-cols-1 gap-2 medium:grid-cols-2">
             {BANDS.map((band) => {
               const visible = !filters.hiddenBands.includes(band.id);
               const isSoloed = visible && visibleBandsCount === 1;
               return (
                 <div
                   key={band.id}
-                  className={`flex min-h-9 items-center rounded-md border transition-colors ${
+                  className={`flex min-h-11 items-center rounded-md border transition-colors desk:min-h-9 ${
                     visible
                       ? "border-border bg-inset/60 text-fg"
-                      : "border-border/60 bg-surface text-fg-muted opacity-65"
+                      : "border-border bg-surface text-fg-soft"
                   }`}
                 >
                   <button
@@ -255,7 +309,7 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
                     aria-pressed={visible}
                     disabled={visible && visibleBandsCount <= 1}
                     onClick={() => toggleBand(band.id)}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-left text-xs disabled:cursor-not-allowed"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left text-xs disabled:cursor-not-allowed desk:min-h-9"
                     title={visible ? `Hide ${band.label}` : `Show ${band.label}`}
                   >
                     <span
@@ -270,10 +324,10 @@ export function TimelineFiltersPopover({ onClose }: { onClose: () => void }) {
                   <button
                     type="button"
                     onClick={() => soloBand(band.id)}
-                    className={`mr-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                    className={`mr-1 min-h-10 shrink-0 rounded px-3 text-xs font-semibold transition-colors desk:min-h-8 desk:px-2 ${
                       isSoloed
                         ? "bg-fg text-fg-inverse"
-                        : "text-fg-muted hover:bg-surface hover:text-fg"
+                        : "text-fg-soft hover:bg-surface hover:text-fg"
                     }`}
                     aria-label={isSoloed ? `Show all bands` : `Solo ${band.label}`}
                   >

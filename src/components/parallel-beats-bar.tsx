@@ -66,7 +66,7 @@ export function DetailParallelBeats({
       aria-label="Parallel Story Beats"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 font-serif text-lg text-fg">
+        <h3 className="flex items-center gap-2 font-serif text-lg text-fg">
           <Sparkles className="size-4 shrink-0 text-accent" aria-hidden="true" />
           <span>Parallel Story Beats</span>
         </h3>
@@ -77,11 +77,11 @@ export function DetailParallelBeats({
             aria-label="Previous parallel story beat"
             disabled={activeIndex <= 0}
             onClick={() => stepTo(activeIndex - 1)}
-            className="inline-flex size-7 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
+            className="inline-flex size-11 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40 desk:size-9"
           >
-            <ChevronLeft className="size-3.5" aria-hidden="true" />
+            <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
-          <span className="min-w-9 text-center text-xs font-semibold text-fg-muted">
+          <span className="min-w-9 text-center text-xs font-semibold text-fg-muted tabular-nums">
             {activeIndex + 1}/{beats.length}
           </span>
           <button
@@ -90,14 +90,14 @@ export function DetailParallelBeats({
             aria-label="Next parallel story beat"
             disabled={activeIndex >= beats.length - 1}
             onClick={() => stepTo(activeIndex + 1)}
-            className="inline-flex size-7 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
+            className="inline-flex size-11 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40 desk:size-9"
           >
-            <ChevronRight className="size-3.5" aria-hidden="true" />
+            <ChevronRight className="size-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <ul className="mt-2 space-y-1.5">
+      <ul className="mt-2 space-y-2">
         {beats.map((beat, idx) => {
           const active = idx === activeIndex;
           return (
@@ -107,16 +107,16 @@ export function DetailParallelBeats({
                 data-detail-beat-item={idx}
                 aria-current={active ? "step" : undefined}
                 onClick={() => stepTo(idx)}
-                className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                className={`flex min-h-11 w-full flex-col gap-1 rounded-md border px-3 py-2 text-left text-xs transition-colors desk:min-h-9 ${
                   active
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
                 }`}
               >
-                <span className="min-w-0 flex-1 font-medium text-fg">
+                <span className="font-medium text-fg">
                   {idx + 1}. {beat.label}
                 </span>
-                <span className="shrink-0 font-mono text-[11px] font-semibold text-accent">
+                <span className="font-mono text-xs font-semibold text-accent">
                   {formatBeatDualRefs(beat)}
                 </span>
               </button>
@@ -125,24 +125,27 @@ export function DetailParallelBeats({
         })}
       </ul>
 
-      <div className="mt-2.5 rounded-md border border-border/80 bg-surface px-2.5 py-2 text-xs leading-relaxed text-fg-soft">
+      <div
+        aria-live="polite"
+        className="mt-3 rounded-md border border-border/80 bg-surface px-3 py-2 text-xs leading-relaxed text-fg-soft"
+      >
         <p>{activeBeat.note}</p>
         {dualButtons ? (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => onOpenBeat(activeBeat, "bible")}
-              className="inline-flex items-center gap-1 rounded border border-border bg-inset px-2 py-1 text-[11px] font-semibold text-accent hover:bg-subtle/70"
+              className="inline-flex min-h-11 items-center gap-2 rounded border border-border bg-inset px-3 py-1 text-xs font-semibold text-accent hover:bg-subtle/70 desk:min-h-9"
             >
-              <BookOpen className="size-3" aria-hidden="true" />
+              <BookOpen className="size-4" aria-hidden="true" />
               <span>Open {formatRefLabel(activeBeat.bibleRef)}</span>
             </button>
             <button
               type="button"
               onClick={() => onOpenBeat(activeBeat, "quran")}
-              className="inline-flex items-center gap-1 rounded border border-border bg-inset px-2 py-1 text-[11px] font-semibold text-accent hover:bg-subtle/70"
+              className="inline-flex min-h-11 items-center gap-2 rounded border border-border bg-inset px-3 py-1 text-xs font-semibold text-accent hover:bg-subtle/70 desk:min-h-9"
             >
-              <BookOpen className="size-3" aria-hidden="true" />
+              <BookOpen className="size-4" aria-hidden="true" />
               <span>
                 Open {formatQuranBadge(activeBeat.quranRef)?.citation ?? activeBeat.quranRef}
               </span>
@@ -208,11 +211,11 @@ export function SplitParallelBeatsBar() {
   return (
     <div
       data-split-beats-bar="true"
-      className="z-20 shrink-0 border-b border-border bg-chrome/80 px-3 py-1.5 text-fg"
+      className="z-20 shrink-0 border-b border-border bg-chrome/80 px-3 py-2 text-fg"
     >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold tracking-wide text-accent uppercase">
-          <Sparkles className="size-3.5" aria-hidden="true" />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1 text-xs font-semibold tracking-wide text-accent uppercase">
+          <Sparkles className="size-4" aria-hidden="true" />
           <span className="hidden @[34rem]:inline">Beats</span>
         </span>
         <label className="sr-only" htmlFor="split-beats-story">
@@ -223,7 +226,7 @@ export function SplitParallelBeatsBar() {
           data-split-beats-story="true"
           value={story.id}
           onChange={(event) => jumpToBeat(event.target.value, 0)}
-          className="min-h-8 rounded-md border border-border bg-surface px-2 text-xs font-semibold text-fg"
+          className="min-h-9 min-w-0 max-w-full rounded-md border border-border bg-surface px-2 text-xs font-semibold text-fg"
         >
           {PARALLEL_BEAT_STORIES.map((item) => (
             <option key={item.id} value={item.id}>
@@ -239,9 +242,9 @@ export function SplitParallelBeatsBar() {
             aria-label="Previous parallel scene"
             disabled={isBeatActive && activeBeatIndex <= 0}
             onClick={() => jumpToBeat(story.id, isBeatActive ? activeBeatIndex - 1 : 0)}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
           >
-            <ChevronLeft className="size-3.5" aria-hidden="true" />
+            <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
           <label className="sr-only" htmlFor="split-beats-scene">
             Parallel story scene
@@ -251,7 +254,7 @@ export function SplitParallelBeatsBar() {
             data-split-beats-scene="true"
             value={activeBeatIndex}
             onChange={(event) => jumpToBeat(story.id, Number(event.target.value))}
-            className="min-h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+            className="min-h-9 min-w-0 max-w-full flex-1 rounded-md border border-border bg-surface px-2 text-xs text-fg"
           >
             {story.beats.map((beat, idx) => (
               <option key={`${beat.bibleRef}-${beat.quranRef}`} value={idx}>
@@ -267,13 +270,15 @@ export function SplitParallelBeatsBar() {
             onClick={() =>
               jumpToBeat(story.id, isBeatActive ? activeBeatIndex + 1 : 0)
             }
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
           >
-            <ChevronRight className="size-3.5" aria-hidden="true" />
+            <ChevronRight className="size-4" aria-hidden="true" />
           </button>
         </div>
       </div>
-      <p className="mt-1 line-clamp-1 text-[11px] text-fg-soft">{activeBeat.note}</p>
+      <p className="mt-1 line-clamp-1 text-xs text-fg-soft" title={activeBeat.note}>
+        {activeBeat.note}
+      </p>
     </div>
   );
 }

@@ -45,7 +45,7 @@ describe("reader typography prefs and persistence backwards compatibility", () =
     assert.equal(cls.fontClass, "font-sans");
     assert.match(cls.sizeClass, /text-xl/);
     assert.equal(cls.leadingClass, "leading-snug");
-    assert.equal(cls.listSpacingClass, "space-y-1.5");
+    assert.equal(cls.listSpacingClass, "space-y-2");
   });
 
   it("reads legacy prefs without reader fields and rejects duplicate compare translation", (t) => {

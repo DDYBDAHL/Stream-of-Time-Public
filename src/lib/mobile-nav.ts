@@ -10,6 +10,32 @@ export const CUSTOMIZABLE_MOBILE_TABS: readonly CustomizableMobileTab[] = [
 
 export const DEFAULT_MOBILE_NAV_TABS: readonly CustomizableMobileTab[] = ["quran", "ask"];
 
+export const MOBILE_PRIMARY_TABS: readonly MobileTab[] = [
+  "map",
+  "bible",
+  "quran",
+  "study",
+  "ask",
+];
+
+export const MOBILE_RAIL_TABS: readonly MobileTab[] = [
+  "map",
+  "bible",
+  "quran",
+  "study",
+  "ask",
+  "you",
+];
+
+export const MOBILE_TAB_LABELS: Record<MobileTab, string> = {
+  map: "Timeline",
+  bible: "Bible",
+  quran: "Quran",
+  study: "Study",
+  ask: "Ask",
+  you: "You",
+};
+
 export interface MobileNavPreset {
   id: string;
   label: string;

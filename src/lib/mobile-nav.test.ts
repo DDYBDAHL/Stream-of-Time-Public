@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_MOBILE_NAV_TABS,
   MOBILE_NAV_PRESETS,
+  MOBILE_PRIMARY_TABS,
+  MOBILE_RAIL_TABS,
+  MOBILE_TAB_LABELS,
   buildMobileBottomTabs,
   hiddenMobileTabs,
   sameMobileNavTabs,
@@ -11,6 +14,18 @@ import {
 import { sanitizeSyncedReadingPrefs } from "./prefs.ts";
 
 describe("mobile bottom nav customization", () => {
+  it("exposes all 5 core study sources in MOBILE_PRIMARY_TABS and all 6 tabs in MOBILE_RAIL_TABS", () => {
+    assert.deepEqual(MOBILE_PRIMARY_TABS, ["map", "bible", "quran", "study", "ask"]);
+    assert.equal(new Set(MOBILE_PRIMARY_TABS).size, 5);
+    assert.deepEqual(MOBILE_RAIL_TABS, ["map", "bible", "quran", "study", "ask", "you"]);
+    assert.equal(MOBILE_TAB_LABELS.map, "Timeline");
+    assert.equal(MOBILE_TAB_LABELS.bible, "Bible");
+    assert.equal(MOBILE_TAB_LABELS.quran, "Quran");
+    assert.equal(MOBILE_TAB_LABELS.study, "Study");
+    assert.equal(MOBILE_TAB_LABELS.ask, "Ask");
+    assert.equal(MOBILE_TAB_LABELS.you, "You");
+  });
+
   it("falls back to default middle tabs when input is missing or invalid", () => {
     assert.deepEqual(sanitizeMobileNavTabs(undefined), [...DEFAULT_MOBILE_NAV_TABS]);
     assert.deepEqual(sanitizeMobileNavTabs(null), ["quran", "ask"]);

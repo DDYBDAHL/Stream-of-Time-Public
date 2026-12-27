@@ -20,6 +20,7 @@ import { AuthModal } from "@/components/auth-modal";
 import { CustomTranslationsModal } from "@/components/custom-translations-modal";
 import { StudyDrawer } from "@/components/study-drawer";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { StreamCrest } from "@/components/ui/stream-crest";
 import {
   GUIDED_JOURNEYS,
   JOURNEY_CATEGORIES,
@@ -35,6 +36,7 @@ import { useScriptureCatalog } from "@/lib/scripture-store";
 import type { ScriptureCollection } from "@/lib/scripture-types";
 import { searchChart } from "@/lib/search";
 import { useStream } from "@/lib/store";
+import { useRovingGroup } from "@/lib/use-roving-group";
 import type { ViewMode } from "@/lib/prefs";
 
 function AccountButton() {
@@ -69,7 +71,7 @@ function AccountButton() {
               : "Sign in to sync study notes"
         }
         onClick={() => setOpen(true)}
-        className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+        className={`relative inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-md border px-2 text-xs font-medium transition-colors xlarge:px-3 ${
           open
             ? "border-accent bg-highlight text-accent"
             : "border-border bg-surface text-fg hover:bg-inset"
@@ -80,23 +82,20 @@ function AccountButton() {
             <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-solid font-serif text-xs font-semibold text-on-accent uppercase">
               {(user.displayName || user.username).slice(0, 1)}
             </span>
-            <span className="hidden max-w-24 truncate xl:inline">{user.displayName}</span>
+            <span className="hidden max-w-24 truncate xlarge:inline">{user.displayName}</span>
             {syncState === "synced" ? (
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-accent"
-              />
+              <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
             ) : null}
           </>
         ) : isServerError ? (
           <>
             <CloudOff className="size-4 shrink-0 text-accent" aria-hidden="true" />
-            <span className="hidden desk:inline">Sync error</span>
+            <span className="hidden xlarge:inline">Sync error</span>
           </>
         ) : (
           <>
             <User className="size-4 shrink-0" aria-hidden="true" />
-            <span className="hidden desk:inline">Sign in</span>
+            <span className="hidden xlarge:inline">Sign in</span>
           </>
         )}
       </button>
@@ -124,18 +123,18 @@ function AdminButton() {
         }
         title="Admin Console"
         onClick={() => setOpen(true)}
-        className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+        className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-md border px-2 text-xs font-medium transition-colors xlarge:px-3 ${
           open
             ? "border-accent bg-highlight text-accent"
             : "border-border bg-surface text-fg hover:bg-inset"
         }`}
       >
         <Shield className="size-4 shrink-0 text-accent" aria-hidden="true" />
-        <span className="hidden xl:inline">Admin</span>
+        <span className="hidden xlarge:inline">Admin</span>
         {pendingUserCount > 0 ? (
           <span
             data-admin-pending-count="true"
-            className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent-solid px-1.5 py-0.5 text-[11px] leading-none font-semibold text-on-accent"
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent-solid px-2 py-1 text-xs leading-none font-semibold text-on-accent tabular-nums"
           >
             {pendingUserCount}
           </span>
@@ -167,19 +166,20 @@ function StudyDrawerButton() {
         aria-label={
           itemCount > 0 ? `Study notes and bookmarks (${itemCount})` : "Study notes and bookmarks"
         }
+        title="Study notes and bookmarks"
         onClick={() => openStudyDrawer()}
-        className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
+        className={`relative inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-md border px-2 text-xs font-medium transition-colors xlarge:px-3 ${
           open
             ? "border-accent bg-highlight text-accent"
             : "border-border bg-surface text-fg hover:bg-inset"
         }`}
       >
         <Bookmark className="size-4 shrink-0" aria-hidden="true" />
-        <span className="hidden desk:inline">Study</span>
+        <span className="hidden xlarge:inline">Study</span>
         {itemCount > 0 ? (
           <span
             data-study-count="true"
-            className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] leading-none font-semibold text-fg-inverse"
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent-solid px-2 py-1 text-xs leading-none font-semibold text-on-accent tabular-nums"
           >
             {itemCount}
           </span>
@@ -208,10 +208,24 @@ const ERAS: { label: string; year: number; zoom?: number }[] = [
   { label: "1800s", year: 1800 },
 ];
 
-const MODES: { id: ViewMode; label: string; quranLabel?: string; icon: typeof Map }[] = [
-  { id: "map", label: "Map only", icon: Map },
-  { id: "split", label: "Split", icon: Columns2 },
-  { id: "bible", label: "Bible only", quranLabel: "Text only", icon: BookOpen },
+const MODES: {
+  id: ViewMode;
+  label: string;
+  shortLabel: string;
+  quranLabel?: string;
+  quranShortLabel?: string;
+  icon: typeof Map;
+}[] = [
+  { id: "map", label: "Map only", shortLabel: "Map", icon: Map },
+  { id: "split", label: "Split", shortLabel: "Split", icon: Columns2 },
+  {
+    id: "bible",
+    label: "Bible only",
+    shortLabel: "Bible",
+    quranLabel: "Text only",
+    quranShortLabel: "Text",
+    icon: BookOpen,
+  },
 ];
 
 export function TopBar() {
@@ -250,7 +264,21 @@ export function TopBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const searchWrapperRef = useRef<HTMLDivElement>(null);
   const journeysWrapperRef = useRef<HTMLDivElement>(null);
+  const journeysToggleRef = useRef<HTMLButtonElement>(null);
   const hits = useMemo(() => searchChart(search), [search]);
+
+  const modeIds = useMemo(() => MODES.map((item) => item.id), []);
+  const { getItemProps: getModeProps } = useRovingGroup(modeIds, mode, setMode);
+
+  const journeyCategoryIds = useMemo<readonly (JourneyCategory | "all")[]>(
+    () => ["all", ...JOURNEY_CATEGORIES.map((c) => c.id)],
+    [],
+  );
+  const { getItemProps: getJourneyTabProps } = useRovingGroup(
+    journeyCategoryIds,
+    journeyCategory,
+    setJourneyCategory,
+  );
 
   useEffect(() => {
     const onFocusSearch = () => inputRef.current?.focus();
@@ -269,8 +297,20 @@ export function TopBar() {
         setJourneysOpen(false);
       }
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && journeysOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        setJourneysOpen(false);
+        journeysToggleRef.current?.focus();
+      }
+    };
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
   }, [searchFocused, searchOpen, journeysOpen, setSearchOpen]);
 
   useEffect(() => {
@@ -296,25 +336,41 @@ export function TopBar() {
   return (
     <header className="z-40 border-b border-border bg-chrome">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-        <div className="mr-1 min-w-32">
-          <h1 className="font-serif text-xl leading-none text-fg">Stream of Time</h1>
-          <p className="mt-1 hidden text-xs text-fg-muted desk:block">Ussher / Hebrew-text tradition</p>
+        {/* Brand (never shrinks or overlaps Search) */}
+        <div className="flex shrink-0 items-center gap-2">
+          <StreamCrest className="size-8 shrink-0 rounded-lg border border-border" />
+          <div className="min-w-0">
+            <h1 className="font-serif text-lg leading-none font-semibold whitespace-nowrap text-fg">
+              Stream of Time
+            </h1>
+            <p className="mt-1 hidden text-xs leading-none whitespace-nowrap text-fg-muted xlarge:block">
+              Ussher / Hebrew-text tradition
+            </p>
+          </div>
         </div>
-        <div ref={searchWrapperRef} className="relative min-w-48 flex-1">
+
+        {/* Search (flex-1 grows cleanly without collapsing Brand) */}
+        <div ref={searchWrapperRef} className="relative min-w-40 flex-1">
           <label className="sr-only" htmlFor="chart-search">
             Search names, nations, dates, and events
           </label>
-          <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-fg-muted" aria-hidden="true" />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+            aria-hidden="true"
+          />
           <input
             id="chart-search"
             ref={inputRef}
             value={search}
             role="combobox"
-            aria-expanded={(searchOpen && hits.length > 0) || (searchFocused && search.trim().length < 2 && recentSpots.length > 0)}
+            aria-expanded={
+              (searchOpen && hits.length > 0) ||
+              (searchFocused && search.trim().length < 2 && recentSpots.length > 0)
+            }
             aria-controls="chart-search-list"
             aria-autocomplete="list"
             placeholder="Search names, dates, passages"
-            className="w-full rounded-md border border-border bg-surface py-2 pr-3 pl-9 text-sm text-fg placeholder:text-fg-muted"
+            className="min-h-10 w-full rounded-md border border-border bg-surface py-2 pr-3 pl-9 text-sm text-fg placeholder:text-fg-muted"
             onChange={(event) => setSearch(event.target.value)}
             onFocus={() => {
               setSearchFocused(true);
@@ -337,12 +393,18 @@ export function TopBar() {
             }}
           />
           {searchOpen && hits.length > 0 ? (
-            <ul id="chart-search-list" role="listbox" className="absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-md border border-border bg-surface shadow-[var(--shadow-popover)]">
+            <ul
+              id="chart-search-list"
+              role="listbox"
+              className="absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-md border border-border bg-surface shadow-[var(--shadow-popover)]"
+            >
               {hits.map((hit, index) => (
                 <li key={hit.id} role="option" aria-selected={index === active}>
                   <button
                     type="button"
-                    className={`block w-full px-3 py-2 text-left text-fg ${index === active ? "bg-highlight" : "hover:bg-inset"}`}
+                    className={`block min-h-11 w-full px-3 py-2 text-left text-fg ${
+                      index === active ? "bg-highlight" : "hover:bg-inset"
+                    }`}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => choose(index)}
                   >
@@ -359,22 +421,22 @@ export function TopBar() {
           ) : searchFocused && recentSpots.length > 0 ? (
             <div
               data-recent-spots="true"
-              className="absolute top-full right-0 left-0 z-50 mt-1 rounded-md border border-border bg-surface p-2.5 text-fg shadow-[var(--shadow-popover)]"
+              className="absolute top-full right-0 left-0 z-50 mt-1 rounded-md border border-border bg-surface p-3 text-fg shadow-[var(--shadow-popover)]"
             >
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase">
-                  <History className="size-3.5" aria-hidden="true" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                  <History className="size-4" aria-hidden="true" />
                   Recent spots
                 </span>
                 <button
                   type="button"
                   onClick={() => clearRecentSpots()}
-                  className="text-xs text-fg-muted hover:text-fg"
+                  className="min-h-9 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-inset hover:text-fg"
                 >
                   Clear
                 </button>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {recentSpots.map((spot) => (
                   <button
                     key={spot.id}
@@ -385,7 +447,7 @@ export function TopBar() {
                       setSearchFocused(false);
                       setSearchOpen(false);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-inset px-2.5 py-1 text-xs text-fg hover:bg-subtle/70"
+                    className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-inset px-3 py-1 text-xs text-fg hover:bg-subtle/70"
                   >
                     {spot.kind === "bible" ? (
                       <BookOpen className="size-3 shrink-0 text-accent" aria-hidden="true" />
@@ -396,7 +458,7 @@ export function TopBar() {
                     )}
                     <span className="font-medium">{spot.label}</span>
                     {spot.sublabel ? (
-                      <span className="text-[11px] text-fg-muted">· {spot.sublabel}</span>
+                      <span className="text-xs text-fg-muted">· {spot.sublabel}</span>
                     ) : null}
                   </button>
                 ))}
@@ -404,211 +466,238 @@ export function TopBar() {
             </div>
           ) : null}
         </div>
-        <label className="sr-only" htmlFor="translation">
-          Translation
-        </label>
-        <select
-          id="translation"
-          value={translation}
-          onChange={(event) => {
-            if (event.target.value === "__MANAGE__") {
-              setCustomModalCollection("bibles");
-              return;
-            }
-            setTranslation(event.target.value as TranslationId);
-          }}
-          className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
-        >
-          {bibleCatalog.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.source === "local" ? `${item.label} (Local)` : item.label}
-            </option>
-          ))}
-          <option value="__MANAGE__">+ Add / manage JSON…</option>
-        </select>
-        <label className="sr-only" htmlFor="quran-translation">
-          Quran translation
-        </label>
-        <select
-          id="quran-translation"
-          value={quranOpen ? quranTranslation : "OFF"}
-          onChange={(event) => {
-            if (event.target.value === "__MANAGE__") {
-              setCustomModalCollection("quran");
-              return;
-            }
-            setQuranTranslation(event.target.value as QuranTranslationId | "OFF");
-          }}
-          className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
-        >
-          <option value="OFF">Quran: Off</option>
-          {quranCatalog.map((item) => (
-            <option key={item.id} value={item.id}>
-              Quran: {item.source === "local" ? `${item.shortLabel} (Local)` : item.shortLabel}
-            </option>
-          ))}
-          <option value="__MANAGE__">+ Add / manage JSON…</option>
-        </select>
-        <label className="sr-only" htmlFor="era-jump">
-          Jump to an era
-        </label>
-        <select
-          id="era-jump"
-          value=""
-          onChange={(event) => {
-            if (!event.target.value) return;
-            const era = ERAS.find((item) => String(item.year) === event.target.value);
-            if (!era) return;
-            jumpToYear(era.year, era.zoom, era.label);
-          }}
-          className="min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-fg"
-        >
-          <option value="">Jump to era</option>
-          {ERAS.map((era) => (
-            <option key={era.label} value={era.year}>
-              {era.label}
-            </option>
-          ))}
-        </select>
-        <div ref={journeysWrapperRef} className="relative">
-          <button
-            type="button"
-            data-journeys-toggle="true"
-            aria-expanded={journeysOpen}
-            aria-label="Guided journeys"
-            title="Start a guided Bible study or history journey"
-            onClick={() => setJourneysOpen((open) => !open)}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
-              journeysOpen || activeJourneyId
-                ? "border-accent bg-highlight text-accent"
-                : "border-border bg-surface text-fg hover:bg-inset"
-            }`}
+
+        {/* Group 2: Translations, Eras, Journeys */}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="translation">
+            Translation
+          </label>
+          <select
+            id="translation"
+            value={translation}
+            onChange={(event) => {
+              if (event.target.value === "__MANAGE__") {
+                setCustomModalCollection("bibles");
+                return;
+              }
+              setTranslation(event.target.value as TranslationId);
+            }}
+            className="min-h-10 max-w-24 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg"
           >
-            <Compass className="size-4 shrink-0" aria-hidden="true" />
-            <span className="hidden desk:inline">Journeys</span>
-          </button>
-          {journeysOpen ? (
-            <div
-              role="menu"
+            {bibleCatalog.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.source === "local" ? `${item.label} (Local)` : item.label}
+              </option>
+            ))}
+            <option value="__MANAGE__">+ Add / manage JSON…</option>
+          </select>
+
+          <label className="sr-only" htmlFor="quran-translation">
+            Quran translation
+          </label>
+          <select
+            id="quran-translation"
+            value={quranOpen ? quranTranslation : "OFF"}
+            onChange={(event) => {
+              if (event.target.value === "__MANAGE__") {
+                setCustomModalCollection("quran");
+                return;
+              }
+              setQuranTranslation(event.target.value as QuranTranslationId | "OFF");
+            }}
+            className="min-h-10 max-w-28 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg xlarge:max-w-32"
+          >
+            <option value="OFF">Quran: Off</option>
+            {quranCatalog.map((item) => (
+              <option key={item.id} value={item.id}>
+                Quran: {item.source === "local" ? `${item.shortLabel} (Local)` : item.shortLabel}
+              </option>
+            ))}
+            <option value="__MANAGE__">+ Add / manage JSON…</option>
+          </select>
+
+          <label className="sr-only" htmlFor="era-jump">
+            Jump to an era
+          </label>
+          <select
+            id="era-jump"
+            value=""
+            onChange={(event) => {
+              if (!event.target.value) return;
+              const era = ERAS.find((item) => String(item.year) === event.target.value);
+              if (!era) return;
+              jumpToYear(era.year, era.zoom, era.label);
+            }}
+            className="min-h-10 max-w-28 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg xlarge:max-w-32"
+          >
+            <option value="">Jump to era</option>
+            {ERAS.map((era) => (
+              <option key={era.label} value={era.year}>
+                {era.label}
+              </option>
+            ))}
+          </select>
+
+          <div ref={journeysWrapperRef} className="relative">
+            <button
+              ref={journeysToggleRef}
+              type="button"
+              data-journeys-toggle="true"
+              aria-expanded={journeysOpen}
+              aria-haspopup="menu"
               aria-label="Guided journeys"
-              data-journeys-menu="true"
-              className="absolute right-0 z-50 mt-1 flex max-h-[72dvh] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)]"
+              title="Start a guided Bible study or history journey"
+              onClick={() => setJourneysOpen((open) => !open)}
+              className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-md border px-2 text-xs font-medium transition-colors xlarge:px-3 ${
+                journeysOpen || activeJourneyId
+                  ? "border-accent bg-highlight text-accent"
+                  : "border-border bg-surface text-fg hover:bg-inset"
+              }`}
             >
-              <p className="px-2 py-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
-                Guided Journeys &amp; Bible Studies
-              </p>
+              <Compass className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden xlarge:inline">Journeys</span>
+            </button>
+            {journeysOpen ? (
               <div
-                className="mt-1 flex flex-wrap gap-1 px-1.5 pb-1.5"
-                role="tablist"
-                aria-label="Journey categories"
+                role="menu"
+                aria-label="Guided journeys"
+                data-journeys-menu="true"
+                className="absolute right-0 z-50 mt-2 flex max-h-[72dvh] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface p-3 text-fg shadow-[var(--shadow-popover)]"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={journeyCategory === "all"}
-                  onClick={() => setJourneyCategory("all")}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                    journeyCategory === "all"
-                      ? "bg-fg text-fg-inverse"
-                      : "bg-inset text-fg-soft hover:text-fg"
-                  }`}
+                <p className="px-2 py-1 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                  Guided Journeys &amp; Bible Studies
+                </p>
+                <div
+                  className="mt-2 flex flex-wrap gap-2 pb-2"
+                  role="tablist"
+                  aria-label="Journey categories"
                 >
-                  All ({GUIDED_JOURNEYS.length})
-                </button>
-                {JOURNEY_CATEGORIES.map((category) => {
-                  const active = journeyCategory === category.id;
-                  const count = journeysByCategory(category.id).length;
-                  return (
-                    <button
-                      key={category.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setJourneyCategory(category.id)}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        active
-                          ? "bg-fg text-fg-inverse"
-                          : "bg-inset text-fg-soft hover:text-fg"
-                      }`}
-                    >
-                      {category.shortLabel} ({count})
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mt-1 max-h-[60dvh] space-y-1 overflow-y-auto overscroll-contain pr-0.5">
-                {journeysByCategory(journeyCategory).map((journey) => (
                   <button
-                    key={journey.id}
                     type="button"
-                    role="menuitem"
-                    data-journey-option={journey.id}
-                    onClick={() => {
-                      setJourneysOpen(false);
-                      startJourney(journey.id);
-                    }}
-                    className={`block w-full rounded-lg px-2.5 py-2 text-left transition-colors ${
-                      activeJourneyId === journey.id ? "bg-highlight" : "hover:bg-inset"
+                    role="tab"
+                    {...getJourneyTabProps("all", 0)}
+                    aria-selected={journeyCategory === "all"}
+                    onClick={() => setJourneyCategory("all")}
+                    className={`min-h-9 rounded-full px-3 text-xs font-medium transition-colors ${
+                      journeyCategory === "all"
+                        ? "bg-fg text-fg-inverse"
+                        : "bg-inset text-fg-soft hover:text-fg"
                     }`}
                   >
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="font-serif text-sm font-semibold text-fg">
-                        {journey.title}
-                      </span>
-                      <span className="shrink-0 text-[10px] font-medium text-fg-muted tabular-nums">
-                        {journey.steps.length} steps · {journey.duration}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block text-xs text-fg-soft">{journey.subtitle}</span>
+                    All ({GUIDED_JOURNEYS.length})
                   </button>
-                ))}
+                  {JOURNEY_CATEGORIES.map((category, idx) => {
+                    const activeCat = journeyCategory === category.id;
+                    const count = journeysByCategory(category.id).length;
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        role="tab"
+                        {...getJourneyTabProps(category.id, idx + 1)}
+                        aria-selected={activeCat}
+                        onClick={() => setJourneyCategory(category.id)}
+                        className={`min-h-9 rounded-full px-3 text-xs font-medium transition-colors ${
+                          activeCat
+                            ? "bg-fg text-fg-inverse"
+                            : "bg-inset text-fg-soft hover:text-fg"
+                        }`}
+                      >
+                        {category.shortLabel} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-1 max-h-[60dvh] space-y-1 overflow-y-auto overscroll-contain pr-1">
+                  {journeysByCategory(journeyCategory).map((journey) => (
+                    <button
+                      key={journey.id}
+                      type="button"
+                      role="menuitem"
+                      data-journey-option={journey.id}
+                      onClick={() => {
+                        setJourneysOpen(false);
+                        startJourney(journey.id);
+                      }}
+                      className={`block min-h-11 w-full rounded-lg px-3 py-2 text-left transition-colors ${
+                        activeJourneyId === journey.id ? "bg-highlight" : "hover:bg-inset"
+                      }`}
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="font-serif text-sm font-semibold text-fg">
+                          {journey.title}
+                        </span>
+                        <span className="shrink-0 text-xs font-medium text-fg-muted tabular-nums">
+                          {journey.steps.length} steps · {journey.duration}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-xs leading-4 text-fg-soft">
+                        {journey.subtitle}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
-        <AskToggleButton />
-        <StudyDrawerButton />
-        <ThemeSwitcher />
-        <AccountButton />
-        <AdminButton />
-        <button
-          type="button"
-          data-about-toggle="true"
-          aria-expanded={welcomeOpen}
-          aria-label="About Stream of Time"
-          title="About Stream of Time"
-          onClick={() => openWelcome()}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors ${
-            welcomeOpen
-              ? "border-accent bg-highlight text-accent"
-              : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
-          }`}
-        >
-          <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
-          <span className="hidden 2xl:inline">About</span>
-        </button>
-        <div role="radiogroup" aria-label="Layout" className="flex rounded-md border border-border bg-surface p-0.5">
-          {MODES.map((item) => {
-            const Icon = item.icon;
-            const checked = mode === item.id;
-            const text = quranOpen && item.quranLabel ? item.quranLabel : item.label;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={checked}
-                className={`inline-flex min-h-11 items-center gap-1 rounded px-2 text-sm transition-colors ${checked ? "bg-fg text-fg-inverse" : "text-fg hover:bg-inset"}`}
-                onClick={() => setMode(item.id)}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                <span className="hidden desk:inline">{text}</span>
-                <span className="sr-only desk:hidden">{text}</span>
-              </button>
-            );
-          })}
+
+        {/* Group 3: Tools, Preferences, Account, Layout */}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <AskToggleButton />
+          <StudyDrawerButton />
+          <ThemeSwitcher />
+          <AccountButton />
+          <AdminButton />
+          <button
+            type="button"
+            data-about-toggle="true"
+            aria-expanded={welcomeOpen}
+            aria-label="About Stream of Time"
+            title="About Stream of Time"
+            onClick={() => openWelcome()}
+            className={`inline-flex size-10 shrink-0 items-center justify-center rounded-md border transition-colors ${
+              welcomeOpen
+                ? "border-accent bg-highlight text-accent"
+                : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
+            }`}
+          >
+            <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
+          </button>
+          <div
+            role="radiogroup"
+            aria-label="Layout"
+            className="flex items-center rounded-md border border-border bg-surface p-1"
+          >
+            {MODES.map((item, idx) => {
+              const Icon = item.icon;
+              const checked = mode === item.id;
+              const text = quranOpen && item.quranLabel ? item.quranLabel : item.label;
+              const shortText =
+                quranOpen && item.quranShortLabel ? item.quranShortLabel : item.shortLabel;
+              return (
+                <button
+                  key={item.id}
+                  {...getModeProps(item.id, idx)}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  aria-label={text}
+                  title={text}
+                  className={`inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded px-2 text-xs font-medium transition-colors ${
+                    checked ? "bg-fg text-fg-inverse" : "text-fg hover:bg-inset"
+                  }`}
+                  onClick={() => setMode(item.id)}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden xlarge:inline">{shortText}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
+
       {customModalCollection ? (
         <CustomTranslationsModal
           initialCollection={customModalCollection}

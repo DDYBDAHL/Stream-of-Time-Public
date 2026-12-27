@@ -76,6 +76,7 @@ export function StreamApp() {
         return;
       }
       if (event.key === "Escape") {
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
         const store = useStream.getState();
         if (store.welcomeOpen) return;
         if (useStudyStore.getState().activeDraft) return;
@@ -127,7 +128,7 @@ export function StreamApp() {
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-fg">
       <a
         href="#bible-reader"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:px-3 focus:py-2 focus:text-fg"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:border focus:border-border focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-fg focus:shadow-[var(--shadow-popover)]"
       >
         {quranOpen ? "Skip to reader" : "Skip to Bible"}
       </a>

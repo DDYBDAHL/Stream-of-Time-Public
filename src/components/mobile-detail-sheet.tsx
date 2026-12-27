@@ -5,6 +5,7 @@ import {
   resolveDetailSheetDrag,
   type DetailSheetSnap,
 } from "@/lib/detail-sheet";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 interface MobileDetailSheetProps {
   variant: "android" | "web";
@@ -17,8 +18,11 @@ export function MobileDetailSheet({ variant, onClose, children }: MobileDetailSh
   const [isDragging, setIsDragging] = useState(false);
   const [dragDelta, setDragDelta] = useState(0);
 
+  const sheetRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ pointerId: number; startY: number; deltaY: number } | null>(null);
   const suppressClickUntilRef = useRef(0);
+
+  useFocusTrap(sheetRef, true, { onEscape: onClose });
 
   const { translateY, extraHeightPx } = isDragging
     ? computeSheetDragVisuals(snap, dragDelta)
@@ -96,6 +100,11 @@ export function MobileDetailSheet({ variant, onClose, children }: MobileDetailSh
   return (
     <div className={backdropClass} role="presentation" onClick={onClose}>
       <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detail-title"
+        tabIndex={-1}
         data-detail-sheet="true"
         data-detail-sheet-snap={snap}
         style={{
@@ -122,13 +131,13 @@ export function MobileDetailSheet({ variant, onClose, children }: MobileDetailSh
             if (Date.now() < suppressClickUntilRef.current) return;
             setSnap((prev) => (prev === "tall" ? "expanded" : "tall"));
           }}
-          className="flex min-h-8 w-full shrink-0 touch-none select-none items-center justify-center gap-1.5 border-b border-border/50 bg-surface px-4 py-1.5 text-fg-muted hover:bg-inset/50"
+          className="flex min-h-11 w-full shrink-0 touch-none select-none items-center justify-center gap-2 border-b border-border/50 bg-surface px-4 py-2 text-fg-muted hover:bg-inset/50"
         >
           <span className="h-1 w-10 rounded-full bg-border-strong" aria-hidden="true" />
           {snap === "expanded" ? (
-            <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
           ) : (
-            <ChevronUp className="size-3.5 shrink-0" aria-hidden="true" />
+            <ChevronUp className="size-4 shrink-0" aria-hidden="true" />
           )}
         </button>
         <div className="min-h-0 flex-1 overflow-hidden [&>article]:h-full [&>article]:max-h-full [&>article]:border-t-0 [&>article]:shadow-none">

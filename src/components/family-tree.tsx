@@ -39,7 +39,7 @@ export function FamilyTree({ focusId }: { focusId: string }) {
           const ancestorSpouses = spousesOf(member.id);
           return (
             <div key={member.id} className="flex items-stretch gap-2">
-              <div className="flex w-3 shrink-0 flex-col items-center">
+              <div className="flex w-4 shrink-0 flex-col items-center" aria-hidden="true">
                 <span className={`w-px flex-1 ${index === 0 ? "bg-transparent" : "bg-border"}`} />
                 <span className="size-2 shrink-0 rounded-full bg-accent" />
                 <span className="w-px flex-1 bg-border" />
@@ -52,24 +52,27 @@ export function FamilyTree({ focusId }: { focusId: string }) {
           );
         })}
         <div className="flex items-start gap-2">
-          <div className="flex w-3 shrink-0 flex-col items-center">
+          <div className="flex w-4 shrink-0 flex-col items-center" aria-hidden="true">
             <span className={`h-3 w-px ${ancestors.length ? "bg-border" : "bg-transparent"}`} />
-            <span className="size-2.5 shrink-0 rounded-full bg-fg" />
+            <span className="size-3 shrink-0 rounded-full bg-fg" />
             <span className={`w-px flex-1 ${children.length ? "bg-border" : "bg-transparent"}`} />
           </div>
           <div className="min-w-0 py-1">
             <KinNode member={focus} selected onOpen={selectKin} />
             {spouses.length > 0 ? (
-              <p className="mt-1 text-xs text-fg-soft">
-                Spouse <SpouseNames spouses={spouses} onOpen={selectKin} />
+              <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-soft">
+                <span>Spouse</span>
+                <SpouseNames spouses={spouses} onOpen={selectKin} />
               </p>
             ) : null}
             {focus.aside ? <p className="mt-1 text-xs leading-relaxed text-fg-muted">{focus.aside}</p> : null}
           </div>
         </div>
         {siblings.length > 0 ? (
-          <div className="mt-2 ml-5">
-            <p className="text-xs font-semibold text-fg-muted">Also of this household</p>
+          <div className="mt-2 ml-6">
+            <p className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
+              Also of this household
+            </p>
             <ul className="mt-1 space-y-1">
               {siblings.map((member) => (
                 <li key={member.id}>
@@ -101,8 +104,9 @@ function DescendantList({
   const children = childrenOf(parentId);
   if (children.length === 0 || depth > 8) return null;
   if (!full && depth > 1) return null;
+  const indentClass = depth === 0 ? "mt-1 ml-2 pl-3" : depth <= 4 ? "mt-1 ml-2 pl-3" : "mt-1 ml-1 pl-2";
   return (
-    <ul className={`space-y-2 border-l border-border pl-3 ${depth === 0 ? "mt-1 ml-1.5" : "mt-1 ml-2"}`}>
+    <ul className={`space-y-2 border-l border-border ${indentClass}`}>
       {children.map((child) => {
         const mother = child.motherId ? kinMember(child.motherId) : undefined;
         const childSpouses = spousesOf(child.id);
@@ -111,8 +115,9 @@ function DescendantList({
           <li key={child.id} className="min-w-0">
             <KinNode member={child} onOpen={onOpen} />
             {mother && mother.id !== parentId && !motherIsSpouse ? (
-              <p className="text-xs text-fg-muted">
-                Mother <KinNode member={mother} inline onOpen={onOpen} />
+              <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-muted">
+                <span>Mother</span>
+                <KinNode member={mother} inline onOpen={onOpen} />
               </p>
             ) : null}
             <SpouseLine spouses={childSpouses} onOpen={onOpen} />
@@ -127,16 +132,17 @@ function DescendantList({
 function SpouseLine({ spouses, onOpen }: { spouses: KinMember[]; onOpen: (id: string) => void }) {
   if (spouses.length === 0) return null;
   return (
-    <p className="text-xs text-fg-muted">
-      and <SpouseNames spouses={spouses} onOpen={onOpen} />
+    <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-muted">
+      <span>and</span>
+      <SpouseNames spouses={spouses} onOpen={onOpen} />
     </p>
   );
 }
 
 function SpouseNames({ spouses, onOpen }: { spouses: KinMember[]; onOpen: (id: string) => void }) {
   return spouses.map((spouse, index) => (
-    <span key={spouse.id}>
-      {index > 0 ? ", " : ""}
+    <span key={spouse.id} className="inline-flex items-center">
+      {index > 0 ? <span className="mr-1">,</span> : null}
       <KinNode member={spouse} inline onOpen={onOpen} />
     </span>
   ));
@@ -160,34 +166,33 @@ function KinNode({
       : null;
   const label = years ? `${member.name}, ${years}` : member.name;
 
-  if (!record) {
-    if (inline) {
-      return (
-        <button type="button" className="text-accent underline" onClick={() => onOpen(member.id)}>
-          {member.name}
-        </button>
-      );
-    }
+  if (inline) {
     return (
       <button
         type="button"
-        className={`max-w-full rounded-md border border-dashed px-2 py-1 text-left ${
+        aria-current={selected ? "true" : undefined}
+        className="inline-flex min-h-10 items-center rounded-full border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-8 desk:px-2"
+        onClick={() => onOpen(member.id)}
+      >
+        {member.name}
+      </button>
+    );
+  }
+
+  if (!record) {
+    return (
+      <button
+        type="button"
+        aria-current={selected ? "true" : undefined}
+        className={`inline-flex min-h-11 max-w-full flex-col justify-center rounded-md border border-dashed px-3 py-2 text-left desk:min-h-9 ${
           selected ? "border-accent bg-highlight ring-2 ring-accent" : "border-border hover:bg-inset/50"
         }`}
         onClick={() => onOpen(member.id)}
       >
         <span className="font-serif text-sm text-fg">{member.name}</span>
-        <span className="mt-0.5 block text-xs leading-relaxed text-fg-muted">
+        <span className="mt-1 block text-xs leading-relaxed text-fg-muted">
           {member.uncharted ?? "Named in the text. No lifespan is on this chart."}
         </span>
-      </button>
-    );
-  }
-
-  if (inline) {
-    return (
-      <button type="button" className="text-accent underline" onClick={() => onOpen(member.id)}>
-        {member.name}
       </button>
     );
   }
@@ -195,7 +200,8 @@ function KinNode({
   return (
     <button
       type="button"
-      className={`max-w-full rounded-md border px-2 py-1 text-left ${
+      aria-current={selected ? "true" : undefined}
+      className={`inline-flex min-h-11 max-w-full items-center rounded-md border px-3 py-1 text-left desk:min-h-9 ${
         selected ? "border-accent bg-highlight ring-2 ring-accent" : "border-border bg-inset hover:bg-subtle/70"
       }`}
       onClick={() => onOpen(member.id)}
