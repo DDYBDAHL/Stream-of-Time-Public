@@ -26,6 +26,18 @@ import {
   X,
 } from "lucide-react";
 import { NoteEditor } from "@/components/note-editor";
+import { ReadingPlanCards, ReadingPlanCategoryTabs } from "@/components/reading-plans-modal";
+import {
+  GUIDED_JOURNEYS,
+  JOURNEY_CATEGORIES,
+  journeysByCategory,
+  type JourneyCategory,
+} from "@/data/journeys";
+import {
+  BIBLE_READING_PLANS,
+  READING_PLAN_CATEGORIES,
+  type ReadingPlanCategory,
+} from "@/data/reading-plans";
 import { STUDY_NOTE_TEMPLATES, buildNoteFromTemplate } from "@/data/study-templates";
 import { exportStudyNotes, type StudyExportFormat } from "@/lib/chart-notes";
 import { useStream } from "@/lib/store";
@@ -45,9 +57,19 @@ import { useStudyStore } from "@/lib/study-store";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useRovingGroup } from "@/lib/use-roving-group";
 
+type StudySection = "notes" | "plans" | "lessons";
 type StudyTab = "all" | "bookmarks" | "highlights" | "notes";
 
+const STUDY_SECTIONS: readonly StudySection[] = ["notes", "plans", "lessons"];
 const STUDY_TABS: readonly StudyTab[] = ["all", "bookmarks", "highlights", "notes"];
+const PLAN_CATEGORY_IDS: readonly (ReadingPlanCategory | "all")[] = [
+  "all",
+  ...READING_PLAN_CATEGORIES.map((category) => category.id),
+];
+const JOURNEY_CATEGORY_IDS: readonly (JourneyCategory | "all")[] = [
+  "all",
+  ...JOURNEY_CATEGORIES.map((category) => category.id),
+];
 
 interface CombinedStudyItem {
   key: string;
@@ -152,6 +174,8 @@ export interface StudyPanelContentProps {
   onNavigateTarget: (target: StudyTarget) => void;
   onNavigateReference?: (ref: StudyNoteReference) => void;
   onViewOnTimeline?: (ref: StudyNoteReference) => void;
+  onPlanStarted?: () => void;
+  onJourneyStarted?: () => void;
   editorPresentation?: "inline" | "fullscreen" | "external";
   escapeHandlerRef?: MutableRefObject<(() => boolean) | null>;
   inMobileTab?: boolean;
@@ -161,6 +185,8 @@ export function StudyPanelContent({
   onNavigateTarget,
   onNavigateReference,
   onViewOnTimeline,
+  onPlanStarted,
+  onJourneyStarted,
   editorPresentation = "inline",
   escapeHandlerRef,
   inMobileTab = false,
@@ -173,7 +199,12 @@ export function StudyPanelContent({
   const importData = useStudyStore((state) => state.importData);
   const openNewNoteEditor = useStudyStore((state) => state.openNewNoteEditor);
   const openEditNoteEditor = useStudyStore((state) => state.openEditNoteEditor);
+  const activeJourneyId = useStream((state) => state.activeJourneyId);
+  const startJourney = useStream((state) => state.startJourney);
 
+  const [section, setSection] = useState<StudySection>("notes");
+  const [planCategory, setPlanCategory] = useState<ReadingPlanCategory | "all">("all");
+  const [journeyCategory, setJourneyCategory] = useState<JourneyCategory | "all">("all");
   const [tab, setTab] = useState<StudyTab>("all");
   const [query, setQuery] = useState("");
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
@@ -181,15 +212,44 @@ export function StudyPanelContent({
   const [exportOpen, setExportOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [confirmRemoveKey, setConfirmRemoveKey] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const templatesMenuRef = useRef<HTMLDivElement>(null);
 
+  const { getItemProps: getSectionProps } = useRovingGroup(STUDY_SECTIONS, section, setSection);
+  const { getItemProps: getPlanCatProps } = useRovingGroup(
+    PLAN_CATEGORY_IDS,
+    planCategory,
+    setPlanCategory,
+  );
+  const { getItemProps: getJourneyCatProps } = useRovingGroup(
+    JOURNEY_CATEGORY_IDS,
+    journeyCategory,
+    setJourneyCategory,
+  );
   const { getItemProps } = useRovingGroup(STUDY_TABS, tab, setTab);
 
   useEffect(() => {
     setConfirmRemoveKey(null);
   }, [tab]);
+
+  useEffect(() => {
+    if (section !== "notes") {
+      setExportOpen(false);
+      setTemplatesOpen(false);
+      setConfirmRemoveKey(null);
+    }
+  }, [section]);
+
+  useEffect(() => {
+    if (!inMobileTab) return;
+    const onScrollTop = () => {
+      scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("stream-scroll-top", onScrollTop);
+    return () => window.removeEventListener("stream-scroll-top", onScrollTop);
+  }, [inMobileTab]);
 
   useEffect(() => {
     if (!escapeHandlerRef) return;
@@ -377,6 +437,42 @@ export function StudyPanelContent({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        role="tablist"
+        aria-label="Study sections"
+        className="grid shrink-0 grid-cols-3 border-b border-border bg-chrome/40"
+      >
+        {(
+          [
+            { id: "notes", label: "My Study" },
+            { id: "plans", label: `Plans (${BIBLE_READING_PLANS.length})` },
+            { id: "lessons", label: `Lessons (${GUIDED_JOURNEYS.length})` },
+          ] as const
+        ).map((entry, index) => {
+          const active = section === entry.id;
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              data-study-section={entry.id}
+              aria-selected={active}
+              onClick={() => setSection(entry.id)}
+              {...getSectionProps(entry.id, index)}
+              className={`min-h-11 border-b-2 px-2 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors active:opacity-80 desk:min-h-10 ${
+                active
+                  ? "border-accent text-fg"
+                  : "border-transparent text-fg-soft hover:text-fg"
+              }`}
+            >
+              {entry.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {section === "notes" ? (
+        <>
       <div className="border-b border-border px-4 py-3">
         <div
           role="tablist"
@@ -498,7 +594,7 @@ export function StudyPanelContent({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         {filtered.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-sm text-fg-muted">
@@ -823,6 +919,116 @@ export function StudyPanelContent({
           </p>
         ) : null}
       </footer>
+        </>
+      ) : section === "plans" ? (
+        <>
+          <div className="shrink-0 border-b border-border px-4 py-3">
+            <ReadingPlanCategoryTabs
+              category={planCategory}
+              onSelect={setPlanCategory}
+              getItemProps={getPlanCatProps}
+            />
+          </div>
+          <div
+            ref={scrollRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-6 medium:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          >
+            <div className="mx-auto w-full max-w-2xl">
+              <ReadingPlanCards category={planCategory} onPlanStarted={onPlanStarted} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="shrink-0 border-b border-border px-4 py-3">
+            <div
+              role="tablist"
+              aria-label="Guided lesson categories"
+              className="flex w-full flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] medium:flex-wrap medium:overflow-visible medium:pb-0"
+            >
+              <button
+                type="button"
+                role="tab"
+                {...getJourneyCatProps("all", 0)}
+                aria-selected={journeyCategory === "all"}
+                onClick={() => setJourneyCategory("all")}
+                className={`min-h-11 shrink-0 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors active:opacity-90 desk:min-h-9 ${
+                  journeyCategory === "all"
+                    ? "bg-fg text-fg-inverse"
+                    : "bg-inset text-fg-soft hover:text-fg active:bg-surface"
+                }`}
+              >
+                All ({GUIDED_JOURNEYS.length})
+              </button>
+              {JOURNEY_CATEGORIES.map((cat, idx) => {
+                const active = journeyCategory === cat.id;
+                const count = journeysByCategory(cat.id).length;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    {...getJourneyCatProps(cat.id, idx + 1)}
+                    aria-selected={active}
+                    onClick={() => setJourneyCategory(cat.id)}
+                    className={`min-h-11 shrink-0 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors active:opacity-90 desk:min-h-9 ${
+                      active
+                        ? "bg-fg text-fg-inverse"
+                        : "bg-inset text-fg-soft hover:text-fg active:bg-surface"
+                    }`}
+                  >
+                    {cat.shortLabel} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div
+            ref={scrollRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-6 medium:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          >
+            <div className="mx-auto w-full max-w-2xl space-y-3">
+              {journeysByCategory(journeyCategory).map((journey) => {
+                const isActive = activeJourneyId === journey.id;
+                return (
+                  <button
+                    key={journey.id}
+                    type="button"
+                    data-study-journey={journey.id}
+                    onClick={() => {
+                      startJourney(journey.id);
+                      onJourneyStarted?.();
+                    }}
+                    className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors ${
+                      isActive
+                        ? "border-accent/60 bg-highlight/25 active:bg-highlight/40"
+                        : "border-border bg-inset/40 hover:border-accent/50 hover:bg-inset active:bg-inset"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-serif text-base leading-snug font-semibold text-fg">
+                          {journey.title}
+                        </span>
+                        {isActive ? (
+                          <span className="rounded-full bg-accent-solid px-2 py-1 text-xs leading-none font-semibold text-on-accent">
+                            Active
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-xs leading-5 text-fg-soft">{journey.subtitle}</p>
+                      <p className="mt-2 text-xs leading-4 font-medium text-fg-muted tabular-nums">
+                        {journey.steps.length} steps · {journey.duration}
+                      </p>
+                    </div>
+                    <Compass className="size-5 shrink-0 text-accent" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
 
       {activeDraft && editorPresentation === "fullscreen" ? (
         <NoteEditor
@@ -963,9 +1169,9 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
               id="study-drawer-title"
               className="font-serif text-xl leading-tight font-semibold"
             >
-              Study Notes
+              Study
             </h2>
-            <p className="text-xs text-fg-muted">Saved locally on this device</p>
+            <p className="text-xs text-fg-muted">Notes, Bible study plans &amp; guided lessons</p>
           </div>
           <button
             type="button"
@@ -980,6 +1186,18 @@ export function StudyDrawer({ onClose }: { onClose: () => void }) {
           onNavigateTarget={handleNavigate}
           onNavigateReference={handleNavigateReference}
           onViewOnTimeline={handleViewOnTimeline}
+          onPlanStarted={() => {
+            const state = useStream.getState();
+            if (state.mode === "map") setMode("split");
+            if (state.narrow) setMobilePane("bible");
+            onClose();
+          }}
+          onJourneyStarted={() => {
+            const state = useStream.getState();
+            if (state.mode === "bible") setMode("split");
+            if (state.narrow) setMobilePane("map");
+            onClose();
+          }}
           editorPresentation="inline"
           escapeHandlerRef={escapeHandlerRef}
         />

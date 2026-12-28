@@ -67,6 +67,7 @@ export function YouPane({
   onOpenAbout,
   onBack,
   hasStudyTab = true,
+  onOpenTab,
   onOpenAdmin,
   onOpenCustomTranslations,
   editorPresentation = "fullscreen",
@@ -228,6 +229,8 @@ export function YouPane({
             onNavigateTarget={onNavigateTarget}
             onNavigateReference={onNavigateReference}
             onViewOnTimeline={onViewOnTimeline}
+            onPlanStarted={() => onOpenTab?.("bible")}
+            onJourneyStarted={() => onOpenTab?.("map")}
             editorPresentation={editorPresentation}
           />
         </div>

@@ -1105,7 +1105,7 @@ export function MobileShell() {
             {tab === "study" ? (
               <section
                 id="mobile-study-pane"
-                aria-label="Study bookmarks, highlights, and notes"
+                aria-label="Study notes, Bible study plans, and guided lessons"
                 className="flex h-full min-h-0 flex-col bg-surface text-fg"
               >
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -1114,6 +1114,8 @@ export function MobileShell() {
                     onNavigateTarget={handleStudyNavigate}
                     onNavigateReference={handleStudyReferenceNavigate}
                     onViewOnTimeline={handleStudyTimelineNavigate}
+                    onPlanStarted={() => setTab("bible")}
+                    onJourneyStarted={() => setTab("map")}
                     editorPresentation="external"
                   />
                 </div>
