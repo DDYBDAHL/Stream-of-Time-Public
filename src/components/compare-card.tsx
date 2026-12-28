@@ -7,9 +7,11 @@ import { formatSpan, formatYear } from "@/lib/years";
 export function CompareCard({
   primary,
   secondary,
+  onFitFocus,
 }: {
   primary: TimelineRecord;
   secondary: TimelineRecord;
+  onFitFocus?: () => void;
 }) {
   const swapCompare = useStream((state) => state.swapCompare);
   const fitComparison = useStream((state) => state.fitComparison);
@@ -36,7 +38,7 @@ export function CompareCard({
           <button
             type="button"
             onClick={swapCompare}
-            className="inline-flex min-h-11 items-center gap-1 rounded border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9 desk:px-2"
+            className="inline-flex min-h-11 items-center gap-1 rounded border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset active:bg-inset desk:min-h-9 desk:px-2"
             title="Swap primary and compared entries"
           >
             <ArrowLeftRight className="size-4" aria-hidden="true" />
@@ -44,8 +46,11 @@ export function CompareCard({
           </button>
           <button
             type="button"
-            onClick={fitComparison}
-            className="inline-flex min-h-11 items-center gap-1 rounded border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9 desk:px-2"
+            onClick={() => {
+              fitComparison();
+              onFitFocus?.();
+            }}
+            className="inline-flex min-h-11 items-center gap-1 rounded border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset active:bg-inset desk:min-h-9 desk:px-2"
             title="Zoom map to fit both entries"
           >
             <Maximize2 className="size-4" aria-hidden="true" />
@@ -55,7 +60,7 @@ export function CompareCard({
             type="button"
             onClick={clearCompare}
             aria-label="Clear comparison"
-            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-surface hover:text-fg desk:size-9"
+            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-surface hover:text-fg active:bg-surface desk:size-9"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -64,7 +69,8 @@ export function CompareCard({
 
       <div className="mt-3 grid grid-cols-1 gap-2 medium:grid-cols-2">
         <div className="min-w-0 rounded-md border border-accent/60 bg-surface px-3 py-2">
-          <p className="truncate text-xs font-semibold text-fg">{primary.name}</p>
+          <p className="text-xs font-semibold tracking-wide text-accent uppercase">Primary</p>
+          <p className="mt-0.5 truncate text-xs font-semibold text-fg">{primary.name}</p>
           <p className="truncate text-xs text-fg-muted">
             {formatSpan(primary.startYear, primary.endYear)}
           </p>
@@ -73,9 +79,10 @@ export function CompareCard({
           type="button"
           onClick={() => selectRecord(secondary.id, { keepPassage: true })}
           aria-label={`Select compared entry ${secondary.name}, ${formatSpan(secondary.startYear, secondary.endYear)}`}
-          className="min-h-11 min-w-0 rounded-md border border-compare/70 bg-surface px-3 py-2 text-left hover:bg-highlight/50 desk:min-h-9"
+          className="min-h-11 min-w-0 rounded-md border border-compare/70 bg-surface px-3 py-2 text-left hover:bg-highlight/50 active:bg-highlight/70 desk:min-h-9"
         >
-          <p className="truncate text-xs font-semibold text-fg">{secondary.name}</p>
+          <p className="text-xs font-semibold tracking-wide text-compare uppercase">Compared</p>
+          <p className="mt-0.5 truncate text-xs font-semibold text-fg">{secondary.name}</p>
           <p className="truncate text-xs text-fg-muted">
             {formatSpan(secondary.startYear, secondary.endYear)}
           </p>
@@ -128,7 +135,7 @@ export function CompareCard({
                   <button
                     type="button"
                     onClick={() => selectKin(step.member.id)}
-                    className={`min-h-11 rounded px-3 py-1 text-xs desk:min-h-9 desk:px-2 ${
+                    className={`min-h-11 rounded px-3 py-1 text-xs active:bg-inset desk:min-h-9 desk:px-2 ${
                       isCharted
                         ? "border border-border bg-surface text-accent hover:bg-highlight/60"
                         : "border border-dashed border-border text-fg-soft hover:bg-surface"
@@ -148,13 +155,13 @@ export function CompareCard({
           <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
             Empires in this span
           </h4>
-          <ul className="mt-2 flex flex-wrap gap-2">
+          <ul className="mt-2 grid grid-cols-1 gap-2 medium:flex medium:flex-wrap">
             {comparison.empires.map((empire) => (
               <li key={empire.id}>
                 <button
                   type="button"
                   onClick={() => selectRecord(empire.id, { keepPassage: true })}
-                  className="inline-flex min-h-11 items-center gap-2 rounded border border-border bg-surface px-3 py-1 text-xs text-fg hover:bg-inset desk:min-h-9 desk:px-2"
+                  className="inline-flex min-h-11 w-full items-center gap-2 rounded border border-border bg-surface px-3 py-1 text-left text-xs text-fg hover:bg-inset active:bg-inset medium:w-auto desk:min-h-9 desk:px-2"
                 >
                   <span
                     className="size-2 shrink-0 rounded-full"
@@ -180,7 +187,7 @@ export function CompareCard({
                 <button
                   type="button"
                   onClick={() => selectRecord(event.id, { keepPassage: true })}
-                  className="inline-flex min-h-11 items-center text-left text-xs text-fg hover:text-accent hover:underline desk:min-h-9"
+                  className="inline-flex min-h-11 w-full items-center rounded px-2 text-left text-xs text-fg hover:bg-inset hover:text-accent hover:underline active:bg-inset desk:min-h-9 desk:w-auto desk:px-0 desk:hover:bg-transparent"
                 >
                   <span>
                     <span className="text-fg-muted">{formatYear(event.startYear)} · </span>

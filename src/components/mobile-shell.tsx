@@ -153,14 +153,22 @@ export function MobileShell() {
   const [pickerStep, setPickerStep] = useState<"book" | "chapter">("chapter");
   const [pickerBookIndex, setPickerBookIndex] = useState(0);
   const [bookFilter, setBookFilter] = useState("");
+  const [bookTestament, setBookTestament] = useState<"all" | "OT" | "NT">("all");
   const [surahFilter, setSurahFilter] = useState("");
 
   const [shellHeaderHeight, setShellHeaderHeight] = useState(56);
   const [readerHeaderVisible, setReaderHeaderVisible] = useState(true);
   const [readerDockOpen, setReaderDockOpen] = useState(false);
+  const [detailSheetOpen, setDetailSheetOpen] = useState(false);
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const searchFieldRef = useRef<HTMLInputElement>(null);
   const shellHeaderRef = useRef<HTMLElement>(null);
+  const activeBookItemRef = useRef<HTMLButtonElement>(null);
+  const activeChapterItemRef = useRef<HTMLButtonElement>(null);
+  const activeSurahItemRef = useRef<HTMLButtonElement>(null);
+  const prevSelectedIdRef = useRef<string | null>(null);
   const [theme, setTheme] = useTheme();
 
   const user = useAuthStore((state) => state.user);
@@ -200,6 +208,7 @@ export function MobileShell() {
   const stepSurah = useStream((state) => state.stepSurah);
   const selectedId = useStream((state) => state.selectedId);
   const pickingCompare = useStream((state) => state.pickingCompare);
+  const activeJourneyId = useStream((state) => state.activeJourneyId);
   const pinnedYear = useStream((state) => state.pinnedYear);
   const recentSpots = useStream((state) => state.recentSpots);
   const closeDetail = useStream((state) => state.closeDetail);
@@ -237,12 +246,54 @@ export function MobileShell() {
     setJourneyCategory,
   );
 
+  function showToast(msg: { ok: boolean; text: string }) {
+    setToast(msg);
+    if (toastTimerRef.current != null) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2500);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current != null) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   function setTab(next: MobileTab) {
     if (next !== "you") {
       lastSourceTabRef.current = next;
     }
     setTabState(next);
   }
+
+  function handleTabPress(tabId: MobileTab) {
+    if (tabId !== tab) {
+      setTab(tabId);
+      return;
+    }
+    if (tabId === "map") {
+      if (detailSheetOpen) {
+        setDetailSheetOpen(false);
+      } else if (pickingCompare) {
+        cancelPickingCompare();
+      }
+      return;
+    }
+    setReaderHeaderVisible(true);
+    window.dispatchEvent(new Event("stream-scroll-top"));
+  }
+
+  useEffect(() => {
+    const prev = prevSelectedIdRef.current;
+    prevSelectedIdRef.current = selectedId;
+    if (!selectedId) {
+      setDetailSheetOpen(false);
+    } else if (selectedId !== prev && !activeJourneyId) {
+      setDetailSheetOpen(true);
+    }
+  }, [selectedId, activeJourneyId]);
 
   useEffect(() => {
     if (mobilePane !== prevMobilePaneRef.current) {
@@ -280,6 +331,59 @@ export function MobileShell() {
     setReaderHeaderVisible(true);
     setReaderDockOpen(false);
   }, [tab]);
+
+  useEffect(() => {
+    if (sheet !== "picker") return;
+    const frame = window.requestAnimationFrame(() => {
+      if (tab === "quran") {
+        activeSurahItemRef.current?.scrollIntoView({ block: "center" });
+      } else if (pickerStep === "book") {
+        activeBookItemRef.current?.scrollIntoView({ block: "center" });
+      } else {
+        activeChapterItemRef.current?.scrollIntoView({ block: "center" });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [sheet, tab, pickerStep]);
+
+  useEffect(() => {
+    if (sheet !== null || welcomeOpen || activeDraft) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (tab === "bible" && readerDockOpen) {
+        event.preventDefault();
+        useStream.getState().clearBibleSelection();
+      } else if (tab === "quran" && readerDockOpen) {
+        event.preventDefault();
+        useStream.getState().clearQuranSelection();
+      } else if (tab === "map" && pickingCompare) {
+        event.preventDefault();
+        cancelPickingCompare();
+      } else if (tab === "map" && detailSheetOpen) {
+        event.preventDefault();
+        setDetailSheetOpen(false);
+      } else if (tab === "map" && pinnedYear != null) {
+        event.preventDefault();
+        setPinnedYear(null);
+      } else if (tab === "you") {
+        event.preventDefault();
+        setTab(lastSourceTabRef.current);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    sheet,
+    welcomeOpen,
+    activeDraft,
+    tab,
+    readerDockOpen,
+    pickingCompare,
+    detailSheetOpen,
+    pinnedYear,
+    cancelPickingCompare,
+    setPinnedYear,
+  ]);
 
   useIsomorphicLayoutEffect(() => {
     const header = shellHeaderRef.current;
@@ -527,20 +631,23 @@ export function MobileShell() {
     const needle = bookFilter.trim().toLowerCase();
     return BOOKS.map((item, idx) => ({ item, idx })).filter(
       ({ item }) =>
-        !needle ||
-        item.name.toLowerCase().includes(needle) ||
-        item.abbr.toLowerCase().includes(needle),
+        (bookTestament === "all" || item.testament === bookTestament) &&
+        (!needle ||
+          item.name.toLowerCase().includes(needle) ||
+          item.abbr.toLowerCase().includes(needle)),
     );
-  }, [bookFilter]);
+  }, [bookFilter, bookTestament]);
 
   const filteredSurahs = useMemo(() => {
-    const needle = surahFilter.trim().toLowerCase();
+    const rawNeedle = surahFilter.trim();
+    const needle = rawNeedle.toLowerCase();
     if (!needle) return SURAHS;
     return SURAHS.filter(
       (item) =>
         String(item.number) === needle ||
         item.name.toLowerCase().includes(needle) ||
-        item.englishName.toLowerCase().includes(needle),
+        item.englishName.toLowerCase().includes(needle) ||
+        item.arabicName.includes(rawNeedle),
     );
   }, [surahFilter]);
 
@@ -553,6 +660,7 @@ export function MobileShell() {
     setPickerBookIndex(bookIndex);
     setPickerStep("chapter");
     setBookFilter("");
+    setBookTestament("all");
     setSurahFilter("");
     setSheet("picker");
   }
@@ -663,8 +771,8 @@ export function MobileShell() {
       aria-current={tab === "you" ? "page" : undefined}
       aria-label={user ? `Account and settings (${user.displayName})` : "Account and settings"}
       title="Account & Settings"
-      onClick={() => setTab("you")}
-      className={`relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors ${
+      onClick={() => handleTabPress("you")}
+      className={`relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors active:bg-inset ${
         tab === "you" ? "bg-highlight text-accent" : "text-fg hover:bg-inset"
       }`}
     >
@@ -690,9 +798,9 @@ export function MobileShell() {
       {isMedium ? (
         <nav
           aria-label="Primary navigation"
-          className="z-40 flex w-20 shrink-0 flex-col items-center justify-between border-r border-border bg-chrome pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]"
+          className="z-40 flex w-20 shrink-0 flex-col items-center justify-between gap-1 overflow-y-auto overscroll-contain border-r border-border bg-chrome py-2 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]"
         >
-          <div className="flex w-full flex-col items-center gap-2">
+          <div className="flex w-full shrink-0 flex-col items-center gap-1">
             {MOBILE_RAIL_TABS.filter((id) => id !== "you").map((tabId) => {
               const Icon = MOBILE_TAB_ICONS[tabId];
               const active = tab === tabId;
@@ -703,8 +811,8 @@ export function MobileShell() {
                   type="button"
                   data-mobile-tab={tabId}
                   aria-current={active ? "page" : undefined}
-                  onClick={() => setTab(tabId)}
-                  className="relative flex min-h-14 w-16 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors hover:bg-inset/70"
+                  onClick={() => handleTabPress(tabId)}
+                  className="relative flex min-h-14 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors hover:bg-inset/70 active:bg-inset"
                 >
                   <span
                     className={`relative inline-flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
@@ -736,8 +844,8 @@ export function MobileShell() {
             data-mobile-tab="you"
             aria-current={tab === "you" ? "page" : undefined}
             aria-label={user ? `You (${user.displayName})` : "You: account and settings"}
-            onClick={() => setTab("you")}
-            className="relative flex min-h-14 w-16 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors hover:bg-inset/70"
+            onClick={() => handleTabPress("you")}
+            className="relative flex min-h-14 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors hover:bg-inset/70 active:bg-inset"
           >
             <span
               className={`relative inline-flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
@@ -821,7 +929,7 @@ export function MobileShell() {
                       type="button"
                       aria-label="Search chart and scripture"
                       onClick={() => openSearchSheet("chart")}
-                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset"
+                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset active:bg-inset"
                     >
                       <Search className="size-5" aria-hidden="true" />
                     </button>
@@ -829,7 +937,7 @@ export function MobileShell() {
                       type="button"
                       aria-label="Jump to era or guided journey"
                       onClick={() => setSheet("eras")}
-                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset"
+                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset active:bg-inset"
                     >
                       <Compass className="size-5" aria-hidden="true" />
                     </button>
@@ -840,7 +948,7 @@ export function MobileShell() {
                       aria-label="About Stream of Time"
                       title="About Stream of Time"
                       onClick={() => openWelcome()}
-                      className={`inline-flex size-11 items-center justify-center rounded-full transition-colors ${
+                      className={`inline-flex size-11 items-center justify-center rounded-full transition-colors active:bg-inset ${
                         welcomeOpen
                           ? "bg-highlight text-accent"
                           : "text-fg-soft hover:bg-inset hover:text-fg"
@@ -872,7 +980,7 @@ export function MobileShell() {
                       <button
                         type="button"
                         onClick={() => setSheet("reader-options")}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-inset px-3 text-xs font-semibold text-accent tabular-nums"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-inset px-3 text-xs font-semibold text-accent tabular-nums active:bg-subtle/70"
                       >
                         <span className="truncate">
                           Chrono {chronoStep.step}/{TOTAL_CHAPTERS}
@@ -886,28 +994,30 @@ export function MobileShell() {
                   </div>
 
                   <div className="flex shrink-0 items-center">
-                    <button
-                      type="button"
-                      data-mobile-timeline-context="true"
-                      aria-label="Timeline figures in this passage"
-                      title="Timeline figures & eras"
-                      onClick={() => setSheet("timeline")}
-                      className="relative inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset"
-                    >
-                      <Compass className="size-5" aria-hidden="true" />
-                      {chapterChips.length > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-2 right-2 size-2 rounded-full bg-accent ring-2 ring-surface"
-                        />
-                      ) : null}
-                    </button>
+                    {tab === "quran" ? (
+                      <button
+                        type="button"
+                        data-mobile-timeline-context="true"
+                        aria-label="Timeline figures in this passage"
+                        title="Timeline figures & eras"
+                        onClick={() => setSheet("timeline")}
+                        className="relative inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset active:bg-inset"
+                      >
+                        <Compass className="size-5" aria-hidden="true" />
+                        {chapterChips.length > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-2 right-2 size-2 rounded-full bg-accent ring-2 ring-surface"
+                          />
+                        ) : null}
+                      </button>
+                    ) : null}
 
                     <button
                       type="button"
                       aria-label="Search chart and scripture"
                       onClick={() => openSearchSheet("scripture")}
-                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset"
+                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset active:bg-inset"
                     >
                       <Search className="size-5" aria-hidden="true" />
                     </button>
@@ -917,7 +1027,7 @@ export function MobileShell() {
                       data-mobile-reader-options="true"
                       aria-label="Reading settings and order"
                       onClick={() => setSheet("reader-options")}
-                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset"
+                      className="inline-flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset active:bg-inset"
                     >
                       <MoreHorizontal className="size-5" aria-hidden="true" />
                     </button>
@@ -931,7 +1041,7 @@ export function MobileShell() {
                           : `Bible translation (${translation})`
                       }
                       onClick={() => setSheet("translation")}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-inset px-3 text-xs font-semibold text-fg transition-colors hover:bg-subtle/70"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-inset px-3 text-xs font-semibold text-fg transition-colors hover:bg-subtle/70 active:bg-subtle"
                     >
                       <Globe className="size-4 shrink-0 text-fg-soft" aria-hidden="true" />
                       <span className="max-w-16 truncate">
@@ -952,6 +1062,8 @@ export function MobileShell() {
                 <TimelineMap
                   onNavigateSpot={handleRecentSpotNavigate}
                   onOpenBible={() => setTab("bible")}
+                  detailSheetOpen={detailSheetOpen}
+                  onOpenDetails={() => setDetailSheetOpen(true)}
                 />
               </div>
             ) : null}
@@ -998,6 +1110,7 @@ export function MobileShell() {
               >
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <StudyPanelContent
+                    inMobileTab
                     onNavigateTarget={handleStudyNavigate}
                     onNavigateReference={handleStudyReferenceNavigate}
                     onViewOnTimeline={handleStudyTimelineNavigate}
@@ -1047,7 +1160,7 @@ export function MobileShell() {
               />
             ) : null}
 
-            {/* Floating chapter pill sits strictly above the persistent nav and hides independently */}
+            {/* Floating chapter pill sits strictly above the persistent nav and hides immediately when study dock opens */}
             {isReaderTab ? (
               <div
                 data-chrome-visible={chromeVisible && !readerDockOpen ? "true" : "false"}
@@ -1058,9 +1171,9 @@ export function MobileShell() {
                       ? "translate3d(0, 0, 0)"
                       : "translate3d(0, calc(100% + 16px), 0)",
                 }}
-                className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-surface via-surface/90 to-transparent px-3 pt-4 pb-3 transition-transform duration-200 ease-out will-change-transform ${
-                  isMedium ? "pb-[calc(1rem+env(safe-area-inset-bottom))]" : ""
-                }`}
+                className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-surface via-surface/90 to-transparent px-3 pt-4 pb-3 transition-transform ease-out will-change-transform ${
+                  readerDockOpen ? "duration-0" : "duration-200"
+                } ${isMedium ? "pb-[calc(1rem+env(safe-area-inset-bottom))]" : ""}`}
               >
                 <div
                   className={`mx-auto flex max-w-md items-center gap-2 ${
@@ -1085,14 +1198,14 @@ export function MobileShell() {
                       if (tab === "quran") toggleQuranArabic();
                       else setSheet("timeline");
                     }}
-                    className={`inline-flex size-12 shrink-0 items-center justify-center rounded-full border shadow-[var(--shadow-popover)] backdrop-blur-md transition-colors ${
+                    className={`inline-flex size-12 shrink-0 items-center justify-center rounded-full border shadow-[var(--shadow-popover)] backdrop-blur-md transition-colors active:opacity-80 ${
                       (tab === "quran" && quranArabic) || (tab === "bible" && isChronological)
                         ? "border-accent bg-highlight text-accent"
                         : "border-border bg-inset/95 text-fg hover:bg-subtle/70"
                     }`}
                   >
                     {tab === "quran" ? (
-                      <span dir="rtl" lang="ar" className="text-base font-semibold">
+                      <span dir="rtl" lang="ar" className="font-arabic text-base font-semibold">
                         ع
                       </span>
                     ) : (
@@ -1109,7 +1222,7 @@ export function MobileShell() {
                       disabled={prevChapterDisabled}
                       aria-label={tab === "quran" ? "Previous surah" : "Previous chapter"}
                       onClick={() => (tab === "quran" ? stepSurah(-1) : stepChapter(-1))}
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface disabled:opacity-35"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface active:bg-surface disabled:opacity-35"
                     >
                       <ChevronLeft className="size-5" aria-hidden="true" />
                     </button>
@@ -1118,7 +1231,7 @@ export function MobileShell() {
                       type="button"
                       data-mobile-chapter-picker="true"
                       onClick={openChapterPicker}
-                      className="min-h-11 min-w-0 flex-1 truncate px-2 text-center text-sm font-semibold text-fg"
+                      className="min-h-11 min-w-0 flex-1 truncate rounded-full px-2 text-center text-sm font-semibold text-fg active:bg-surface/70"
                     >
                       {tab === "quran"
                         ? `${surahMeta.number}. ${surahMeta.name}`
@@ -1130,7 +1243,7 @@ export function MobileShell() {
                       disabled={nextChapterDisabled}
                       aria-label={tab === "quran" ? "Next surah" : "Next chapter"}
                       onClick={() => (tab === "quran" ? stepSurah(1) : stepChapter(1))}
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface disabled:opacity-35"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-surface active:bg-surface disabled:opacity-35"
                     >
                       <ChevronRight className="size-5" aria-hidden="true" />
                     </button>
@@ -1140,12 +1253,12 @@ export function MobileShell() {
             ) : null}
           </main>
 
-          {tab === "map" && selectedId && !pickingCompare ? (
-            <MobileDetailSheet variant="android" onClose={closeDetail}>
+          {tab === "map" && selectedId && !pickingCompare && detailSheetOpen ? (
+            <MobileDetailSheet variant="android" onClose={() => setDetailSheetOpen(false)}>
               <DetailPanel
                 onOpenBible={() => setTab("bible")}
                 onOpenQuran={() => setTab("quran")}
-                onFocusTimeline={closeDetail}
+                onFocusTimeline={() => setDetailSheetOpen(false)}
               />
             </MobileDetailSheet>
           ) : null}
@@ -1169,8 +1282,8 @@ export function MobileShell() {
                     type="button"
                     data-mobile-tab={tabId}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => setTab(tabId)}
-                    className="relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors"
+                    onClick={() => handleTabPress(tabId)}
+                    className="relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors active:bg-inset/70"
                   >
                     <span
                       className={`relative inline-flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
@@ -1447,95 +1560,174 @@ export function MobileShell() {
         >
           {tab === "quran" ? (
             <div className="space-y-4">
-              <input
-                value={surahFilter}
-                onChange={(event) => setSurahFilter(event.target.value)}
-                placeholder="Filter by number or surah name…"
-                aria-label="Filter surahs"
-                className="min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
-              />
-              <ul className="space-y-1">
-                {filteredSurahs.map((item) => (
-                  <li key={item.number}>
-                    <button
-                      type="button"
-                      aria-current={item.number === surah ? "true" : undefined}
-                      onClick={() => {
-                        openQuranPassage(item.number, null, null, { openReader: false });
-                        setSheet(null);
-                      }}
-                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${
-                        item.number === surah ? "bg-highlight font-semibold" : "hover:bg-inset"
-                      }`}
-                    >
-                      <span className="truncate">
-                        <span className="font-semibold text-accent tabular-nums">
-                          {item.number}.
-                        </span>{" "}
-                        {item.name}{" "}
-                        <span className="text-xs font-normal text-fg-muted">
-                          — {item.englishName}
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  value={surahFilter}
+                  onChange={(event) => setSurahFilter(event.target.value)}
+                  placeholder="Filter by number, Arabic, or English name…"
+                  aria-label="Filter surahs"
+                  className="min-h-11 w-full rounded-lg border border-border bg-inset py-2 pr-12 pl-9 text-base text-fg placeholder:text-fg-muted desk:text-sm"
+                />
+                {surahFilter ? (
+                  <button
+                    type="button"
+                    aria-label="Clear surah filter"
+                    onClick={() => setSurahFilter("")}
+                    className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-full text-fg-muted hover:text-fg active:bg-surface/60"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              {filteredSurahs.length === 0 ? (
+                <p className="py-6 text-center text-sm text-fg-muted">
+                  No surahs match “{surahFilter}”.
+                </p>
+              ) : (
+                <ul className="space-y-1">
+                  {filteredSurahs.map((item) => (
+                    <li key={item.number}>
+                      <button
+                        ref={item.number === surah ? activeSurahItemRef : undefined}
+                        type="button"
+                        aria-current={item.number === surah ? "true" : undefined}
+                        onClick={() => {
+                          openQuranPassage(item.number, null, null, { openReader: false });
+                          setSheet(null);
+                        }}
+                        className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm active:bg-inset ${
+                          item.number === surah ? "bg-highlight font-semibold" : "hover:bg-inset"
+                        }`}
+                      >
+                        <span className="min-w-0 flex-1 truncate">
+                          <span className="font-semibold text-accent tabular-nums">
+                            {item.number}.
+                          </span>{" "}
+                          {item.name}{" "}
+                          <span className="text-xs font-normal text-fg-muted">
+                            — {item.englishName}
+                          </span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-xs text-fg-muted tabular-nums">
-                        {item.ayahs}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span
+                            dir="rtl"
+                            lang="ar"
+                            className="font-arabic text-base leading-none text-accent"
+                          >
+                            {item.arabicName}
+                          </span>
+                          <span className="min-w-7 text-right text-xs text-fg-muted tabular-nums">
+                            {item.ayahs}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ) : pickerStep === "book" ? (
             <div className="space-y-4">
-              <input
-                value={bookFilter}
-                onChange={(event) => setBookFilter(event.target.value)}
-                placeholder="Filter books (e.g. Psalms, John)…"
-                aria-label="Filter Bible books"
-                className="min-h-11 w-full rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
-              />
-              {(["OT", "NT"] as const).map((testament) => {
-                const group = filteredBooks.filter(({ item }) => item.testament === testament);
-                if (group.length === 0) return null;
-                return (
-                  <div key={testament}>
-                    <h3 className="mb-2 text-xs font-semibold tracking-wider text-fg-muted uppercase">
-                      {testament === "OT" ? "Old Testament" : "New Testament"}
-                    </h3>
-                    <ul className="grid grid-cols-2 gap-2">
-                      {group.map(({ item, idx }) => (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            aria-current={idx === bookIndex ? "true" : undefined}
-                            onClick={() => {
-                              setPickerBookIndex(idx);
-                              setPickerStep("chapter");
-                            }}
-                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm ${
-                              idx === bookIndex
-                                ? "border-accent bg-highlight font-semibold"
-                                : "border-border bg-inset hover:bg-subtle/70"
-                            }`}
-                          >
-                            <span className="truncate">{item.name}</span>
-                            <span className="shrink-0 text-xs text-fg-muted tabular-nums">
-                              {item.chapters}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-inset p-1" role="group" aria-label="Testament filter">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "OT", label: "Old Testament" },
+                    { id: "NT", label: "New Testament" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={bookTestament === opt.id}
+                    onClick={() => setBookTestament(opt.id)}
+                    className={`min-h-11 rounded-md px-2 text-xs font-semibold transition-colors active:opacity-80 ${
+                      bookTestament === opt.id
+                        ? "bg-fg text-fg-inverse"
+                        : "text-fg-soft hover:text-fg"
+                    }`}
+                  >
+                    {opt.id === "all" ? "All" : opt.id}
+                  </button>
+                ))}
+              </div>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  value={bookFilter}
+                  onChange={(event) => setBookFilter(event.target.value)}
+                  placeholder="Filter books (e.g. Psalms, John)…"
+                  aria-label="Filter Bible books"
+                  className="min-h-11 w-full rounded-lg border border-border bg-inset py-2 pr-12 pl-9 text-base text-fg placeholder:text-fg-muted desk:text-sm"
+                />
+                {bookFilter ? (
+                  <button
+                    type="button"
+                    aria-label="Clear book filter"
+                    onClick={() => setBookFilter("")}
+                    className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-full text-fg-muted hover:text-fg active:bg-surface/60"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              {filteredBooks.length === 0 ? (
+                <p className="py-6 text-center text-sm text-fg-muted">
+                  No books match “{bookFilter}”.
+                </p>
+              ) : (
+                (["OT", "NT"] as const).map((testament) => {
+                  const group = filteredBooks.filter(({ item }) => item.testament === testament);
+                  if (group.length === 0) return null;
+                  return (
+                    <div key={testament}>
+                      <h3 className="mb-2 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                        {testament === "OT" ? "Old Testament" : "New Testament"}
+                      </h3>
+                      <ul className="grid grid-cols-2 gap-2 medium:grid-cols-3">
+                        {group.map(({ item, idx }) => (
+                          <li key={item.id}>
+                            <button
+                              ref={idx === bookIndex ? activeBookItemRef : undefined}
+                              type="button"
+                              aria-current={idx === bookIndex ? "true" : undefined}
+                              onClick={() => {
+                                setPickerBookIndex(idx);
+                                setPickerStep("chapter");
+                              }}
+                              className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm active:bg-subtle ${
+                                idx === bookIndex
+                                  ? "border-accent bg-highlight font-semibold"
+                                  : "border-border bg-inset hover:bg-subtle/70"
+                              }`}
+                            >
+                              <span className="truncate">{item.name}</span>
+                              <span className="shrink-0 text-xs text-fg-muted tabular-nums">
+                                {item.chapters}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })
+              )}
             </div>
           ) : (
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 gap-2 medium:grid-cols-8">
               {Array.from({ length: pickerBook.chapters }, (_, i) => i + 1).map((num) => {
                 const active = pickerBookIndex === bookIndex && num === chapter;
                 return (
                   <button
+                    ref={active ? activeChapterItemRef : undefined}
                     key={num}
                     type="button"
                     aria-current={active ? "true" : undefined}
@@ -1543,7 +1735,7 @@ export function MobileShell() {
                       openPassage(pickerBookIndex, num, null, { pan: true });
                       setSheet(null);
                     }}
-                    className={`min-h-11 rounded-lg border text-sm font-medium tabular-nums ${
+                    className={`min-h-11 rounded-lg border text-sm font-medium tabular-nums active:opacity-80 ${
                       active
                         ? "border-accent bg-fg text-fg-inverse"
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -1579,7 +1771,7 @@ export function MobileShell() {
                         setQuranTranslation(item.id as QuranTranslationId);
                         setSheet(null);
                       }}
-                      className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left ${
+                      className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left active:bg-subtle ${
                         active
                           ? "border-accent bg-highlight"
                           : "border-border bg-inset hover:bg-subtle/70"
@@ -1613,7 +1805,7 @@ export function MobileShell() {
                         setTranslation(item.id as TranslationId);
                         setSheet(null);
                       }}
-                      className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left ${
+                      className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left active:bg-subtle ${
                         active
                           ? "border-accent bg-highlight"
                           : "border-border bg-inset hover:bg-subtle/70"
@@ -1643,7 +1835,7 @@ export function MobileShell() {
                 setCustomModalCollection(tab === "quran" ? "quran" : "bibles");
                 setSheet("custom-translations");
               }}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface px-4 py-3 text-sm font-semibold text-accent hover:bg-inset"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface px-4 py-3 text-sm font-semibold text-accent hover:bg-inset active:bg-inset"
             >
               <BookOpen className="size-4" aria-hidden="true" />
               <span>+ Import / manage custom JSON…</span>
@@ -1671,7 +1863,7 @@ export function MobileShell() {
                     type="button"
                     aria-pressed={!isChronological}
                     onClick={() => setReadingOrder("canonical")}
-                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${
+                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium active:opacity-80 ${
                       !isChronological
                         ? "border-accent bg-fg text-fg-inverse"
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -1689,7 +1881,7 @@ export function MobileShell() {
                         fallbackYear: chronoStep.year,
                       });
                     }}
-                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${
+                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium active:opacity-80 ${
                       isChronological
                         ? "border-accent bg-fg text-fg-inverse"
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -1731,7 +1923,7 @@ export function MobileShell() {
                   type="button"
                   data-mobile-reading-plans="true"
                   onClick={() => setSheet("plans")}
-                  className={`mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left transition-colors ${
+                  className={`mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left transition-colors active:bg-subtle ${
                     activePlan
                       ? "border-accent/50 bg-highlight/25 text-fg"
                       : "border-border bg-inset/70 text-fg hover:bg-subtle/70"
@@ -1756,15 +1948,20 @@ export function MobileShell() {
                   type="button"
                   aria-pressed={quranArabic}
                   onClick={toggleQuranArabic}
-                  className={`flex min-h-11 w-full items-center justify-between rounded-lg border px-3 text-sm font-medium ${
+                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 text-sm font-medium active:opacity-80 ${
                     quranArabic
                       ? "border-accent bg-fg text-fg-inverse"
                       : "border-border bg-inset text-fg hover:bg-subtle/70"
                   }`}
                 >
-                  <span>Arabic Uthmani script</span>
-                  <span dir="rtl" lang="ar" className="text-base leading-none">
-                    العربية · {quranArabic ? "On" : "Off"}
+                  <span className="flex items-center gap-2">
+                    <span>Arabic Uthmani script</span>
+                    <span dir="rtl" lang="ar" className="font-arabic text-base leading-none">
+                      العربية
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full border border-current/25 px-2 py-1 text-xs font-semibold">
+                    {quranArabic ? "On" : "Off"}
                   </span>
                 </button>
               </section>
@@ -1775,7 +1972,14 @@ export function MobileShell() {
                 Typography &amp; Layout
               </h3>
               <div className="mt-2 rounded-xl border border-border bg-canvas/50 p-4">
-                <ReaderTypographyControls />
+                <ReaderTypographyControls
+                  showPreview
+                  paragraphDisabledHint={
+                    tab === "quran" && quranArabic
+                      ? "Available when Arabic script is turned off."
+                      : undefined
+                  }
+                />
               </div>
             </section>
 
@@ -1792,7 +1996,7 @@ export function MobileShell() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => applyTheme(item.id)}
-                      className={`min-h-11 rounded-lg border px-2 text-sm font-medium ${
+                      className={`min-h-11 rounded-lg border px-2 text-sm font-medium active:opacity-80 ${
                         active
                           ? "border-accent bg-fg text-fg-inverse"
                           : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -1812,7 +2016,7 @@ export function MobileShell() {
                   setTab("quran");
                   setSheet(null);
                 }}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-inset px-4 text-sm font-medium text-accent hover:bg-subtle/70"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-inset px-4 text-sm font-medium text-accent hover:bg-subtle/70 active:bg-subtle"
               >
                 <Columns2 className="size-4" aria-hidden="true" />
                 <span>Open Quran Parallels</span>
@@ -1846,7 +2050,7 @@ export function MobileShell() {
                 setTab("map");
                 setSheet(null);
               }}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-accent/50 bg-highlight/40 px-4 py-2 text-sm font-semibold text-accent hover:bg-highlight/70"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-accent/50 bg-highlight/40 px-4 py-2 text-sm font-semibold text-accent hover:bg-highlight/70 active:bg-highlight"
             >
               <Compass className="size-4" aria-hidden="true" />
               <span>
@@ -1871,7 +2075,7 @@ export function MobileShell() {
                       setTab("map");
                       setSheet(null);
                     }}
-                    className="min-h-11 rounded-full border border-border bg-inset px-4 text-xs font-medium text-fg hover:bg-subtle/70"
+                    className="min-h-11 rounded-full border border-border bg-inset px-4 text-xs font-medium text-fg hover:bg-subtle/70 active:bg-subtle"
                   >
                     {record.name}
                   </button>
@@ -1889,7 +2093,7 @@ export function MobileShell() {
                   <button
                     type="button"
                     onClick={() => clearRecentSpots()}
-                    className="min-h-11 rounded-md px-3 text-xs font-medium text-fg-muted hover:bg-inset hover:text-fg"
+                    className="min-h-11 rounded-md px-3 text-xs font-medium text-fg-muted hover:bg-inset hover:text-fg active:bg-inset"
                   >
                     Clear
                   </button>
@@ -1901,7 +2105,7 @@ export function MobileShell() {
                       type="button"
                       data-recent-spot-chip={spot.kind}
                       onClick={() => handleRecentSpotNavigate(spot)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-inset px-3 py-2 text-xs text-fg hover:bg-subtle/70"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-inset px-3 py-2 text-xs text-fg hover:bg-subtle/70 active:bg-subtle"
                     >
                       {spot.kind === "bible" ? (
                         <BookOpen className="size-4 shrink-0 text-accent" aria-hidden="true" />
@@ -1934,7 +2138,7 @@ export function MobileShell() {
                       setTab("map");
                       setSheet(null);
                     }}
-                    className="flex min-h-12 flex-col items-start justify-center rounded-lg border border-border bg-inset px-3 py-2 text-left hover:bg-subtle/70"
+                    className="flex min-h-12 flex-col items-start justify-center rounded-lg border border-border bg-inset px-3 py-2 text-left hover:bg-subtle/70 active:bg-subtle"
                   >
                     <span className="text-sm font-semibold text-fg">{era.label}</span>
                     <span className="text-xs text-fg-muted tabular-nums">
@@ -1962,7 +2166,7 @@ export function MobileShell() {
                 Guided Journeys &amp; Bible Studies
               </h3>
               <div
-                className="mb-3 flex flex-wrap gap-2"
+                className="mb-3 flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] medium:flex-wrap medium:overflow-visible medium:pb-0"
                 role="tablist"
                 aria-label="Journey categories"
               >
@@ -1972,7 +2176,7 @@ export function MobileShell() {
                   {...getJourneyTabProps("all", 0)}
                   aria-selected={journeyCategory === "all"}
                   onClick={() => setJourneyCategory("all")}
-                  className={`min-h-11 rounded-full px-3 text-xs font-medium transition-colors ${
+                  className={`min-h-11 shrink-0 rounded-full px-3 text-xs font-medium transition-colors active:opacity-80 ${
                     journeyCategory === "all"
                       ? "bg-fg text-fg-inverse"
                       : "bg-inset text-fg-soft hover:text-fg"
@@ -1991,7 +2195,7 @@ export function MobileShell() {
                       {...getJourneyTabProps(category.id, idx + 1)}
                       aria-selected={active}
                       onClick={() => setJourneyCategory(category.id)}
-                      className={`min-h-11 rounded-full px-3 text-xs font-medium transition-colors ${
+                      className={`min-h-11 shrink-0 rounded-full px-3 text-xs font-medium transition-colors active:opacity-80 ${
                         active ? "bg-fg text-fg-inverse" : "bg-inset text-fg-soft hover:text-fg"
                       }`}
                     >
@@ -2011,7 +2215,7 @@ export function MobileShell() {
                       setTab("map");
                       setSheet(null);
                     }}
-                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-border bg-inset/70 px-3 py-3 text-left hover:bg-subtle/70"
+                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-border bg-inset/70 px-3 py-3 text-left hover:bg-subtle/70 active:bg-subtle"
                   >
                     <div className="min-w-0">
                       <span className="block truncate font-serif text-sm font-semibold text-fg">
@@ -2043,7 +2247,7 @@ export function MobileShell() {
                       setTab("map");
                       setSheet(null);
                     }}
-                    className="flex min-h-12 flex-col items-start justify-center rounded-lg border border-border bg-inset px-3 py-2 text-left hover:bg-subtle/70"
+                    className="flex min-h-12 flex-col items-start justify-center rounded-lg border border-border bg-inset px-3 py-2 text-left hover:bg-subtle/70 active:bg-subtle"
                   >
                     <span className="text-sm font-semibold text-fg">{era.label}</span>
                     <span className="text-xs text-fg-muted tabular-nums">
@@ -2092,7 +2296,28 @@ export function MobileShell() {
           presentation="fullscreen"
           onNavigateReference={handleStudyReferenceNavigate}
           onViewOnTimeline={handleStudyTimelineNavigate}
+          onStatusMessage={showToast}
         />
+      ) : null}
+
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-mobile-toast="true"
+          className="pointer-events-none fixed inset-x-4 top-[calc(4rem+env(safe-area-inset-top))] z-[60] flex justify-center"
+        >
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold shadow-[var(--shadow-popover)] ${
+              toast.ok
+                ? "border-accent/40 bg-fg text-fg-inverse"
+                : "border-accent bg-surface text-accent"
+            }`}
+          >
+            {toast.ok ? <Check className="size-4 shrink-0" aria-hidden="true" /> : null}
+            <span>{toast.text}</span>
+          </span>
+        </div>
       ) : null}
 
       {welcomeOpen ? <WelcomeModal /> : null}

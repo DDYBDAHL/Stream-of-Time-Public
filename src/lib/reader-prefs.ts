@@ -61,12 +61,12 @@ export function readerTypographyClasses(prefs: ReaderPrefs): {
   const fontClass = prefs.fontFamily === "sans" ? "font-sans" : "font-serif";
   const sizeClass =
     prefs.fontSize === "sm"
-      ? "text-sm @[44rem]:text-subheadline"
+      ? "text-sm @[34rem]:text-subheadline"
       : prefs.fontSize === "lg"
-        ? "text-lg @[44rem]:text-xl"
+        ? "text-lg @[34rem]:text-xl"
         : prefs.fontSize === "xl"
-          ? "text-xl @[44rem]:text-2xl"
-          : "text-base @[44rem]:text-lg";
+          ? "text-xl @[34rem]:text-2xl"
+          : "text-base @[34rem]:text-lg";
   const leadingClass =
     prefs.lineHeight === "compact"
       ? "leading-snug"

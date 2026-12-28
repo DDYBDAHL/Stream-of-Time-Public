@@ -10,6 +10,8 @@ import { toIndex, yearsBetween } from "./years.ts";
 
 export const LANE_H = 26;
 export const ITEM_H = 22;
+export const TOUCH_LANE_H = 34;
+export const TOUCH_ITEM_H = 28;
 export const BAND_PAD_Y = 6;
 export const MIN_BAND_LANES = 4;
 export const MIN_BAND_H = BAND_PAD_Y * 2 + MIN_BAND_LANES * LANE_H;
@@ -73,6 +75,7 @@ export interface TrackInput {
   highlightedIds: readonly string[];
   filters?: MapFilters;
   compareId?: string | null;
+  touchCompact?: boolean;
 }
 
 export interface LayoutInput extends TrackInput {
@@ -175,12 +178,12 @@ function findOpenLane(laneIntervals: Interval[][], left: number, right: number):
   return -1;
 }
 
-function toPrecomputedItem(candidate: Candidate, lane: number): PrecomputedItem {
+function toPrecomputedItem(candidate: Candidate, lane: number, laneH: number): PrecomputedItem {
   return {
     record: candidate.record,
     kind: candidate.kind,
     lane,
-    top: BAND_PAD_Y + lane * LANE_H + 2,
+    top: BAND_PAD_Y + lane * laneH + 2,
     worldStart: candidate.worldStart,
     worldEnd: candidate.worldEnd,
     worldLeft: candidate.worldLeft,
@@ -201,7 +204,10 @@ export function precomputeTimelineTracks({
   highlightedIds,
   filters,
   compareId,
+  touchCompact = false,
 }: TrackInput): TimelineTracks {
+  const laneH = touchCompact ? TOUCH_LANE_H : LANE_H;
+  const minBandH = BAND_PAD_Y * 2 + MIN_BAND_LANES * laneH;
   const highlightSet = new Set(highlightedIds);
   const maxLanes = maxLanesForZoom(pxPerYear);
   const activeBands = filterBands(bands, filters);
@@ -322,7 +328,7 @@ export function precomputeTimelineTracks({
         }
       }
       laneIntervals[lane].push({ left: item.worldLeft, right: item.worldRight });
-      placed.push(toPrecomputedItem(item, lane));
+      placed.push(toPrecomputedItem(item, lane, laneH));
     }
 
     // Pass 2: Opportunistically fill unused space in already-open lanes (or lane 0) with deferred items.
@@ -335,7 +341,7 @@ export function precomputeTimelineTracks({
       }
       if (lane !== -1) {
         laneIntervals[lane].push({ left: item.worldLeft, right: item.worldRight });
-        placed.push(toPrecomputedItem(item, lane));
+        placed.push(toPrecomputedItem(item, lane, laneH));
       } else {
         overflow.push(item);
       }
@@ -366,7 +372,7 @@ export function precomputeTimelineTracks({
           laneIntervals.push([]);
         }
         laneIntervals[lane].push({ left: single.worldLeft, right: single.worldRight });
-        placed.push(toPrecomputedItem(single, lane));
+        placed.push(toPrecomputedItem(single, lane, laneH));
         return;
       }
 
@@ -397,7 +403,7 @@ export function precomputeTimelineTracks({
         id: `${band.id}-cluster-${idx}-${sortedRecords[0].id}`,
         band: band.id,
         lane,
-        top: BAND_PAD_Y + lane * LANE_H + 2,
+        top: BAND_PAD_Y + lane * laneH + 2,
         worldLeft,
         worldRight,
         width: clusterW,
@@ -410,7 +416,7 @@ export function precomputeTimelineTracks({
     });
 
     const laneCount = Math.max(MIN_BAND_LANES, laneIntervals.length);
-    const height = Math.max(MIN_BAND_H, BAND_PAD_Y * 2 + laneCount * LANE_H);
+    const height = Math.max(minBandH, BAND_PAD_Y * 2 + laneCount * laneH);
 
     bandTracks.push({
       id: band.id,

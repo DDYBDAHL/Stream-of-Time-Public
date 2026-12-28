@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { BookMarked, BookOpen, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { PARALLEL_BEAT_STORIES, type ParallelBeat } from "@/data/quran";
 import { formatQuranBadge, parseQuranRef } from "@/lib/quran/refs";
 import { formatRefLabel, parseRef } from "@/lib/refs";
@@ -44,18 +44,28 @@ export function DetailParallelBeats({
   const surah = useStream((state) => state.surah);
   const ayah = useStream((state) => state.ayah);
   const [manualIndex, setManualIndex] = useState(0);
+  const [userPicked, setUserPicked] = useState(false);
 
   if (beats.length === 0) return null;
 
   const syncedIndex = beats.findIndex((beat) =>
     beatMatchesCurrentPosition(beat, bookIndex, chapter, surah, ayah),
   );
-  const activeIndex = syncedIndex >= 0 ? syncedIndex : Math.min(manualIndex, beats.length - 1);
+  const activeIndex =
+    dualButtons && userPicked
+      ? Math.min(manualIndex, beats.length - 1)
+      : syncedIndex >= 0
+        ? syncedIndex
+        : Math.min(manualIndex, beats.length - 1);
   const activeBeat = beats[activeIndex] ?? beats[0];
 
   const stepTo = (idx: number) => {
     const bounded = Math.min(Math.max(idx, 0), beats.length - 1);
     setManualIndex(bounded);
+    if (dualButtons) {
+      setUserPicked(true);
+      return;
+    }
     onOpenBeat(beats[bounded]);
   };
 
@@ -65,19 +75,19 @@ export function DetailParallelBeats({
       className="rounded-md border border-border bg-inset/50 p-3"
       aria-label="Parallel Story Beats"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-serif text-lg text-fg">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex min-w-0 items-center gap-2 font-serif text-base text-fg medium:text-lg">
           <Sparkles className="size-4 shrink-0 text-accent" aria-hidden="true" />
-          <span>Parallel Story Beats</span>
+          <span className="truncate">Parallel Beats</span>
         </h3>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             data-detail-beat-prev="true"
             aria-label="Previous parallel story beat"
             disabled={activeIndex <= 0}
             onClick={() => stepTo(activeIndex - 1)}
-            className="inline-flex size-11 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40 desk:size-9"
+            className="inline-flex size-11 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset active:bg-inset disabled:opacity-40 desk:size-9"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
@@ -90,7 +100,7 @@ export function DetailParallelBeats({
             aria-label="Next parallel story beat"
             disabled={activeIndex >= beats.length - 1}
             onClick={() => stepTo(activeIndex + 1)}
-            className="inline-flex size-11 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40 desk:size-9"
+            className="inline-flex size-11 items-center justify-center rounded border border-border bg-surface text-fg hover:bg-inset active:bg-inset disabled:opacity-40 desk:size-9"
           >
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
@@ -107,7 +117,7 @@ export function DetailParallelBeats({
                 data-detail-beat-item={idx}
                 aria-current={active ? "step" : undefined}
                 onClick={() => stepTo(idx)}
-                className={`flex min-h-11 w-full flex-col gap-1 rounded-md border px-3 py-2 text-left text-xs transition-colors desk:min-h-9 ${
+                className={`flex min-h-11 w-full flex-col gap-1 rounded-md border px-3 py-2 text-left text-xs transition-colors active:bg-inset desk:min-h-9 ${
                   active
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
@@ -131,24 +141,22 @@ export function DetailParallelBeats({
       >
         <p>{activeBeat.note}</p>
         {dualButtons ? (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => onOpenBeat(activeBeat, "bible")}
-              className="inline-flex min-h-11 items-center gap-2 rounded border border-border bg-inset px-3 py-1 text-xs font-semibold text-accent hover:bg-subtle/70 desk:min-h-9"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded border border-border bg-inset px-2 py-1 text-xs font-semibold text-accent hover:bg-subtle/70 active:bg-subtle desk:min-h-9"
             >
-              <BookOpen className="size-4" aria-hidden="true" />
-              <span>Open {formatRefLabel(activeBeat.bibleRef)}</span>
+              <BookOpen className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Open Bible</span>
             </button>
             <button
               type="button"
               onClick={() => onOpenBeat(activeBeat, "quran")}
-              className="inline-flex min-h-11 items-center gap-2 rounded border border-border bg-inset px-3 py-1 text-xs font-semibold text-accent hover:bg-subtle/70 desk:min-h-9"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded border border-border bg-inset px-2 py-1 text-xs font-semibold text-accent hover:bg-subtle/70 active:bg-subtle desk:min-h-9"
             >
-              <BookOpen className="size-4" aria-hidden="true" />
-              <span>
-                Open {formatQuranBadge(activeBeat.quranRef)?.citation ?? activeBeat.quranRef}
-              </span>
+              <BookMarked className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Open Quran</span>
             </button>
           </div>
         ) : null}
@@ -167,6 +175,7 @@ export function SplitParallelBeatsBar() {
   const openParallelBeat = useStream((state) => state.openParallelBeat);
 
   const [pickedStoryId, setPickedStoryId] = useState<string | null>(null);
+  const [noteExpanded, setNoteExpanded] = useState(false);
 
   const positionMatch = useMemo(() => {
     for (const story of PARALLEL_BEAT_STORIES) {
@@ -226,7 +235,7 @@ export function SplitParallelBeatsBar() {
           data-split-beats-story="true"
           value={story.id}
           onChange={(event) => jumpToBeat(event.target.value, 0)}
-          className="min-h-9 min-w-0 max-w-full rounded-md border border-border bg-surface px-2 text-xs font-semibold text-fg"
+          className="min-h-11 min-w-0 max-w-full rounded-md border border-border bg-surface px-2 text-base font-semibold text-fg desk:min-h-9 desk:text-xs"
         >
           {PARALLEL_BEAT_STORIES.map((item) => (
             <option key={item.id} value={item.id}>
@@ -242,7 +251,7 @@ export function SplitParallelBeatsBar() {
             aria-label="Previous parallel scene"
             disabled={isBeatActive && activeBeatIndex <= 0}
             onClick={() => jumpToBeat(story.id, isBeatActive ? activeBeatIndex - 1 : 0)}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset active:bg-inset disabled:opacity-40 desk:size-9"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
@@ -254,7 +263,7 @@ export function SplitParallelBeatsBar() {
             data-split-beats-scene="true"
             value={activeBeatIndex}
             onChange={(event) => jumpToBeat(story.id, Number(event.target.value))}
-            className="min-h-9 min-w-0 max-w-full flex-1 rounded-md border border-border bg-surface px-2 text-xs text-fg"
+            className="min-h-11 min-w-0 max-w-full flex-1 rounded-md border border-border bg-surface px-2 text-base text-fg desk:min-h-9 desk:text-xs"
           >
             {story.beats.map((beat, idx) => (
               <option key={`${beat.bibleRef}-${beat.quranRef}`} value={idx}>
@@ -270,15 +279,22 @@ export function SplitParallelBeatsBar() {
             onClick={() =>
               jumpToBeat(story.id, isBeatActive ? activeBeatIndex + 1 : 0)
             }
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset disabled:opacity-40"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-fg hover:bg-inset active:bg-inset disabled:opacity-40 desk:size-9"
           >
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
         </div>
       </div>
-      <p className="mt-1 line-clamp-1 text-xs text-fg-soft" title={activeBeat.note}>
-        {activeBeat.note}
-      </p>
+      <button
+        type="button"
+        aria-expanded={noteExpanded}
+        onClick={() => setNoteExpanded((prev) => !prev)}
+        className="mt-1 block w-full rounded text-left text-xs text-fg-soft hover:text-fg active:bg-inset/60"
+      >
+        <span className={noteExpanded ? "block leading-relaxed" : "line-clamp-1"} title={activeBeat.note}>
+          {activeBeat.note}
+        </span>
+      </button>
     </div>
   );
 }

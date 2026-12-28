@@ -94,6 +94,7 @@ export function QuranReader({
   const [typographyOpen, setTypographyOpen] = useState(false);
   const [compareModalAyahs, setCompareModalAyahs] = useState<number[] | null>(null);
   const [dockOpen, setDockOpen] = useState(false);
+  const [swipeAnnouncement, setSwipeAnnouncement] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const swipeStartRef = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -105,6 +106,15 @@ export function QuranReader({
   const pendingAyahScrollRef = useRef(ayah != null);
   const surahMeta = SURAHS[surah - 1];
   const typo = readerTypographyClasses(readerPrefs);
+
+  useEffect(() => {
+    if (!compactMobile) return;
+    const onScrollTop = () => {
+      scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("stream-scroll-top", onScrollTop);
+    return () => window.removeEventListener("stream-scroll-top", onScrollTop);
+  }, [compactMobile]);
 
   const selectedAyahs = useMemo(() => {
     if (quranSelection.verses.length > 0) return quranSelection.verses;
@@ -257,9 +267,9 @@ export function QuranReader({
     readerPrefs.fontSize === "sm"
       ? "text-xl"
       : readerPrefs.fontSize === "lg"
-        ? "text-3xl"
+        ? "text-[1.625rem] @[34rem]:text-3xl"
         : readerPrefs.fontSize === "xl"
-          ? "text-4xl"
+          ? "text-3xl @[34rem]:text-4xl"
           : "text-2xl";
 
   useEffect(() => {
@@ -308,15 +318,16 @@ export function QuranReader({
           ? headerHeightRef.current
           : 0;
       const bottomOcclusion =
-        compactMobile && !dockOpenRef.current && headerVisibleRef.current ? 160 : 0;
+        compactMobile && !dockOpenRef.current && headerVisibleRef.current ? 92 : 0;
 
       const didScroll = scrollVerseIntoViewIfNeeded(scroller.current, node, {
         topInset: topOcclusion,
         bottomInset: bottomOcclusion,
         margin: 16,
+        instant: surahChanged,
       });
       if (didScroll || surahChanged) {
-        syncProgrammaticScroll({ reveal: surahChanged, durationMs: 600 });
+        syncProgrammaticScroll({ reveal: surahChanged, durationMs: 1200 });
       }
     }
   }, [
@@ -354,13 +365,15 @@ export function QuranReader({
       : focusedKin?.quran;
 
   const filteredSurahs = useMemo(() => {
-    const needle = surahFilter.trim().toLowerCase();
+    const rawNeedle = surahFilter.trim();
+    const needle = rawNeedle.toLowerCase();
     if (!needle) return SURAHS;
     return SURAHS.filter(
       (item) =>
         String(item.number) === needle ||
         item.name.toLowerCase().includes(needle) ||
-        item.englishName.toLowerCase().includes(needle),
+        item.englishName.toLowerCase().includes(needle) ||
+        item.arabicName.includes(rawNeedle),
     );
   }, [surahFilter]);
 
@@ -388,7 +401,7 @@ export function QuranReader({
             <div className="min-w-0">
               <h2 className="font-serif text-xl leading-tight font-semibold text-balance text-fg">
                 Surah {surahMeta.number} · {surahMeta.name}
-                <span dir="rtl" lang="ar" className="ml-2 text-base font-normal text-accent">
+                <span dir="rtl" lang="ar" className="font-arabic ml-2 text-base font-normal text-accent">
                   {surahMeta.arabicName}
                 </span>
               </h2>
@@ -671,9 +684,13 @@ export function QuranReader({
           toggleHeader();
         }}
         onTouchStart={(event) => {
-          if (!compactMobile || event.touches.length !== 1) return;
+          if (!compactMobile || dockOpen || quranSelection.active || event.touches.length !== 1) return;
           const t = event.touches[0];
+          if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
           swipeStartRef.current = { x: t.clientX, y: t.clientY, at: Date.now() };
+        }}
+        onTouchCancel={() => {
+          swipeStartRef.current = null;
         }}
         onTouchEnd={(event) => {
           if (!compactMobile || !swipeStartRef.current || event.changedTouches.length !== 1) {
@@ -687,17 +704,27 @@ export function QuranReader({
           const dx = t.clientX - start.x;
           const dy = t.clientY - start.y;
           if (Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.8) {
-            if (dx < 0 && surah < SURAHS.length) stepSurah(1);
-            else if (dx > 0 && surah > 1) stepSurah(-1);
+            if (dx < 0 && surah < SURAHS.length) {
+              stepSurah(1);
+              const next = SURAHS[useStream.getState().surah - 1];
+              if (next) setSwipeAnnouncement(`Opened Surah ${next.number} ${next.name}`);
+            } else if (dx > 0 && surah > 1) {
+              stepSurah(-1);
+              const next = SURAHS[useStream.getState().surah - 1];
+              if (next) setSwipeAnnouncement(`Opened Surah ${next.number} ${next.name}`);
+            }
           }
         }}
-        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 medium:px-8"
         style={{
           paddingTop: (compactMobile ? topInset : headerHeight) + 16,
-          paddingBottom: compactMobile && !(dockOpen && hasSelection) ? 160 : 24,
+          paddingBottom: compactMobile && !(dockOpen && hasSelection) ? 92 : 24,
           scrollPaddingTop: (compactMobile ? topInset : headerHeight) + 16,
         }}
       >
+        <span className="sr-only" aria-live="polite">
+          {swipeAnnouncement}
+        </span>
         {error ? (
           <div className="mx-auto max-w-[68ch]">
             <p role="alert" className="text-sm text-fg">
@@ -705,7 +732,7 @@ export function QuranReader({
             </p>
             <button
               type="button"
-              className="mt-3 inline-flex min-h-11 items-center rounded-md bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent"
+              className="mt-3 inline-flex min-h-11 items-center rounded-md bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent active:opacity-80"
               onClick={() => {
                 dropQuran(quranTranslation);
                 setError(null);
@@ -725,41 +752,91 @@ export function QuranReader({
             </button>
           </div>
         ) : !ayahs ? (
-          <p role="status" className="mx-auto max-w-[68ch] text-sm text-fg-soft">
-            Opening {meta?.label ?? quranTranslation}…
-          </p>
+          <div role="status" className="mx-auto max-w-[68ch] space-y-3">
+            <p className="text-sm text-fg-soft">
+              Opening {meta?.label ?? quranTranslation}…
+            </p>
+            <div aria-hidden="true" className="space-y-3 pt-1">
+              <div className="h-6 w-2/3 animate-pulse rounded bg-inset" />
+              <div className="h-4 w-full animate-pulse rounded bg-inset" />
+              <div className="h-4 w-11/12 animate-pulse rounded bg-inset" />
+              <div className="h-4 w-4/5 animate-pulse rounded bg-inset" />
+              <div className="h-4 w-full animate-pulse rounded bg-inset" />
+              <div className="h-4 w-3/4 animate-pulse rounded bg-inset" />
+            </div>
+          </div>
         ) : (
           <article className="mx-auto max-w-[68ch]">
             {compactMobile ? (
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-serif text-base leading-snug font-semibold italic text-fg-soft">
-                    {surahMeta.englishName} · {surahMeta.revelation}
-                  </p>
-                  <h2 className="mt-1 flex items-baseline gap-2">
-                    <span className="font-serif text-4xl leading-none font-normal text-fg-muted select-none tabular-nums">
-                      {surahMeta.number}
+              <div data-mobile-chapter-intro="true" className="mb-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-serif text-xl leading-tight font-semibold text-fg">
+                        {surahMeta.number}. {surahMeta.name}
+                      </h2>
+                      <span className="rounded-full border border-border bg-inset px-2 py-1 text-xs font-medium text-fg-muted">
+                        {meta?.shortLabel ?? quranTranslation}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-4 text-fg-muted tabular-nums">
+                      {surahMeta.englishName} · {surahMeta.revelation} · {surahMeta.ayahs} ayahs
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <span dir="rtl" lang="ar" className="font-arabic text-2xl leading-tight text-accent">
+                      {surahMeta.arabicName}
                     </span>
-                    <span className="font-serif text-xl leading-tight font-semibold text-fg">
-                      {surahMeta.name}
-                    </span>
-                  </h2>
+                    <button
+                      type="button"
+                      data-quran-view-timeline="true"
+                      onClick={() => handleViewOnTimeline(hasSelection ? (anchorAyah ?? null) : null)}
+                      title={`View ${timelineTarget.label} on the timeline`}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70 active:bg-highlight"
+                    >
+                      <Compass className="size-4" aria-hidden="true" />
+                      <span>Timeline</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-2">
-                  <span dir="rtl" lang="ar" className="font-arabic text-xl leading-tight text-accent">
-                    {surahMeta.arabicName}
-                  </span>
-                  <button
-                    type="button"
-                    data-quran-view-timeline="true"
-                    onClick={() => handleViewOnTimeline(hasSelection ? (anchorAyah ?? null) : null)}
-                    title={`View ${timelineTarget.label} on the timeline`}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70"
+                {selectedParallel && selectedParallel.surahRefs.length > 0 ? (
+                  <div
+                    role="region"
+                    aria-label="Parallel passages"
+                    className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]"
                   >
-                    <Compass className="size-4" aria-hidden="true" />
-                    <span>Timeline</span>
-                  </button>
-                </div>
+                    <span className="shrink-0 text-xs font-semibold text-accent">
+                      {selectedParallel.quranicName.replace(/\s*\([^)]*\)/g, "")}:
+                    </span>
+                    {selectedParallel.surahRefs.map((ref) => {
+                      const parsed = parseQuranRef(ref);
+                      const badge = formatQuranBadge(ref);
+                      if (!parsed) return null;
+                      const isCurrent =
+                        parsed.surah === surah &&
+                        (parsed.ayahStart == null || ayah === parsed.ayahStart);
+                      return (
+                        <button
+                          key={ref}
+                          type="button"
+                          className={`min-h-11 shrink-0 rounded-full border px-3 text-xs transition-colors active:opacity-80 ${
+                            isCurrent
+                              ? "border-accent bg-highlight font-semibold text-fg"
+                              : "border-border bg-inset text-accent hover:bg-subtle/70"
+                          }`}
+                          onClick={() =>
+                            openQuranPassage(parsed.surah, parsed.ayahStart, parsed.ayahEnd, {
+                              openReader: false,
+                              keepSelection: true,
+                            })
+                          }
+                        >
+                          {badge ? badge.citation : ref}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -771,7 +848,7 @@ export function QuranReader({
                 <span>{arabicError}</span>
                 <button
                   type="button"
-                  className="min-h-11 rounded border border-border bg-surface px-3 font-medium text-accent hover:bg-inset desk:min-h-9"
+                  className="min-h-11 rounded border border-border bg-surface px-3 font-medium text-accent hover:bg-inset active:bg-inset desk:min-h-9"
                   onClick={() => {
                     dropQuranArabic();
                     setArabicError(null);
@@ -811,6 +888,19 @@ export function QuranReader({
                   const hasNote = Boolean(notes[studyKey]);
                   const pressHandlers = getPressHandlers(number);
                   const selectAyah = (shiftKey: boolean, toggleKey: boolean) => {
+                    if (
+                      compactMobile &&
+                      dockOpen &&
+                      active &&
+                      !isMultiSelect &&
+                      !quranSelection.active &&
+                      !shiftKey &&
+                      !toggleKey
+                    ) {
+                      clearQuranSelection();
+                      setDockOpen(false);
+                      return;
+                    }
                     selectQuranAyah(number, {
                       shiftKey,
                       toggleKey,
@@ -838,8 +928,8 @@ export function QuranReader({
                       className={`verse-touch-target mr-1 inline box-decoration-clone cursor-pointer rounded px-1 py-1 text-left transition-colors ${
                         active
                           ? hl
-                            ? "ring-1 ring-accent"
-                            : "bg-highlight"
+                            ? "underline decoration-accent decoration-2 underline-offset-4"
+                            : "bg-highlight underline decoration-accent/70 decoration-1 underline-offset-4"
                           : marked && !hl
                             ? "bg-inset"
                             : !hl
@@ -908,7 +998,7 @@ export function QuranReader({
                               }
                             : undefined
                         }
-                        className={`verse-touch-target flex min-h-11 w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
+                        className={`verse-touch-target block min-h-11 w-full rounded-md px-2 py-2 text-left transition-colors active:bg-highlight/70 ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
                           active
                             ? hl
                               ? "ring-2 ring-accent"
@@ -922,48 +1012,68 @@ export function QuranReader({
                         {...pressHandlers}
                         onClick={(event) => {
                           if (consumeSuppressedClick()) return;
+                          const shiftKey = event.shiftKey;
+                          const toggleKey = event.metaKey || event.ctrlKey;
+                          if (
+                            compactMobile &&
+                            dockOpen &&
+                            active &&
+                            !isMultiSelect &&
+                            !quranSelection.active &&
+                            !shiftKey &&
+                            !toggleKey
+                          ) {
+                            clearQuranSelection();
+                            setDockOpen(false);
+                            return;
+                          }
                           selectQuranAyah(number, {
-                            shiftKey: event.shiftKey,
-                            toggleKey: event.metaKey || event.ctrlKey,
+                            shiftKey,
+                            toggleKey,
                             openReader: !hideCloseButton,
                           });
                           setDockOpen(true);
                         }}
                       >
-                        <span className="min-w-0 flex-1">
-                          {arabicText ? (
-                            <span
-                              dir="rtl"
-                              lang="ar"
-                              data-quran-arabic-text="true"
-                              className={`font-arabic ${arabicSizeClass} mb-1 block text-right text-fg`}
-                            >
-                              {arabicText}
+                        {arabicText ? (
+                          <span
+                            dir="rtl"
+                            lang="ar"
+                            data-quran-arabic-text="true"
+                            className={`font-arabic ${arabicSizeClass} mb-3 block text-right text-fg`}
+                          >
+                            {arabicText}
+                            <span className="mr-2 font-sans text-sm text-accent tabular-nums">
+                              ﴿{number}﴾
                             </span>
-                          ) : null}
-                          <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
-                            {number}
-                          </sup>
-                          {text}
-                        </span>
-                        {isBookmarked || hasNote ? (
-                          <span className="mt-2 flex shrink-0 items-center gap-1 text-fg-muted">
-                            {isBookmarked ? (
-                              <Bookmark
-                                role="img"
-                                className="size-3 fill-current text-accent"
-                                aria-label="Bookmarked"
-                              />
-                            ) : null}
-                            {hasNote ? (
-                              <StickyNote
-                                role="img"
-                                className="size-3 text-accent"
-                                aria-label="Has note"
-                              />
-                            ) : null}
                           </span>
                         ) : null}
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 flex-1">
+                            <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
+                              {number}
+                            </sup>
+                            {text}
+                          </span>
+                          {isBookmarked || hasNote ? (
+                            <span className="mt-1 flex shrink-0 items-center gap-1 text-fg-muted">
+                              {isBookmarked ? (
+                                <Bookmark
+                                  role="img"
+                                  className="size-3 fill-current text-accent"
+                                  aria-label="Bookmarked"
+                                />
+                              ) : null}
+                              {hasNote ? (
+                                <StickyNote
+                                  role="img"
+                                  className="size-3 text-accent"
+                                  aria-label="Has note"
+                                />
+                              ) : null}
+                            </span>
+                          ) : null}
+                        </span>
                       </button>
                     </li>
                   );
@@ -974,6 +1084,28 @@ export function QuranReader({
               {meta?.note} Arabic Uthmani script: Tanzil Project (tanzil.net), CC BY 3.0. Quranic
               parallels sit beside the Ussher / Hebrew-text chronology without altering its dates.
             </footer>
+            {compactMobile ? (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={surah <= 1}
+                  onClick={() => stepSurah(-1)}
+                  className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70 active:bg-subtle disabled:opacity-35"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                  <span>Previous</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={surah >= SURAHS.length}
+                  onClick={() => stepSurah(1)}
+                  className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70 active:bg-subtle disabled:opacity-35"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
           </article>
         )}
       </div>
@@ -982,7 +1114,7 @@ export function QuranReader({
         <div
           className={
             compactMobile
-              ? "z-30 shrink-0 bg-chrome"
+              ? "z-[35] shrink-0 bg-chrome medium:pb-[env(safe-area-inset-bottom)]"
               : "z-20 shrink-0"
           }
         >
@@ -1046,42 +1178,73 @@ export function QuranReader({
             <label className="sr-only" htmlFor="surah-filter">
               Filter surahs
             </label>
-            <input
-              id="surah-filter"
-              value={surahFilter}
-              onChange={(event) => setSurahFilter(event.target.value)}
-              placeholder="Filter by number, Arabic name, or English title"
-              className="min-h-11 w-full rounded-md border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
-            />
-            <ul className="space-y-1">
-              {filteredSurahs.map((item) => (
-                <li key={item.number}>
-                  <button
-                    type="button"
-                    aria-current={item.number === surah ? "true" : undefined}
-                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm ${
-                      item.number === surah ? "bg-highlight font-semibold" : "hover:bg-inset"
-                    }`}
-                    onClick={() => {
-                      openQuranPassage(item.number, null, null, {
-                        openReader: true,
-                        keepSelection: true,
-                      });
-                      setPickerOpen(false);
-                    }}
-                  >
-                    <span className="min-w-0 truncate">
-                      <span className="font-semibold text-accent tabular-nums">{item.number}.</span>{" "}
-                      <span className="font-medium text-fg">{item.name}</span>{" "}
-                      <span className="text-xs text-fg-muted">— {item.englishName}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-fg-muted tabular-nums">
-                      {item.ayahs}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                aria-hidden="true"
+              />
+              <input
+                id="surah-filter"
+                value={surahFilter}
+                onChange={(event) => setSurahFilter(event.target.value)}
+                placeholder="Filter by number, Arabic, or English name"
+                className="min-h-11 w-full rounded-md border border-border bg-inset py-2 pr-12 pl-9 text-base text-fg placeholder:text-fg-muted desk:text-sm"
+              />
+              {surahFilter ? (
+                <button
+                  type="button"
+                  aria-label="Clear surah filter"
+                  onClick={() => setSurahFilter("")}
+                  className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-full text-fg-muted hover:text-fg active:bg-surface/60"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+            {filteredSurahs.length === 0 ? (
+              <p className="py-6 text-center text-sm text-fg-muted">
+                No surahs match “{surahFilter}”.
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {filteredSurahs.map((item) => (
+                  <li key={item.number}>
+                    <button
+                      type="button"
+                      aria-current={item.number === surah ? "true" : undefined}
+                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm active:bg-inset ${
+                        item.number === surah ? "bg-highlight font-semibold" : "hover:bg-inset"
+                      }`}
+                      onClick={() => {
+                        openQuranPassage(item.number, null, null, {
+                          openReader: true,
+                          keepSelection: true,
+                        });
+                        setPickerOpen(false);
+                      }}
+                    >
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="font-semibold text-accent tabular-nums">{item.number}.</span>{" "}
+                        <span className="font-medium text-fg">{item.name}</span>{" "}
+                        <span className="text-xs text-fg-muted">— {item.englishName}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span
+                          dir="rtl"
+                          lang="ar"
+                          className="font-arabic text-base leading-none text-accent"
+                        >
+                          {item.arabicName}
+                        </span>
+                        <span className="min-w-7 text-right text-xs text-fg-muted tabular-nums">
+                          {item.ayahs}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </ModalShell>
       ) : null}

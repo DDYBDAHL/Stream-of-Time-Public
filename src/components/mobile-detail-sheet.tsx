@@ -31,15 +31,15 @@ export function MobileDetailSheet({ variant, onClose, children }: MobileDetailSh
   const heightStyle =
     variant === "android"
       ? extraHeightPx > 0
-        ? `min(99%, calc(91% + ${extraHeightPx}px))`
+        ? `min(96%, calc(64% + ${extraHeightPx}px))`
         : snap === "expanded"
-          ? "98.5%"
-          : "91%"
+          ? "95%"
+          : "64%"
       : extraHeightPx > 0
-        ? `min(94dvh, calc(86dvh + ${extraHeightPx}px))`
+        ? `min(94dvh, calc(64dvh + ${extraHeightPx}px))`
         : snap === "expanded"
           ? "93dvh"
-          : "86dvh";
+          : "64dvh";
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -94,8 +94,8 @@ export function MobileDetailSheet({ variant, onClose, children }: MobileDetailSh
 
   const backdropClass =
     variant === "android"
-      ? "absolute inset-0 z-[45] flex flex-col justify-end bg-scrim"
-      : "fixed inset-0 z-50 flex flex-col justify-end bg-scrim";
+      ? "absolute inset-0 z-[45] flex flex-col justify-end bg-scrim medium:flex-row medium:justify-end medium:bg-scrim/40"
+      : "fixed inset-0 z-50 flex flex-col justify-end bg-scrim medium:flex-row medium:justify-end medium:bg-scrim/40";
 
   return (
     <div className={backdropClass} role="presentation" onClick={onClose}>
@@ -111,7 +111,7 @@ export function MobileDetailSheet({ variant, onClose, children }: MobileDetailSh
           height: heightStyle,
           transform: translateY > 0 ? `translate3d(0, ${translateY}px, 0)` : undefined,
         }}
-        className={`pointer-events-auto flex flex-col overflow-hidden rounded-t-2xl border-t border-border bg-surface shadow-[var(--shadow-popover)] ${
+        className={`pointer-events-auto flex flex-col overflow-hidden rounded-t-2xl border-t border-border bg-surface shadow-[var(--shadow-popover)] medium:!h-full medium:w-[min(26rem,calc(100%-2rem))] medium:rounded-none medium:rounded-l-2xl medium:border-t-0 medium:border-l ${
           isDragging
             ? "transition-none"
             : "transition-[height,transform] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -131,7 +131,7 @@ export function MobileDetailSheet({ variant, onClose, children }: MobileDetailSh
             if (Date.now() < suppressClickUntilRef.current) return;
             setSnap((prev) => (prev === "tall" ? "expanded" : "tall"));
           }}
-          className="flex min-h-11 w-full shrink-0 touch-none select-none items-center justify-center gap-2 border-b border-border/50 bg-surface px-4 py-2 text-fg-muted hover:bg-inset/50"
+          className="flex min-h-11 w-full shrink-0 touch-none select-none items-center justify-center gap-2 border-b border-border/50 bg-surface px-4 py-2 text-fg-muted hover:bg-inset/50 active:bg-inset medium:hidden"
         >
           <span className="h-1 w-10 rounded-full bg-border-strong" aria-hidden="true" />
           {snap === "expanded" ? (

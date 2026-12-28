@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ChevronUp,
   Compass,
+  Info,
   Link2,
   StickyNote,
   X,
@@ -20,9 +21,10 @@ import { useStudyStore } from "@/lib/study-store";
 
 export interface JourneyBarProps {
   onOpenBible?: () => void;
+  onInspectRecord?: () => void;
 }
 
-export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
+export function JourneyBar({ onOpenBible, onInspectRecord }: JourneyBarProps = {}) {
   const activeJourneyId = useStream((state) => state.activeJourneyId);
   const activeJourneyStep = useStream((state) => state.activeJourneyStep);
   const stepJourney = useStream((state) => state.stepJourney);
@@ -93,9 +95,9 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
-      className="absolute top-[60px] left-1/2 z-40 w-[min(30rem,calc(100%-1rem))] -translate-x-1/2 overflow-hidden rounded-xl border border-accent/60 bg-surface text-fg shadow-[var(--shadow-popover)]"
+      className="absolute top-[60px] left-1/2 z-40 flex max-h-[calc(100%-68px)] w-[min(30rem,calc(100%-1rem))] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-accent/60 bg-surface text-fg shadow-[var(--shadow-popover)]"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-chrome/80 px-3 py-1">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-chrome/80 px-3 py-1">
         <div className="flex min-w-0 items-center gap-2">
           <Compass className="size-4 shrink-0 text-accent" aria-hidden="true" />
           <p className="truncate text-xs font-semibold tracking-wide text-accent uppercase">
@@ -111,7 +113,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
             onClick={handleShare}
             aria-label={copied ? "Journey link copied" : "Copy link to this journey"}
             title={copied ? "Link copied" : "Copy link to this journey"}
-            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
+            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset active:bg-subtle/80 hover:text-fg desk:size-9"
           >
             {copied ? (
               <Check className="size-4 text-accent" aria-hidden="true" />
@@ -124,7 +126,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label={collapsed ? "Expand guided journey" : "Collapse guided journey"}
             aria-expanded={!collapsed}
-            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
+            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset active:bg-subtle/80 hover:text-fg desk:size-9"
           >
             {collapsed ? (
               <ChevronDown className="size-4" aria-hidden="true" />
@@ -137,7 +139,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
             onClick={exitJourney}
             aria-label="Exit guided journey"
             title="Exit guided journey"
-            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
+            className="inline-flex size-11 items-center justify-center rounded text-fg-soft hover:bg-inset active:bg-subtle/80 hover:text-fg desk:size-9"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -150,8 +152,44 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
           : `Step ${stepIndex + 1} of ${journey.steps.length}: ${step.title}`}
       </span>
 
-      {!collapsed ? (
-        <div className="px-3 py-2">
+      {collapsed ? (
+        <div className="flex shrink-0 items-center justify-between gap-2 bg-surface px-3 py-1">
+          <p className="min-w-0 flex-1 truncate font-serif text-xs font-semibold text-fg">
+            {step.title}
+          </p>
+          <div className="flex shrink-0 items-center gap-1">
+            {narrow && onInspectRecord ? (
+              <button
+                type="button"
+                onClick={onInspectRecord}
+                aria-label="Inspect timeline entry details"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-inset px-2 text-xs font-medium text-fg active:bg-subtle/80"
+              >
+                <Info className="size-4 text-accent" aria-hidden="true" />
+                <span>Details</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              disabled={isFirst}
+              aria-label="Previous journey step"
+              onClick={() => stepJourney(-1)}
+              className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-inset text-fg active:bg-subtle/80 disabled:opacity-40 desk:size-9"
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label={isLast ? "Finish guided journey" : "Next journey step"}
+              onClick={() => (isLast ? exitJourney() : stepJourney(1))}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md bg-accent-solid px-2 text-xs font-semibold text-on-accent active:opacity-85 desk:min-h-9 desk:min-w-9"
+            >
+              {isLast ? "Done" : <ChevronRight className="size-4" aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
           <h3 className="font-serif text-sm font-semibold leading-snug text-fg">{step.title}</h3>
           <p className="mt-1 text-xs leading-relaxed text-fg-soft">{step.caption}</p>
 
@@ -183,13 +221,24 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1">
+                {narrow && onInspectRecord ? (
+                  <button
+                    type="button"
+                    data-journey-inspect="true"
+                    onClick={onInspectRecord}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70 active:scale-[0.98]"
+                  >
+                    <Info className="size-4 text-accent" aria-hidden="true" />
+                    <span>Details</span>
+                  </button>
+                ) : null}
                 {step.passageRef ? (
                   <button
                     type="button"
                     data-journey-read="true"
                     onClick={handleReadPassage}
                     title="Open passage in Bible reader"
-                    className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70 desk:min-h-9 desk:px-2"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70 active:scale-[0.98] desk:min-h-9 desk:px-2"
                   >
                     <BookOpen className="size-4 text-accent" aria-hidden="true" />
                     <span>Read</span>
@@ -200,7 +249,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
                   data-journey-note="true"
                   onClick={handleNoteStep}
                   title="Start a study note from this step"
-                  className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 text-xs font-medium text-accent hover:bg-accent/15 desk:min-h-9 desk:px-2"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 text-xs font-medium text-accent hover:bg-accent/15 active:scale-[0.98] desk:min-h-9 desk:px-2"
                 >
                   <StickyNote className="size-4" aria-hidden="true" />
                   <span>Note</span>
@@ -211,7 +260,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
                   type="button"
                   disabled={isFirst}
                   onClick={() => stepJourney(-1)}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70 disabled:opacity-40 desk:min-h-9 desk:px-2"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70 active:scale-[0.98] disabled:opacity-40 desk:min-h-9 desk:px-2"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                   Prev
@@ -220,7 +269,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
                   <button
                     type="button"
                     onClick={exitJourney}
-                    className="inline-flex min-h-11 items-center rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-95 desk:min-h-9"
+                    className="inline-flex min-h-11 items-center rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-95 active:scale-[0.98] desk:min-h-9"
                   >
                     Finish
                   </button>
@@ -228,7 +277,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
                   <button
                     type="button"
                     onClick={() => stepJourney(1)}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-95 desk:min-h-9"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-95 active:scale-[0.98] desk:min-h-9"
                   >
                     Next
                     <ChevronRight className="size-4" aria-hidden="true" />
@@ -238,7 +287,7 @@ export function JourneyBar({ onOpenBible }: JourneyBarProps = {}) {
             </div>
           </div>
         </div>
-      ) : null}
+      )}
     </aside>
   );
 }

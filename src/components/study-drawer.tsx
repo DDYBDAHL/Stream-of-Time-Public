@@ -154,6 +154,7 @@ export interface StudyPanelContentProps {
   onViewOnTimeline?: (ref: StudyNoteReference) => void;
   editorPresentation?: "inline" | "fullscreen" | "external";
   escapeHandlerRef?: MutableRefObject<(() => boolean) | null>;
+  inMobileTab?: boolean;
 }
 
 export function StudyPanelContent({
@@ -162,6 +163,7 @@ export function StudyPanelContent({
   onViewOnTimeline,
   editorPresentation = "inline",
   escapeHandlerRef,
+  inMobileTab = false,
 }: StudyPanelContentProps) {
   const data = useStudyStore((state) => state.data);
   const activeDraft = useStudyStore((state) => state.activeDraft);
@@ -379,7 +381,7 @@ export function StudyPanelContent({
         <div
           role="tablist"
           aria-label="Study categories"
-          className="grid grid-cols-2 gap-1 rounded-lg bg-inset p-1 medium:grid-cols-4"
+          className="flex flex-nowrap gap-1 overflow-x-auto rounded-lg bg-inset p-1 [scrollbar-width:none] medium:grid medium:grid-cols-4 medium:overflow-visible"
         >
           {(
             [
@@ -398,7 +400,7 @@ export function StudyPanelContent({
                 aria-selected={active}
                 onClick={() => setTab(entry.id)}
                 {...getItemProps(entry.id, index)}
-                className={`min-h-11 rounded-md px-2 text-xs font-semibold tabular-nums transition-colors desk:min-h-9 ${
+                className={`min-h-11 shrink-0 rounded-md px-3 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors active:opacity-80 medium:px-2 desk:min-h-9 ${
                   active
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:bg-subtle/70 hover:text-fg"
@@ -410,88 +412,89 @@ export function StudyPanelContent({
           })}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 medium:flex-nowrap">
-          <div className="relative min-w-0 basis-full medium:flex-1 medium:basis-auto">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
-              aria-hidden="true"
-            />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter notes, verses, or names…"
-              aria-label="Filter study items"
-              className="min-h-11 w-full rounded-lg border border-border bg-inset py-2 pr-11 pl-10 text-base text-fg placeholder:text-fg-muted desk:min-h-9 desk:py-1 desk:pr-9 desk:text-sm"
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="Clear filter"
-                onClick={() => setQuery("")}
-                className="absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:text-fg desk:size-9"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-
-          <div className="flex flex-1 items-center justify-end gap-2 medium:flex-none">
-            <div className="relative shrink-0" ref={templatesMenuRef}>
-              <button
-                type="button"
-                data-study-templates-toggle="true"
-                aria-label="Study templates"
-                aria-haspopup="menu"
-                aria-expanded={templatesOpen}
-                onClick={() => setTemplatesOpen((prev) => !prev)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70 desk:min-h-9"
-              >
-                <Sparkles className="size-4 shrink-0 text-accent" aria-hidden="true" />
-                <span>Templates</span>
-              </button>
-              {templatesOpen ? (
-                <div
-                  role="menu"
-                  aria-label="Bible study note templates"
-                  data-study-templates-menu="true"
-                  className="absolute right-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)]"
+        <div className="relative mt-3 flex flex-wrap items-center gap-2 medium:flex-nowrap" ref={templatesMenuRef}>
+          {items.length > 0 ? (
+            <div className="relative min-w-0 basis-full medium:flex-1 medium:basis-auto">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                aria-hidden="true"
+              />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Filter notes, verses, or names…"
+                aria-label="Filter study items"
+                className="min-h-11 w-full rounded-lg border border-border bg-inset py-2 pr-11 pl-10 text-base text-fg placeholder:text-fg-muted desk:min-h-9 desk:py-1 desk:pr-9 desk:text-sm"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Clear filter"
+                  onClick={() => setQuery("")}
+                  className="absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:text-fg active:bg-surface/60 desk:size-9"
                 >
-                  <p className="px-2 py-1 text-xs font-semibold tracking-wider text-fg-muted uppercase">
-                    Start from a Study Template
-                  </p>
-                  <div className="mt-1 max-h-72 space-y-1 overflow-y-auto overscroll-contain">
-                    {STUDY_NOTE_TEMPLATES.map((tpl) => (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        role="menuitem"
-                        data-study-template-option={tpl.id}
-                        onClick={() => startFromTemplate(tpl.id)}
-                        className="block min-h-11 w-full rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
-                      >
-                        <span className="block font-serif text-sm font-semibold text-fg">
-                          {tpl.name}
-                        </span>
-                        <span className="mt-1 block text-xs text-fg-muted">
-                          {tpl.description}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                  <X className="size-4" aria-hidden="true" />
+                </button>
               ) : null}
             </div>
+          ) : null}
+
+          <div className={`flex items-center gap-2 ${items.length > 0 ? "flex-1 justify-end medium:flex-none" : "w-full justify-between"}`}>
+            <button
+              type="button"
+              data-study-templates-toggle="true"
+              aria-label="Study templates"
+              aria-haspopup="menu"
+              aria-expanded={templatesOpen}
+              onClick={() => setTemplatesOpen((prev) => !prev)}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70 active:bg-subtle desk:min-h-9"
+            >
+              <Sparkles className="size-4 shrink-0 text-accent" aria-hidden="true" />
+              <span>Templates</span>
+            </button>
 
             <button
               type="button"
               data-new-note="true"
               onClick={() => openNewNoteEditor()}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90 desk:min-h-9"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90 active:opacity-80 desk:min-h-9"
             >
               <Plus className="size-4 shrink-0" aria-hidden="true" />
               <span>New Note</span>
             </button>
           </div>
+
+          {templatesOpen ? (
+            <div
+              role="menu"
+              aria-label="Bible study note templates"
+              data-study-templates-menu="true"
+              className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-border bg-surface p-2 text-fg shadow-[var(--shadow-popover)] medium:right-0 medium:left-auto medium:w-72"
+            >
+              <p className="px-2 py-1 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+                Start from a Study Template
+              </p>
+              <div className="mt-1 max-h-72 space-y-1 overflow-y-auto overscroll-contain">
+                {STUDY_NOTE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    role="menuitem"
+                    data-study-template-option={tpl.id}
+                    onClick={() => startFromTemplate(tpl.id)}
+                    className="block min-h-11 w-full rounded-lg px-3 py-2 text-left hover:bg-inset active:bg-inset desk:min-h-9"
+                  >
+                    <span className="block font-serif text-sm font-semibold text-fg">
+                      {tpl.name}
+                    </span>
+                    <span className="mt-1 block text-xs text-fg-muted">
+                      {tpl.description}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -507,14 +510,16 @@ export function StudyPanelContent({
             </p>
             {showNewNoteCta ? (
               <div className="mt-4 space-y-4">
-                <button
-                  type="button"
-                  onClick={() => openNewNoteEditor()}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent hover:opacity-90 desk:min-h-9"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  <span>Write a new note</span>
-                </button>
+                {items.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => openNewNoteEditor()}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent hover:opacity-90 active:opacity-80 desk:min-h-9"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    <span>Write a new note</span>
+                  </button>
+                ) : null}
                 <div className="pt-1">
                   <p className="text-xs font-medium text-fg-muted">Or start from a study template:</p>
                   <div className="mt-2 flex flex-wrap justify-center gap-2">
@@ -525,7 +530,7 @@ export function StudyPanelContent({
                         data-empty-template={tpl.id}
                         onClick={() => startFromTemplate(tpl.id)}
                         title={tpl.description}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-inset px-3 py-1 text-xs font-medium text-fg hover:border-accent hover:bg-highlight/60 desk:min-h-9"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-inset px-3 py-1 text-xs font-medium text-fg hover:border-accent hover:bg-highlight/60 active:bg-highlight desk:min-h-9"
                       >
                         <Sparkles className="size-4 text-accent" aria-hidden="true" />
                         <span>{tpl.shortLabel}</span>
@@ -557,7 +562,7 @@ export function StudyPanelContent({
                             onNavigateTarget(item.target);
                           }
                         }}
-                        className="block w-full rounded-md text-left"
+                        className="block min-h-11 w-full rounded-md text-left transition-colors active:bg-inset"
                       >
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-serif text-sm font-semibold text-fg hover:text-accent hover:underline">
@@ -594,7 +599,7 @@ export function StudyPanelContent({
                             type="button"
                             data-note-ref-link={item.key}
                             onClick={() => onNavigateReference?.(item.noteRef!)}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-fg hover:bg-inset active:bg-inset desk:min-h-9"
                           >
                             <StudyNoteRefIcon kind={item.noteRef.kind} />
                             <span>{item.noteRefLabel}</span>
@@ -605,7 +610,7 @@ export function StudyPanelContent({
                               type="button"
                               data-note-timeline-link={item.key}
                               onClick={() => onViewOnTimeline(item.noteRef!)}
-                              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 desk:min-h-9"
+                              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
                             >
                               <Compass className="size-4" aria-hidden="true" />
                               <span>View on Timeline</span>
@@ -623,7 +628,7 @@ export function StudyPanelContent({
                           aria-label={`Edit ${item.title}`}
                           title="Edit note"
                           onClick={() => openEditNoteEditor(item.key)}
-                          className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
+                          className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg active:bg-surface desk:size-9"
                         >
                           <Pencil className="size-4" aria-hidden="true" />
                         </button>
@@ -637,7 +642,7 @@ export function StudyPanelContent({
                         onClick={() =>
                           setConfirmRemoveKey((cur) => (cur === item.key ? null : item.key))
                         }
-                        className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg desk:size-9"
+                        className="inline-flex size-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface hover:text-fg active:bg-surface desk:size-9"
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
                       </button>
@@ -663,7 +668,7 @@ export function StudyPanelContent({
                         <button
                           type="button"
                           onClick={() => setConfirmRemoveKey(null)}
-                          className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
+                          className="min-h-11 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset active:bg-inset desk:min-h-9"
                         >
                           Cancel
                         </button>
@@ -671,7 +676,7 @@ export function StudyPanelContent({
                           type="button"
                           data-study-remove-confirm={item.key}
                           onClick={() => removeItem(item)}
-                          className="min-h-11 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90 desk:min-h-9"
+                          className="min-h-11 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-90 active:opacity-80 desk:min-h-9"
                         >
                           Remove
                         </button>
@@ -685,19 +690,26 @@ export function StudyPanelContent({
         )}
       </div>
 
-      <footer className="border-t border-border bg-chrome/70 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="relative flex flex-wrap items-center gap-2" ref={exportMenuRef}>
+      <footer
+        className={`border-t border-border bg-chrome/70 px-4 py-2.5 ${
+          inMobileTab
+            ? "pb-3 medium:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        }`}
+      >
+        <div className="flex flex-nowrap items-center justify-between gap-2">
+          <div className="relative flex shrink-0 items-center" ref={exportMenuRef}>
             <button
               type="button"
               data-export-notes-toggle="true"
               aria-haspopup="menu"
               aria-expanded={exportOpen}
               onClick={() => setExportOpen((open) => !open)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset active:bg-inset desk:min-h-9"
             >
               <Download className="size-4" aria-hidden="true" />
-              <span>Export Notes</span>
+              <span className="medium:hidden">Export</span>
+              <span className="hidden medium:inline">Export Notes</span>
               <ChevronDown className="size-4 opacity-75" aria-hidden="true" />
             </button>
             {exportOpen ? (
@@ -712,7 +724,7 @@ export function StudyPanelContent({
                   role="menuitem"
                   data-export-format="json"
                   onClick={() => void handleExport("json")}
-                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
+                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset active:bg-inset desk:min-h-9"
                 >
                   <FileJson className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
@@ -725,7 +737,7 @@ export function StudyPanelContent({
                   role="menuitem"
                   data-export-format="markdown"
                   onClick={() => void handleExport("markdown")}
-                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
+                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset active:bg-inset desk:min-h-9"
                 >
                   <FileText className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
@@ -738,7 +750,7 @@ export function StudyPanelContent({
                   role="menuitem"
                   data-export-format="copy-markdown"
                   onClick={() => void handleExport("copy-markdown")}
-                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset desk:min-h-9"
+                  className="flex min-h-11 w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-inset active:bg-inset desk:min-h-9"
                 >
                   <Copy className="mt-1 size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
@@ -750,7 +762,7 @@ export function StudyPanelContent({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <select
               aria-label="Import mode"
               value={importMode}
@@ -793,10 +805,11 @@ export function StudyPanelContent({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset active:bg-inset desk:min-h-9"
             >
               <Upload className="size-4" aria-hidden="true" />
-              Import JSON
+              <span className="medium:hidden">Import</span>
+              <span className="hidden medium:inline">Import JSON</span>
             </button>
           </div>
         </div>

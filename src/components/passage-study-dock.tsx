@@ -112,7 +112,7 @@ export function PassageStudyDock({
   const [noteOpen, setNoteOpen] = useState(false);
   const [highlightPickerOpen, setHighlightPickerOpen] = useState(false);
   const [draft, setDraft] = useState(note?.text ?? "");
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -123,12 +123,15 @@ export function PassageStudyDock({
   }, [studyKey, note?.text]);
 
   useEffect(() => {
-    setCopied(false);
+    setCopyStatus("idle");
   }, [label]);
 
   useEffect(() => {
     if (noteOpen) {
-      window.requestAnimationFrame(() => noteInputRef.current?.focus());
+      window.requestAnimationFrame(() => {
+        noteInputRef.current?.focus();
+        noteInputRef.current?.scrollIntoView({ block: "nearest" });
+      });
     }
   }, [noteOpen]);
 
@@ -158,14 +161,18 @@ export function PassageStudyDock({
     if (!getCopyText) return;
     const text = getCopyText();
     const ok = await copyToClipboard(text);
-    if (!ok) return;
-    setCopied(true);
+    setCopyStatus(ok ? "copied" : "error");
     if (copyTimerRef.current != null) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => {
-      setCopied(false);
+      setCopyStatus("idle");
       copyTimerRef.current = null;
-    }, 1800);
+    }, 2000);
   }
+
+  const copied = copyStatus === "copied";
+  const copyFailed = copyStatus === "error";
+  const canSaveNote = Boolean(draft.trim() || note);
+  const shortCompareLabel = compareLabel.replace(/^Compare\s+/, "Cmp ");
 
   return (
     <div
@@ -173,15 +180,15 @@ export function PassageStudyDock({
       aria-label="Passage study actions"
       data-study-dock="true"
       data-study-dock-mode={isMulti ? "range" : "single"}
-      className="@container z-20 shrink-0 border-t border-border bg-chrome px-3 py-2 text-fg shadow-[var(--shadow-dock)]"
+      className="@container z-20 shrink-0 border-t border-border bg-chrome px-3 pt-2 pb-2 text-fg shadow-[var(--shadow-dock)] medium:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
     >
       <span className="sr-only" aria-live="polite">
-        {copied ? "Copied passage to clipboard." : ""}
+        {copied ? "Copied passage to clipboard." : copyFailed ? "Could not copy to clipboard." : ""}
       </span>
 
       {isMulti ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 data-dock-range-label="true"
@@ -201,21 +208,25 @@ export function PassageStudyDock({
               type="button"
               data-dock-clear="true"
               onClick={onClear ?? onClose}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg active:bg-inset desk:min-h-9"
             >
               <X className="size-4" aria-hidden="true" />
               <span>Clear</span>
             </button>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div
+            className={`mt-2 flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] desk:flex desk:flex-wrap desk:overflow-visible desk:pb-0 ${
+              noteOpen ? "hidden desk:flex" : "flex"
+            }`}
+          >
             {getCopyText ? (
               <button
                 type="button"
                 data-dock-copy-range="true"
                 onClick={() => void handleCopy()}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
-                  copied
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
+                  copied || copyFailed
                     ? "border-accent bg-highlight text-accent"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
@@ -225,7 +236,7 @@ export function PassageStudyDock({
                 ) : (
                   <Copy className="size-4" aria-hidden="true" />
                 )}
-                <span>{copied ? "Copied" : "Copy Passage"}</span>
+                <span>{copied ? "Copied" : copyFailed ? "Failed" : "Copy"}</span>
               </button>
             ) : null}
 
@@ -237,14 +248,14 @@ export function PassageStudyDock({
                 setNoteOpen(false);
                 setHighlightPickerOpen((prev) => !prev);
               }}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
                 highlightPickerOpen || anyHighlighted
                   ? "border-accent bg-highlight text-fg"
                   : "border-border bg-surface text-fg hover:bg-inset"
               }`}
             >
               <Highlighter className="size-4" aria-hidden="true" />
-              <span>Highlight Range</span>
+              <span>Highlight</span>
               {sharedColor ? (
                 <span
                   aria-hidden="true"
@@ -266,14 +277,14 @@ export function PassageStudyDock({
                 setDraft(note?.text ?? "");
                 setNoteOpen((prev) => !prev);
               }}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
                 noteOpen || note
                   ? "border-accent bg-highlight text-fg"
                   : "border-border bg-surface text-fg hover:bg-inset"
               }`}
             >
               <StickyNote className="size-4" aria-hidden="true" />
-              <span>{note ? "Edit Note" : "Add Note"}</span>
+              <span>{note ? "Edit Note" : "Note"}</span>
               {note ? <span className="size-2 rounded-full bg-accent" aria-hidden="true" /> : null}
             </button>
 
@@ -284,10 +295,10 @@ export function PassageStudyDock({
                 aria-label={timelineTitle ?? timelineLabel}
                 onClick={onViewOnTimeline}
                 title={timelineTitle ?? timelineLabel}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70 desk:min-h-9"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70 active:bg-highlight desk:min-h-9"
               >
                 <Compass className="size-4" aria-hidden="true" />
-                <span>{timelineLabel}</span>
+                <span>Timeline</span>
               </button>
             ) : null}
 
@@ -296,10 +307,10 @@ export function PassageStudyDock({
                 type="button"
                 data-dock-compare-range="true"
                 onClick={onCompare}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset active:bg-inset desk:min-h-9"
               >
                 <Columns2 className="size-4" aria-hidden="true" />
-                <span>Compare Range</span>
+                <span>Compare</span>
               </button>
             ) : null}
           </div>
@@ -307,7 +318,7 @@ export function PassageStudyDock({
           {highlightPickerOpen ? (
             <div
               data-dock-highlight-picker="true"
-              className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2"
+              className="mt-2 flex flex-nowrap items-center gap-2 overflow-x-auto border-t border-border pt-2 pb-1 [scrollbar-width:none] desk:flex-wrap desk:overflow-visible desk:pb-0"
               role="group"
               aria-label="Highlight passage color"
             >
@@ -320,7 +331,7 @@ export function PassageStudyDock({
                     data-range-highlight-swatch={swatch.id}
                     aria-pressed={active}
                     onClick={() => setHighlights(keys, active ? null : swatch.id)}
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
                       active
                         ? "border-accent bg-surface text-fg ring-1 ring-accent"
                         : "border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg"
@@ -342,9 +353,9 @@ export function PassageStudyDock({
                 <button
                   type="button"
                   onClick={() => setHighlights(keys, null)}
-                  className="ml-auto min-h-11 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
+                  className="ml-auto min-h-11 shrink-0 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg active:bg-inset desk:min-h-9"
                 >
-                  Clear highlights
+                  Clear
                 </button>
               ) : null}
             </div>
@@ -352,8 +363,8 @@ export function PassageStudyDock({
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1">
               <span className="truncate rounded-md bg-surface px-2 py-1 font-serif text-xs font-semibold text-fg ring-1 ring-border">
                 {label}
               </span>
@@ -369,7 +380,7 @@ export function PassageStudyDock({
                       aria-label={`${active ? "Clear" : "Apply"} ${swatch.label} highlight`}
                       title={`${swatch.label} highlight`}
                       onClick={() => setHighlight(studyKey, active ? null : swatch.id)}
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-inset desk:size-9"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-inset active:bg-inset desk:size-9"
                     >
                       <span
                         aria-hidden="true"
@@ -377,142 +388,153 @@ export function PassageStudyDock({
                           backgroundColor: `var(--hl-${swatch.id}-bg)`,
                           borderColor: `var(--hl-${swatch.id}-border)`,
                         }}
-                        className={`size-6 rounded-full border-2 transition-transform ${
+                        className={`inline-flex size-6 items-center justify-center rounded-full border-2 transition-transform ${
                           active
                             ? "scale-110 ring-2 ring-fg ring-offset-1 ring-offset-chrome"
                             : ""
                         }`}
-                      />
+                      >
+                        {active ? (
+                          <Check className="size-3.5 stroke-[2.5] text-fg" aria-hidden="true" />
+                        ) : null}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-label={`Close ${unitLabel} actions`}
+              onClick={onClose}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg active:bg-inset desk:size-9"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            className={`mt-1 flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] desk:mt-2 desk:flex desk:flex-wrap desk:overflow-visible desk:pb-0 ${
+              noteOpen ? "hidden desk:flex" : "flex"
+            }`}
+          >
+            <button
+              type="button"
+              data-dock-bookmark="true"
+              aria-pressed={Boolean(bookmark)}
+              aria-label={bookmark ? "Remove bookmark" : "Bookmark passage"}
+              title={bookmark ? "Remove bookmark" : "Bookmark passage"}
+              onClick={() => toggleBookmark(studyKey)}
+              className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
+                bookmark
+                  ? "border-accent bg-highlight text-accent"
+                  : "border-border bg-surface text-fg hover:bg-inset"
+              }`}
+            >
+              <Bookmark
+                className={`size-4 ${bookmark ? "fill-current" : ""}`}
+                aria-hidden="true"
+              />
+              <span>{bookmark ? "Saved" : "Save"}</span>
+            </button>
+
+            <button
+              type="button"
+              data-dock-note-toggle="true"
+              aria-expanded={noteOpen}
+              aria-label="Edit margin note"
+              title="Add or edit margin note"
+              onClick={() => {
+                setDraft(note?.text ?? "");
+                setNoteOpen((prev) => !prev);
+              }}
+              className={`relative inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
+                noteOpen || note
+                  ? "border-accent bg-highlight text-fg"
+                  : "border-border bg-surface text-fg hover:bg-inset"
+              }`}
+            >
+              <StickyNote className="size-4" aria-hidden="true" />
+              <span>Note</span>
+              {note ? (
+                <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
+              ) : null}
+            </button>
+
+            {getCopyText ? (
               <button
                 type="button"
-                data-dock-bookmark="true"
-                aria-pressed={Boolean(bookmark)}
-                aria-label={bookmark ? "Remove bookmark" : "Bookmark passage"}
-                title={bookmark ? "Remove bookmark" : "Bookmark passage"}
-                onClick={() => toggleBookmark(studyKey)}
-                className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors desk:min-h-9 desk:min-w-9 ${
-                  bookmark
+                data-dock-copy="true"
+                aria-label={
+                  copied ? `Copied ${unitLabel}` : copyFailed ? "Copy failed" : `Copy ${unitLabel}`
+                }
+                title={`Copy ${unitLabel} with citation`}
+                onClick={() => void handleCopy()}
+                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
+                  copied || copyFailed
                     ? "border-accent bg-highlight text-accent"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
-                <Bookmark
-                  className={`size-4 ${bookmark ? "fill-current" : ""}`}
-                  aria-hidden="true"
-                />
-                <span className="hidden @[26rem]:inline">{bookmark ? "Saved" : "Save"}</span>
+                {copied ? (
+                  <Check className="size-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-4" aria-hidden="true" />
+                )}
+                <span>{copied ? "Copied" : copyFailed ? "Failed" : "Copy"}</span>
               </button>
+            ) : null}
 
+            {onToggleRangeMode ? (
               <button
                 type="button"
-                data-dock-note-toggle="true"
-                aria-expanded={noteOpen}
-                aria-label="Edit margin note"
-                title="Add or edit margin note"
-                onClick={() => {
-                  setDraft(note?.text ?? "");
-                  setNoteOpen((prev) => !prev);
-                }}
-                className={`relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors desk:min-h-9 desk:min-w-9 ${
-                  noteOpen || note
-                    ? "border-accent bg-highlight text-fg"
+                data-dock-range-toggle="true"
+                aria-pressed={rangeMode}
+                title={
+                  rangeMode
+                    ? "Cancel range selection"
+                    : `Select a multi-${unitLabel} range`
+                }
+                onClick={onToggleRangeMode}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors active:opacity-80 desk:min-h-9 ${
+                  rangeMode
+                    ? "border-accent bg-fg text-fg-inverse"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
-                <StickyNote className="size-4" aria-hidden="true" />
-                <span className="hidden @[26rem]:inline">{note ? "Note" : "Add note"}</span>
-                {note ? (
-                  <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
-                ) : null}
+                <TextSelect className="size-4" aria-hidden="true" />
+                <span>Range</span>
               </button>
+            ) : null}
 
-              {getCopyText ? (
-                <button
-                  type="button"
-                  data-dock-copy="true"
-                  aria-label={copied ? "Copied verse" : "Copy verse"}
-                  title="Copy verse with citation"
-                  onClick={() => void handleCopy()}
-                  className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors desk:min-h-9 desk:min-w-9 ${
-                    copied
-                      ? "border-accent bg-highlight text-accent"
-                      : "border-border bg-surface text-fg hover:bg-inset"
-                  }`}
-                >
-                  {copied ? (
-                    <Check className="size-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="size-4" aria-hidden="true" />
-                  )}
-                  <span className="hidden @[28rem]:inline">{copied ? "Copied" : "Copy"}</span>
-                </button>
-              ) : null}
-
-              {onToggleRangeMode ? (
-                <button
-                  type="button"
-                  data-dock-range-toggle="true"
-                  aria-pressed={rangeMode}
-                  title={
-                    rangeMode
-                      ? "Cancel range selection"
-                      : `Select a multi-${unitLabel} range`
-                  }
-                  onClick={onToggleRangeMode}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors desk:min-h-9 ${
-                    rangeMode
-                      ? "border-accent bg-fg text-fg-inverse"
-                      : "border-border bg-surface text-fg hover:bg-inset"
-                  }`}
-                >
-                  <TextSelect className="size-4" aria-hidden="true" />
-                  <span>Select Range</span>
-                </button>
-              ) : null}
-
-              {onViewOnTimeline ? (
-                <button
-                  type="button"
-                  data-dock-view-timeline="true"
-                  aria-label={timelineTitle ?? timelineLabel}
-                  onClick={onViewOnTimeline}
-                  title={timelineTitle ?? timelineLabel}
-                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-accent/40 bg-highlight/40 px-2 text-xs font-medium text-accent hover:bg-highlight/70 desk:min-h-9 desk:min-w-9"
-                >
-                  <Compass className="size-4" aria-hidden="true" />
-                  <span className="hidden @[28rem]:inline">{timelineLabel}</span>
-                </button>
-              ) : null}
-
-              {onCompare ? (
-                <button
-                  type="button"
-                  data-dock-compare="true"
-                  onClick={onCompare}
-                  title={compareTitle}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-9"
-                >
-                  <Columns2 className="size-4" aria-hidden="true" />
-                  <span>{compareLabel}</span>
-                </button>
-              ) : null}
-
+            {onViewOnTimeline ? (
               <button
                 type="button"
-                aria-label="Close verse actions"
-                onClick={onClose}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg-soft hover:bg-inset hover:text-fg desk:size-9"
+                data-dock-view-timeline="true"
+                aria-label={timelineTitle ?? timelineLabel}
+                onClick={onViewOnTimeline}
+                title={timelineTitle ?? timelineLabel}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70 active:bg-highlight desk:min-h-9"
               >
-                <X className="size-4" aria-hidden="true" />
+                <Compass className="size-4" aria-hidden="true" />
+                <span>Timeline</span>
               </button>
-            </div>
+            ) : null}
+
+            {onCompare ? (
+              <button
+                type="button"
+                data-dock-compare="true"
+                onClick={onCompare}
+                title={compareTitle}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset active:bg-inset desk:min-h-9"
+              >
+                <Columns2 className="size-4" aria-hidden="true" />
+                <span className="desk:hidden">{shortCompareLabel}</span>
+                <span className="hidden desk:inline">{compareLabel}</span>
+              </button>
+            ) : null}
           </div>
 
           {rangeMode && onToggleRangeMode ? (
@@ -520,11 +542,11 @@ export function PassageStudyDock({
               data-dock-range-hint="true"
               className="mt-2 flex items-center justify-between gap-2 rounded-md border border-accent/40 bg-highlight/60 px-3 py-2 text-xs text-fg"
             >
-              <span>Range mode: tap another {unitLabel} to select a passage</span>
+              <span>Tap another {unitLabel} to select a range</span>
               <button
                 type="button"
                 onClick={onToggleRangeMode}
-                className="inline-flex min-h-11 shrink-0 items-center rounded-md px-3 font-semibold text-accent hover:bg-surface/60 desk:min-h-8"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-md px-3 font-semibold text-accent hover:bg-surface/60 active:bg-surface/80 desk:min-h-8"
               >
                 Cancel
               </button>
@@ -538,10 +560,13 @@ export function PassageStudyDock({
           className="mt-2 space-y-2 border-t border-border pt-2"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!canSaveNote) return;
             if (isMulti) {
               const formatted = formatRangeNoteText(label, draft);
               if (formatted) setNote(studyKey, formatted);
               else deleteNote(studyKey);
+            } else if (!draft.trim() && note) {
+              deleteNote(studyKey);
             } else {
               setNote(studyKey, draft);
             }
@@ -563,7 +588,7 @@ export function PassageStudyDock({
             onChange={(event) => setDraft(event.target.value)}
             rows={2}
             placeholder={`Write a study note for ${label}…`}
-            className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:text-sm"
+            className="w-full resize-none rounded-md border border-border bg-surface px-3 py-2 text-base text-fg placeholder:text-fg-muted desk:resize-y desk:text-sm"
           />
           <div className="flex items-center justify-between gap-2">
             {note ? (
@@ -574,7 +599,7 @@ export function PassageStudyDock({
                   setDraft("");
                   setNoteOpen(false);
                 }}
-                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg active:bg-inset desk:min-h-9"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
                 <span>Delete</span>
@@ -586,13 +611,14 @@ export function PassageStudyDock({
               <button
                 type="button"
                 onClick={() => setNoteOpen(false)}
-                className="min-h-11 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
+                className="min-h-11 rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset active:bg-inset desk:min-h-9"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-11 rounded-md bg-accent-solid px-4 text-xs font-semibold text-on-accent desk:min-h-9"
+                disabled={!canSaveNote}
+                className="min-h-11 rounded-md bg-accent-solid px-4 text-xs font-semibold text-on-accent active:opacity-80 disabled:opacity-40 desk:min-h-9"
               >
                 Save note
               </button>

@@ -25,15 +25,22 @@ export function FamilyTree({ focusId }: { focusId: string }) {
   const children = childrenOf(focusId);
   const oldest = ancestors[0];
   const fullLine = descendantCount(focusId) > 0 && descendantCount(focusId) <= FULL_LINE;
+  const focusRecord = recordById(focusId);
+  const showPatriarchsNote = focusRecord?.band === "patriarchs";
 
   return (
     <section className="mt-4" aria-label="Family tree">
       <h3 className="font-serif text-lg">Family tree</h3>
-      <p className="mt-1 text-xs leading-relaxed text-fg-muted">
-        The Patriarchs row is a time lane. These lives overlap for centuries, so the generations cannot stack there.
-        Names with no age stay off that lane.
-        {oldest ? ` ${ancestors.length} generation${ancestors.length === 1 ? "" : "s"} back to ${oldest.name}.` : ""}
-      </p>
+      {showPatriarchsNote || oldest ? (
+        <p className="mt-1 text-xs leading-relaxed text-fg-muted">
+          {showPatriarchsNote
+            ? "The Patriarchs row is a time lane. These lives overlap for centuries, so the generations cannot stack there. Names with no age stay off that lane."
+            : null}
+          {oldest
+            ? `${showPatriarchsNote ? " " : ""}${ancestors.length} generation${ancestors.length === 1 ? "" : "s"} back to ${oldest.name}.`
+            : ""}
+        </p>
+      ) : null}
       <div className="mt-3">
         {ancestors.map((member, index) => {
           const ancestorSpouses = spousesOf(member.id);
@@ -60,7 +67,7 @@ export function FamilyTree({ focusId }: { focusId: string }) {
           <div className="min-w-0 py-1">
             <KinNode member={focus} selected onOpen={selectKin} />
             {spouses.length > 0 ? (
-              <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-soft">
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-soft">
                 <span>Spouse</span>
                 <SpouseNames spouses={spouses} onOpen={selectKin} />
               </p>
@@ -104,7 +111,13 @@ function DescendantList({
   const children = childrenOf(parentId);
   if (children.length === 0 || depth > 8) return null;
   if (!full && depth > 1) return null;
-  const indentClass = depth === 0 ? "mt-1 ml-2 pl-3" : depth <= 4 ? "mt-1 ml-2 pl-3" : "mt-1 ml-1 pl-2";
+  const mobileDepth = Math.min(depth, 3);
+  const indentClass =
+    mobileDepth < 3
+      ? "mt-1 ml-2 pl-3"
+      : depth <= 4
+        ? "mt-1 ml-0 pl-2 desk:ml-2 desk:pl-3"
+        : "mt-1 ml-0 pl-2 desk:ml-1 desk:pl-2";
   return (
     <ul className={`space-y-2 border-l border-border ${indentClass}`}>
       {children.map((child) => {
@@ -115,7 +128,7 @@ function DescendantList({
           <li key={child.id} className="min-w-0">
             <KinNode member={child} onOpen={onOpen} />
             {mother && mother.id !== parentId && !motherIsSpouse ? (
-              <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-muted">
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
                 <span>Mother</span>
                 <KinNode member={mother} inline onOpen={onOpen} />
               </p>
@@ -132,7 +145,7 @@ function DescendantList({
 function SpouseLine({ spouses, onOpen }: { spouses: KinMember[]; onOpen: (id: string) => void }) {
   if (spouses.length === 0) return null;
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-muted">
+    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
       <span>and</span>
       <SpouseNames spouses={spouses} onOpen={onOpen} />
     </p>
@@ -140,11 +153,8 @@ function SpouseLine({ spouses, onOpen }: { spouses: KinMember[]; onOpen: (id: st
 }
 
 function SpouseNames({ spouses, onOpen }: { spouses: KinMember[]; onOpen: (id: string) => void }) {
-  return spouses.map((spouse, index) => (
-    <span key={spouse.id} className="inline-flex items-center">
-      {index > 0 ? <span className="mr-1">,</span> : null}
-      <KinNode member={spouse} inline onOpen={onOpen} />
-    </span>
+  return spouses.map((spouse) => (
+    <KinNode key={spouse.id} member={spouse} inline onOpen={onOpen} />
   ));
 }
 
@@ -171,7 +181,7 @@ function KinNode({
       <button
         type="button"
         aria-current={selected ? "true" : undefined}
-        className="inline-flex min-h-10 items-center rounded-full border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset desk:min-h-8 desk:px-2"
+        className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-3 text-xs font-medium text-accent hover:bg-inset active:bg-inset desk:min-h-8 desk:px-2"
         onClick={() => onOpen(member.id)}
       >
         {member.name}
@@ -184,7 +194,7 @@ function KinNode({
       <button
         type="button"
         aria-current={selected ? "true" : undefined}
-        className={`inline-flex min-h-11 max-w-full flex-col justify-center rounded-md border border-dashed px-3 py-2 text-left desk:min-h-9 ${
+        className={`inline-flex min-h-11 max-w-full flex-col justify-center rounded-md border border-dashed px-3 py-2 text-left active:bg-inset/80 desk:min-h-9 ${
           selected ? "border-accent bg-highlight ring-2 ring-accent" : "border-border hover:bg-inset/50"
         }`}
         onClick={() => onOpen(member.id)}
@@ -201,7 +211,7 @@ function KinNode({
     <button
       type="button"
       aria-current={selected ? "true" : undefined}
-      className={`inline-flex min-h-11 max-w-full items-center rounded-md border px-3 py-1 text-left desk:min-h-9 ${
+      className={`inline-flex min-h-11 max-w-full items-center rounded-md border px-3 py-1 text-left active:bg-subtle/80 desk:min-h-9 ${
         selected ? "border-accent bg-highlight ring-2 ring-accent" : "border-border bg-inset hover:bg-subtle/70"
       }`}
       onClick={() => onOpen(member.id)}

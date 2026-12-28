@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Bookmark, Check, Compass, GitFork, Link2, Scale, StickyNote, Trash2, X } from "lucide-react";
 import { CompareCard } from "@/components/compare-card";
 import { FamilyTree } from "@/components/family-tree";
@@ -26,28 +26,39 @@ export interface DetailPanelProps {
 
 function RecordNoteEditor({
   savedText,
+  focusSignal,
   onSave,
   onDelete,
   onClose,
 }: {
   savedText: string;
+  focusSignal: number;
   onSave: (text: string) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(savedText);
+  const sectionRef = useRef<HTMLElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     setDraft(savedText);
   }, [savedText]);
+
+  useEffect(() => {
+    if (focusSignal <= 0) return;
+    sectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    textareaRef.current?.focus({ preventScroll: true });
+  }, [focusSignal]);
 
   const trimmed = draft.trim();
   const isDirty = trimmed !== savedText.trim();
 
   return (
     <section
+      ref={sectionRef}
       data-record-note="true"
-      className="mb-3 rounded-lg border border-border bg-inset/70 p-3 text-fg"
+      className="order-0 mb-3 rounded-lg border border-border bg-inset/70 p-3 text-fg"
       aria-label="Personal note"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -55,23 +66,22 @@ function RecordNoteEditor({
           <StickyNote className="size-4" aria-hidden="true" />
           <span>My Note</span>
         </h3>
-        {!savedText ? (
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-11 px-2 text-xs text-fg-muted hover:text-fg desk:min-h-9"
-          >
-            Hide
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex min-h-11 items-center rounded px-2 text-xs text-fg-muted hover:text-fg active:bg-surface desk:min-h-9"
+        >
+          Hide
+        </button>
       </div>
       <textarea
+        ref={textareaRef}
         rows={3}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         placeholder="Write a personal note for this timeline entry…"
         aria-label="Personal note for this timeline entry"
-        className="w-full rounded-md border border-border bg-surface px-3 py-2 text-base text-fg placeholder:text-fg-muted focus:border-accent desk:text-sm"
+        className="w-full resize-none rounded-md border border-border bg-surface px-3 py-2 text-base text-fg placeholder:text-fg-muted focus:border-accent desk:resize-y desk:text-sm"
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <div>
@@ -79,7 +89,7 @@ function RecordNoteEditor({
             <button
               type="button"
               onClick={onDelete}
-              className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-3 py-1 text-xs text-fg-soft hover:text-fg desk:min-h-9 desk:px-2"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-3 py-1 text-xs text-fg-soft hover:text-fg active:bg-inset desk:min-h-9 desk:px-2"
             >
               <Trash2 className="size-4" aria-hidden="true" />
               <span>Delete</span>
@@ -90,7 +100,7 @@ function RecordNoteEditor({
           type="button"
           disabled={!trimmed || !isDirty}
           onClick={() => onSave(trimmed)}
-          className="inline-flex min-h-11 items-center rounded-md bg-fg px-3 py-1 text-xs font-medium text-fg-inverse hover:opacity-90 disabled:opacity-40 desk:min-h-9"
+          className="inline-flex min-h-11 items-center rounded-md bg-fg px-3 py-1 text-xs font-medium text-fg-inverse hover:opacity-90 active:opacity-80 disabled:opacity-40 desk:min-h-9"
         >
           {savedText ? (isDirty ? "Update note" : "Saved") : "Save note"}
         </button>
@@ -135,13 +145,16 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
     tab: "biblical",
   });
   const [noteOpenForId, setNoteOpenForId] = useState<string>("");
+  const [collapsedSavedNoteId, setCollapsedSavedNoteId] = useState<string>("");
+  const [noteFocusSignal, setNoteFocusSignal] = useState<number>(0);
   const [linkCopied, setLinkCopied] = useState(false);
 
   const record = selectedId ? recordById(selectedId) : undefined;
   if (!record) return null;
   const recordRecKey = recordKey(record.id);
   const hasSavedNote = Boolean(studyNoteText);
-  const noteOpen = noteOpenForId === record.id || hasSavedNote;
+  const noteOpen =
+    noteOpenForId === record.id || (hasSavedNote && collapsedSavedNoteId !== record.id);
   const compareRecord =
     compareId && compareId !== record.id ? recordById(compareId) : undefined;
 
@@ -223,14 +236,14 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                 type="button"
                 data-detail-view-timeline="true"
                 onClick={handleViewOnTimeline}
-                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 desk:min-h-9"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
               >
                 <Compass className="size-4 shrink-0" aria-hidden="true" />
                 <span>View on Timeline</span>
               </button>
               <button
                 type="button"
-                className="min-h-11 px-2 text-sm text-accent underline desk:min-h-9"
+                className="min-h-11 px-2 text-sm text-accent underline active:opacity-75 desk:min-h-9"
                 onClick={clearKinFocus}
               >
                 Back to {record.name}
@@ -239,7 +252,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
           </div>
           <button
             type="button"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border text-fg hover:bg-inset"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border text-fg hover:bg-inset active:bg-inset"
             onClick={closeDetail}
             aria-label="Close detail"
           >
@@ -251,7 +264,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
           role={activeQuran ? "tabpanel" : undefined}
           id={activeQuran ? `detail-tabpanel-${activeTab}` : undefined}
           aria-labelledby={activeQuran ? `detail-tab-${activeTab}` : undefined}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-4 medium:pb-[max(1rem,env(safe-area-inset-bottom))]"
         >
           {activeTab === "quran" && activeQuran ? (
             <QuranParallelView
@@ -270,7 +283,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                     <li key={ref}>
                       <button
                         type="button"
-                        className="inline-flex min-h-11 items-center rounded-md border border-border bg-inset px-3 py-2 text-sm text-accent underline hover:bg-subtle/70 desk:min-h-9"
+                        className="inline-flex min-h-11 items-center rounded-md border border-border bg-inset px-3 py-2 text-sm text-accent underline hover:bg-subtle/70 active:bg-subtle desk:min-h-9"
                         onClick={() => openRef(ref, true)}
                       >
                         {formatRefLabel(ref)}
@@ -305,46 +318,58 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
       className="flex h-full max-h-[92dvh] flex-col border-t border-border bg-surface text-fg shadow-[var(--shadow-popover)] desk:max-h-none desk:border-t-0 desk:border-l desk:shadow-none"
       aria-labelledby="detail-title"
     >
-      <header className="flex items-start gap-3 border-b border-border px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold tracking-wide text-accent uppercase">{typeLabel(record)}</p>
-            {record.scope === "world" ? (
-              <span className="rounded-full border border-border bg-inset px-2 py-1 text-xs font-semibold tracking-wide text-fg-soft uppercase">
-                World history
-              </span>
-            ) : record.scope === "folklore" ? (
-              <span className="rounded-full border border-dashed border-accent/60 bg-highlight/60 px-2 py-1 text-xs font-semibold tracking-wide text-accent uppercase">
-                Myth &amp; folklore
-              </span>
+      <header className="flex flex-col border-b border-border">
+        <div className="flex items-start gap-3 px-4 pt-3 pb-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-semibold tracking-wide text-accent uppercase">{typeLabel(record)}</p>
+              {record.scope === "world" ? (
+                <span className="rounded-full border border-border bg-inset px-2 py-1 text-xs font-semibold tracking-wide text-fg-soft uppercase">
+                  World history
+                </span>
+              ) : record.scope === "folklore" ? (
+                <span className="rounded-full border border-dashed border-accent/60 bg-highlight/60 px-2 py-1 text-xs font-semibold tracking-wide text-accent uppercase">
+                  Myth &amp; folklore
+                </span>
+              ) : null}
+            </div>
+            <h2 id="detail-title" className="font-serif text-xl leading-tight text-balance desk:text-2xl">
+              {record.name}
+            </h2>
+            <p className="mt-1 text-sm text-fg-soft">
+              {spanLabel}: {formatSpan(record.startYear, record.endYear)}
+              {record.endYear != null && (record.spanKind === "life" || record.spanKind === "reign")
+                ? ` · ${yearsBetween(record.startYear, record.endYear)} years`
+                : ""}
+            </p>
+            {record.aka && record.aka.length > 0 ? (
+              <p className="mt-1 text-xs text-fg-muted">Also called {record.aka.join(" · ")}</p>
             ) : null}
+            <p className="text-xs text-fg-muted">
+              {formatAnnoMundi(record.startYear)}
+              {record.endYear != null && record.endYear !== record.startYear
+                ? ` – ${formatAnnoMundi(record.endYear)}`
+                : ""}
+              {" · "}
+              {record.band}
+            </p>
           </div>
-          <h2 id="detail-title" className="font-serif text-xl leading-tight text-balance desk:text-2xl">
-            {record.name}
-          </h2>
-          <p className="mt-1 text-sm text-fg-soft">
-            {spanLabel}: {formatSpan(record.startYear, record.endYear)}
-            {record.endYear != null && (record.spanKind === "life" || record.spanKind === "reign")
-              ? ` · ${yearsBetween(record.startYear, record.endYear)} years`
-              : ""}
-          </p>
-          {record.aka && record.aka.length > 0 ? (
-            <p className="mt-1 text-xs text-fg-muted">Also called {record.aka.join(" · ")}</p>
-          ) : null}
-          <p className="text-xs text-fg-muted">
-            {formatAnnoMundi(record.startYear)}
-            {record.endYear != null && record.endYear !== record.startYear
-              ? ` – ${formatAnnoMundi(record.endYear)}`
-              : ""}
-            {" · "}
-            {record.band}
-          </p>
-          <div className="mt-2 flex flex-nowrap gap-2 overflow-x-auto pb-1 desk:flex-wrap desk:overflow-visible desk:pb-0">
+          <button
+            type="button"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border text-fg hover:bg-inset active:bg-inset"
+            onClick={closeDetail}
+            aria-label="Close detail"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="relative pb-3">
+          <div className="flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] desk:flex-wrap desk:overflow-visible desk:pb-0">
             <button
               type="button"
               data-detail-view-timeline="true"
               onClick={handleViewOnTimeline}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-accent hover:bg-accent/15 desk:min-h-9"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
             >
               <Compass className="size-4 shrink-0" aria-hidden="true" />
               <span>View on Timeline</span>
@@ -358,7 +383,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                 else if (compareRecord) clearCompare();
                 else startPickingCompare();
               }}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors active:bg-inset desk:min-h-9 ${
                 pickingCompare || compareRecord
                   ? "border-compare bg-inset text-compare"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
@@ -377,8 +402,12 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               type="button"
               data-detail-arcs-toggle="true"
               aria-pressed={showArcs}
-              onClick={toggleShowArcs}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
+              onClick={() => {
+                const turningOn = !showArcs;
+                toggleShowArcs();
+                if (turningOn && onFocusTimeline) onFocusTimeline();
+              }}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors active:bg-inset desk:min-h-9 ${
                 showArcs
                   ? "border-accent bg-highlight text-accent"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
@@ -392,7 +421,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               data-detail-bookmark="true"
               aria-pressed={studyBookmarked}
               onClick={() => toggleBookmark(recordRecKey)}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors active:bg-inset desk:min-h-9 ${
                 studyBookmarked
                   ? "border-accent bg-highlight text-accent"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
@@ -410,14 +439,17 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               aria-expanded={noteOpen}
               onClick={() => {
                 if (activeTab !== "biblical") setTab("biblical");
-                if (hasSavedNote) {
-                  setNoteOpenForId(record.id);
+                if (noteOpen) {
+                  if (hasSavedNote) setCollapsedSavedNoteId(record.id);
+                  setNoteOpenForId("");
                 } else {
-                  setNoteOpenForId((prev) => (prev === record.id ? "" : record.id));
+                  setCollapsedSavedNoteId("");
+                  setNoteOpenForId(record.id);
+                  setNoteFocusSignal((n) => n + 1);
                 }
               }}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors desk:min-h-9 ${
-                hasSavedNote || noteOpenForId === record.id
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors active:bg-inset desk:min-h-9 ${
+                noteOpen
                   ? "border-accent bg-highlight text-accent"
                   : "border-border bg-inset/60 text-fg hover:bg-inset"
               }`}
@@ -446,7 +478,7 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                   ? `Copy link comparing ${record.name} & ${compareRecord.name}`
                   : `Copy link to ${record.name}`
               }
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-border bg-inset/60 px-3 py-1 text-xs font-medium whitespace-nowrap text-fg transition-colors hover:bg-inset desk:min-h-9"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-border bg-inset/60 px-3 py-1 text-xs font-medium whitespace-nowrap text-fg transition-colors hover:bg-inset active:bg-inset desk:min-h-9"
             >
               {linkCopied ? (
                 <Check className="size-4 shrink-0 text-accent" aria-hidden="true" />
@@ -459,22 +491,18 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               {linkCopied ? `Link to ${record.name} copied.` : ""}
             </span>
           </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 bottom-3 w-8 bg-gradient-to-l from-surface to-transparent desk:hidden"
+          />
         </div>
-        <button
-          type="button"
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border text-fg hover:bg-inset"
-          onClick={closeDetail}
-          aria-label="Close detail"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
       </header>
       {activeQuran ? <PerspectiveTabs activeTab={activeTab} onSelect={setTab} /> : null}
       <div
         role={activeQuran ? "tabpanel" : undefined}
         id={activeQuran ? `detail-tabpanel-${activeTab}` : undefined}
         aria-labelledby={activeQuran ? `detail-tab-${activeTab}` : undefined}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-4 medium:pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         {activeTab === "quran" && activeQuran ? (
           <QuranParallelView
@@ -485,29 +513,49 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
             onOpenQuranRecord={() => selectRecord("quran", { keepPassage: true })}
           />
         ) : (
-          <>
-            {compareRecord ? <CompareCard primary={record} secondary={compareRecord} /> : null}
+          <div className="flex flex-col">
+            {compareRecord ? (
+              <div className="order-0">
+                <CompareCard
+                  primary={record}
+                  secondary={compareRecord}
+                  onFitFocus={() => onFocusTimeline?.()}
+                />
+              </div>
+            ) : null}
             {noteOpen ? (
               <RecordNoteEditor
                 key={recordRecKey}
                 savedText={studyNoteText}
+                focusSignal={noteFocusSignal}
                 onSave={(text) => setNote(recordRecKey, text)}
                 onDelete={() => {
                   deleteNote(recordRecKey);
                   setNoteOpenForId("");
+                  setCollapsedSavedNoteId("");
                 }}
-                onClose={() => setNoteOpenForId("")}
+                onClose={() => {
+                  if (hasSavedNote) setCollapsedSavedNoteId(record.id);
+                  setNoteOpenForId("");
+                }}
               />
             ) : null}
-            {hasKin(record.id) ? <FamilyTree focusId={record.id} /> : null}
-            <AtThisTime record={record} onOpen={(id) => selectRecord(id, { keepPassage: true })} />
-            <div className="mt-4 space-y-3">
+            {hasKin(record.id) ? (
+              <div className="order-2 desk:order-1">
+                <FamilyTree focusId={record.id} />
+              </div>
+            ) : null}
+            <div className="order-3 desk:order-2">
+              <AtThisTime record={record} onOpen={(id) => selectRecord(id, { keepPassage: true })} />
+            </div>
+            <div className="order-1 mt-4 space-y-3 desk:order-3">
               {record.summary.split(/\n\n+/).map((paragraph, index) => (
                 <p key={index} className="text-sm leading-relaxed text-pretty text-fg-soft">
                   {paragraph}
                 </p>
               ))}
             </div>
+            <div className="order-4">
             {record.markers && record.markers.length > 0 ? (
               <section className="mt-4">
                 <h3 className="font-serif text-lg">Markers</h3>
@@ -639,7 +687,8 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
                 <p className="mt-2 text-xs text-fg-muted">Showing lives nearest the middle of this long span.</p>
               ) : null}
             </section>
-          </>
+            </div>
+          </div>
         )}
       </div>
     </article>

@@ -75,6 +75,7 @@ export function YouPane({
   const [showIosTip, setShowIosTip] = useState(false);
   const [serverDraft, setServerDraft] = useState("");
   const [serverEditorOpen, setServerEditorOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   const user = useAuthStore((state) => state.user);
   const config = useAuthStore((state) => state.config);
@@ -119,6 +120,10 @@ export function YouPane({
   useEffect(() => {
     setServerDraft(serverUrl);
   }, [serverUrl]);
+
+  useEffect(() => {
+    setConfirmSignOut(false);
+  }, [user?.id]);
 
   useEffect(() => {
     if (typeof window === "undefined" || isNative) return;
@@ -170,7 +175,7 @@ export function YouPane({
               data-you-back="true"
               aria-label="Back to previous view"
               onClick={onBack}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset medium:hidden"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg transition-colors hover:bg-inset active:bg-inset medium:hidden"
             >
               <ArrowLeft className="size-5" aria-hidden="true" />
             </button>
@@ -192,7 +197,7 @@ export function YouPane({
               {...getSubTabProps("study", 0)}
               aria-selected={subTab === "study"}
               onClick={() => setSubTab("study")}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-xs font-semibold transition-colors active:opacity-80 ${
                 subTab === "study" ? "bg-fg text-fg-inverse" : "text-fg-soft hover:text-fg"
               }`}
             >
@@ -205,7 +210,7 @@ export function YouPane({
               {...getSubTabProps("settings", 1)}
               aria-selected={subTab === "settings"}
               onClick={() => setSubTab("settings")}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-xs font-semibold transition-colors active:opacity-80 ${
                 subTab === "settings" ? "bg-fg text-fg-inverse" : "text-fg-soft hover:text-fg"
               }`}
             >
@@ -219,6 +224,7 @@ export function YouPane({
       {effectiveSubTab === "study" ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <StudyPanelContent
+            inMobileTab
             onNavigateTarget={onNavigateTarget}
             onNavigateReference={onNavigateReference}
             onViewOnTimeline={onViewOnTimeline}
@@ -226,7 +232,8 @@ export function YouPane({
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4 pb-8">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-8 medium:pb-[calc(2rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto w-full max-w-2xl space-y-6">
           <div className="rounded-xl border border-border bg-inset/50 p-4">
             {user ? (
               <div className="space-y-3">
@@ -257,44 +264,73 @@ export function YouPane({
                             : ""}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    aria-label="Sync now"
-                    title="Sync now"
-                    disabled={syncState === "syncing"}
-                    onClick={() => void syncNow()}
-                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-fg transition-colors hover:bg-subtle/70 disabled:opacity-50"
+                </div>
+
+                {confirmSignOut ? (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2"
                   >
-                    {syncState === "offline" || syncState === "error" ? (
-                      <CloudOff className="size-4 text-accent" aria-hidden="true" />
-                    ) : syncState === "synced" ? (
-                      <Check className="size-4 text-accent" aria-hidden="true" />
-                    ) : (
-                      <RefreshCw
-                        className={`size-4 ${syncState === "syncing" ? "animate-spin" : ""}`}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                  {user.authProvider !== "cloudflare" ? (
+                    <span className="text-xs font-medium text-fg">Sign out of this device?</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmSignOut(false)}
+                        className="min-h-11 rounded-lg border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70 active:bg-subtle"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmSignOut(false);
+                          void logout();
+                        }}
+                        className="min-h-11 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent active:opacity-80"
+                      >
+                        Sign out
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={user.authProvider !== "cloudflare" ? "grid grid-cols-2 gap-2" : "flex"}>
                     <button
                       type="button"
-                      aria-label="Sign out"
-                      title="Sign out"
-                      onClick={() => void logout()}
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-fg-soft transition-colors hover:bg-subtle/70 hover:text-fg"
+                      disabled={syncState === "syncing"}
+                      onClick={() => void syncNow()}
+                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-fg transition-colors hover:bg-subtle/70 active:bg-subtle disabled:opacity-50"
                     >
-                      <LogOut className="size-4" aria-hidden="true" />
+                      {syncState === "offline" || syncState === "error" ? (
+                        <CloudOff className="size-4 text-accent" aria-hidden="true" />
+                      ) : syncState === "synced" ? (
+                        <Check className="size-4 text-accent" aria-hidden="true" />
+                      ) : (
+                        <RefreshCw
+                          className={`size-4 ${syncState === "syncing" ? "animate-spin" : ""}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{syncState === "syncing" ? "Syncing…" : "Sync now"}</span>
                     </button>
-                  ) : null}
-                </div>
+                    {user.authProvider !== "cloudflare" ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmSignOut(true)}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-fg-soft transition-colors hover:bg-subtle/70 hover:text-fg active:bg-subtle"
+                      >
+                        <LogOut className="size-4" aria-hidden="true" />
+                        <span>Sign out</span>
+                      </button>
+                    ) : null}
+                  </div>
+                )}
 
                 {user.role === "admin" && onOpenAdmin ? (
                   <button
                     type="button"
                     data-you-admin="true"
                     onClick={onOpenAdmin}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-accent/50 bg-highlight/50 px-3 text-sm font-semibold text-accent transition-colors hover:bg-highlight/70"
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-accent/50 bg-highlight/50 px-3 text-sm font-semibold text-accent transition-colors hover:bg-highlight/70 active:bg-highlight"
                   >
                     <span className="inline-flex min-w-0 items-center gap-2">
                       <Shield className="size-4 shrink-0" aria-hidden="true" />
@@ -317,7 +353,7 @@ export function YouPane({
                     type="button"
                     data-you-account-security="true"
                     onClick={() => onOpenAuth("login")}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-fg transition-colors hover:bg-inset"
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-fg transition-colors hover:bg-inset active:bg-inset"
                   >
                     <span className="inline-flex min-w-0 items-center gap-2">
                       <KeyRound className="size-4 shrink-0 text-accent" aria-hidden="true" />
@@ -333,7 +369,7 @@ export function YouPane({
                 ) : null}
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-fg-soft">
                     {serverError ? (
@@ -362,12 +398,12 @@ export function YouPane({
                   </div>
                 </div>
                 {config.accountsEnabled ? (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className={config.hasUsers === false || config.allowRegistration ? "grid grid-cols-2 gap-2" : "flex"}>
                     <button
                       type="button"
                       data-you-signin="true"
                       onClick={() => onOpenAuth("login")}
-                      className="min-h-11 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-subtle/70"
+                      className="min-h-11 flex-1 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-subtle/70 active:bg-subtle"
                     >
                       Sign in
                     </button>
@@ -376,7 +412,7 @@ export function YouPane({
                         type="button"
                         data-you-register="true"
                         onClick={() => onOpenAuth("register")}
-                        className="min-h-11 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90"
+                        className="min-h-11 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90 active:opacity-80"
                       >
                         {config.requireApproval && config.hasUsers !== false
                           ? "Request access"
@@ -388,7 +424,7 @@ export function YouPane({
                   <button
                     type="button"
                     onClick={() => void checkSession()}
-                    className="min-h-11 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-fg hover:bg-subtle/70"
+                    className="min-h-11 w-full rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-fg hover:bg-subtle/70 active:bg-subtle"
                   >
                     Retry
                   </button>
@@ -402,7 +438,7 @@ export function YouPane({
                   type="button"
                   aria-expanded={serverEditorOpen}
                   onClick={() => setServerEditorOpen((prev) => !prev)}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg active:bg-surface"
                 >
                   <span className="inline-flex min-w-0 items-center gap-2">
                     <Server className="size-4 shrink-0" aria-hidden="true" />
@@ -423,6 +459,11 @@ export function YouPane({
                   >
                     <input
                       type="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      inputMode="url"
+                      enterKeyHint="done"
                       value={serverDraft}
                       onChange={(event) => setServerDraft(event.target.value)}
                       placeholder="https://bible.yourdomain.com"
@@ -431,7 +472,7 @@ export function YouPane({
                     />
                     <button
                       type="submit"
-                      className="min-h-11 rounded-lg bg-fg px-4 text-sm font-semibold text-fg-inverse"
+                      className="min-h-11 rounded-lg bg-fg px-4 text-sm font-semibold text-fg-inverse active:opacity-80"
                     >
                       Save
                     </button>
@@ -454,7 +495,7 @@ export function YouPane({
                 type="button"
                 aria-label="Dismiss iOS install tip"
                 onClick={dismissIosTip}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-surface hover:text-fg"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-surface hover:text-fg active:bg-surface"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -474,7 +515,7 @@ export function YouPane({
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleThemeSelect(item.id)}
-                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium transition-colors ${
+                    className={`min-h-11 rounded-lg border px-2 text-sm font-medium transition-colors active:opacity-80 ${
                       active
                         ? "border-accent bg-fg text-fg-inverse"
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -505,7 +546,7 @@ export function YouPane({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setReadingOrder(item.id)}
-                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium transition-colors ${
+                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium transition-colors active:opacity-80 ${
                       active
                         ? "border-accent bg-fg text-fg-inverse"
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -531,7 +572,7 @@ export function YouPane({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setTranslation(item.id as TranslationId)}
-                    className={`min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors ${
+                    className={`min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors active:opacity-80 ${
                       active
                         ? "border-accent bg-fg text-fg-inverse"
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -548,7 +589,7 @@ export function YouPane({
             <h2 className="text-xs leading-4 font-semibold tracking-wider text-fg-muted uppercase">
               Quran translation
             </h2>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="mt-2 grid grid-cols-1 gap-2 medium:grid-cols-2">
               {quranCatalog.map((item) => {
                 const active = quranTranslation === item.id;
                 return (
@@ -557,7 +598,7 @@ export function YouPane({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setQuranTranslation(item.id as QuranTranslationId)}
-                    className={`min-h-11 rounded-lg border px-3 text-sm font-medium transition-colors ${
+                    className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors active:opacity-80 ${
                       active
                         ? "border-accent bg-fg text-fg-inverse"
                         : "border-border bg-inset text-fg hover:bg-subtle/70"
@@ -573,23 +614,34 @@ export function YouPane({
               data-android-quran-arabic="true"
               aria-pressed={quranArabic}
               onClick={toggleQuranArabic}
-              className={`mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 text-sm font-medium transition-colors ${
+              className={`mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 text-sm font-medium transition-colors active:opacity-80 ${
                 quranArabic
                   ? "border-accent bg-fg text-fg-inverse"
                   : "border-border bg-inset text-fg hover:bg-subtle/70"
               }`}
             >
-              <span>Arabic Uthmani script</span>
-              <span dir="rtl" lang="ar" className="text-base leading-none">
-                العربية · {quranArabic ? "On" : "Off"}
+              <span className="flex items-center gap-2">
+                <span>Arabic Uthmani script</span>
+                <span dir="rtl" lang="ar" className="font-arabic text-base leading-none">
+                  العربية
+                </span>
+              </span>
+              <span className="shrink-0 rounded-full border border-current/25 px-2 py-1 text-xs font-semibold">
+                {quranArabic ? "On" : "Off"}
               </span>
             </button>
-            {onOpenCustomTranslations ? (
+          </section>
+
+          {onOpenCustomTranslations ? (
+            <section>
+              <h2 className="text-xs leading-4 font-semibold tracking-wider text-fg-muted uppercase">
+                Custom translations
+              </h2>
               <button
                 type="button"
                 data-you-custom-translations="true"
                 onClick={() => onOpenCustomTranslations()}
-                className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-inset px-3 text-sm font-medium text-fg transition-colors hover:bg-subtle/70"
+                className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-inset px-3 text-sm font-medium text-fg transition-colors hover:bg-subtle/70 active:bg-subtle"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <BookOpen className="size-4 shrink-0 text-accent" aria-hidden="true" />
@@ -597,15 +649,15 @@ export function YouPane({
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
               </button>
-            ) : null}
-          </section>
+            </section>
+          ) : null}
 
           <section data-android-reading-comfort="true">
             <h2 className="text-xs leading-4 font-semibold tracking-wider text-fg-muted uppercase">
               Reading comfort
             </h2>
             <div className="mt-2 rounded-xl border border-border bg-canvas/50 p-4">
-              <ReaderTypographyControls />
+              <ReaderTypographyControls showPreview />
             </div>
           </section>
 
@@ -617,7 +669,7 @@ export function YouPane({
               type="button"
               data-you-about="true"
               onClick={onOpenAbout}
-              className="mt-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-border bg-inset px-4 py-3 text-left transition-colors hover:bg-subtle/70"
+              className="mt-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-border bg-inset px-4 py-3 text-left transition-colors hover:bg-subtle/70 active:bg-subtle"
             >
               <span className="flex min-w-0 items-center gap-3">
                 <CircleHelp className="size-5 shrink-0 text-accent" aria-hidden="true" />
@@ -633,6 +685,7 @@ export function YouPane({
               <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
             </button>
           </section>
+          </div>
         </div>
       )}
     </section>

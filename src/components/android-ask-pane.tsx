@@ -386,7 +386,7 @@ export function AndroidAskPane({
                 aria-selected={effectiveMode === "ai"}
                 onClick={() => setModeOverride("ai")}
                 {...modeTabs.getItemProps("ai", 0)}
-                className={`inline-flex min-h-9 items-center gap-1 rounded-md px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-11 items-center gap-1 rounded-md px-3 text-xs font-semibold transition-colors active:opacity-80 ${
                   effectiveMode === "ai"
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:text-fg"
@@ -401,7 +401,7 @@ export function AndroidAskPane({
                 aria-selected={effectiveMode === "chart"}
                 onClick={() => setModeOverride("chart")}
                 {...modeTabs.getItemProps("chart", 1)}
-                className={`inline-flex min-h-9 items-center rounded-md px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-11 items-center rounded-md px-3 text-xs font-semibold transition-colors active:opacity-80 ${
                   effectiveMode === "chart"
                     ? "bg-fg text-fg-inverse"
                     : "text-fg-soft hover:text-fg"
@@ -416,25 +416,41 @@ export function AndroidAskPane({
       </header>
 
       <div className="shrink-0 border-b border-border bg-chrome/60 px-4 py-2">
-        <div className="mx-auto flex max-w-xl flex-wrap items-center gap-2">
+        <div className="mx-auto flex max-w-xl flex-wrap items-center gap-x-2 gap-y-2">
           <p className="min-w-0 flex-1 truncate text-xs text-fg-muted">
             {effectiveMode === "ai"
               ? contextSummary
                 ? `Context: ${contextSummary}`
                 : "Grounded in Ussher chronology & scripture"
               : selectedRecord
-                ? `Offline chart · Context: ${selectedRecord.name}`
+                ? `Offline chart · ${selectedRecord.name}`
                 : "Offline chart · Chronology, kinship & notes"}
           </p>
 
-          {effectiveMode === "ai" && ai ? (
-            <div className="flex w-full flex-wrap items-center gap-2">
+          {effectiveMode === "chart" && answer ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAnswer(null);
+                setSources([]);
+                setFailed(false);
+                setQuestion("");
+              }}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs text-fg-muted hover:text-fg active:bg-inset"
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              Clear
+            </button>
+          ) : null}
+
+          {effectiveMode === "ai" && ai && (canSwitchEndpoint || activeEndpoint || ai.webSearchEnabled || (turns.length > 0 && !streaming)) ? (
+            <div className="flex w-full flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
               {canSwitchEndpoint ? (
                 <select
                   aria-label="AI model endpoint"
                   value={activeEndpointId}
                   onChange={(event) => setSelectedEndpointId(event.target.value)}
-                  className="min-h-11 min-w-0 max-w-full rounded-lg border border-border bg-surface px-3 text-base font-medium text-fg desk:text-sm"
+                  className="min-h-11 min-w-0 max-w-full flex-1 rounded-lg border border-border bg-surface px-3 text-base font-medium text-fg desk:text-sm"
                 >
                   {ai.endpoints.map((ep) => (
                     <option key={ep.id} value={ep.id}>
@@ -443,7 +459,7 @@ export function AndroidAskPane({
                   ))}
                 </select>
               ) : activeEndpoint ? (
-                <span className="inline-flex min-h-9 max-w-full items-center truncate rounded-lg border border-border bg-inset px-3 text-xs text-fg-muted">
+                <span className="inline-flex min-h-9 min-w-0 shrink items-center truncate rounded-lg border border-border bg-inset px-3 text-xs text-fg-muted">
                   <span className="truncate">
                     {activeEndpoint.label} · {activeEndpoint.model}
                   </span>
@@ -455,14 +471,14 @@ export function AndroidAskPane({
                   type="button"
                   aria-pressed={useWebSearch}
                   onClick={() => setUseWebSearch((prev) => !prev)}
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors active:opacity-80 ${
                     useWebSearch
                       ? "border-accent bg-highlight text-accent"
                       : "border-border bg-surface text-fg-soft hover:text-fg"
                   }`}
                 >
                   <Globe className="size-4" aria-hidden="true" />
-                  Web search
+                  Web
                 </button>
               ) : null}
 
@@ -470,7 +486,7 @@ export function AndroidAskPane({
                 <button
                   type="button"
                   onClick={clearConversation}
-                  className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs text-fg-muted hover:text-fg"
+                  className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs text-fg-muted hover:text-fg active:bg-inset"
                 >
                   <RotateCcw className="size-4" aria-hidden="true" />
                   Clear
@@ -486,7 +502,6 @@ export function AndroidAskPane({
           <div
             ref={scrollRef}
             role="log"
-            aria-live="polite"
             onWheel={() => {
               scrollModeRef.current = "manual";
             }}
@@ -524,7 +539,7 @@ export function AndroidAskPane({
                       <button
                         type="button"
                         onClick={onOpenAuth}
-                        className="min-h-11 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent"
+                        className="min-h-11 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent active:opacity-80"
                       >
                         Sign in
                       </button>
@@ -532,7 +547,7 @@ export function AndroidAskPane({
                     <button
                       type="button"
                       onClick={() => setModeOverride("chart")}
-                      className="min-h-11 rounded-lg border border-border bg-surface px-4 text-xs font-semibold text-fg hover:bg-inset"
+                      className="min-h-11 rounded-lg border border-border bg-surface px-4 text-xs font-semibold text-fg hover:bg-inset active:bg-inset"
                     >
                       Use Chart (Offline)
                     </button>
@@ -557,7 +572,7 @@ export function AndroidAskPane({
                           type="button"
                           disabled={Boolean(ai?.requireAuth && !user)}
                           onClick={() => void runAiQuery(prompt)}
-                          className="min-h-11 rounded-xl border border-border bg-inset px-4 py-3 text-left text-sm text-fg hover:bg-subtle/70 disabled:opacity-50"
+                          className="min-h-11 rounded-xl border border-border bg-inset px-4 py-3 text-left text-sm text-fg hover:bg-subtle/70 active:bg-subtle disabled:opacity-50"
                         >
                           {prompt}
                         </button>
@@ -576,7 +591,7 @@ export function AndroidAskPane({
                     }}
                     className={
                       turn.role === "user"
-                        ? "ml-8 rounded-2xl bg-inset px-4 py-3 text-sm text-fg"
+                        ? "ml-auto w-fit max-w-[85%] rounded-2xl bg-inset px-4 py-3 text-sm text-fg"
                         : "space-y-3 rounded-2xl border border-border bg-chrome/50 p-4 text-fg"
                     }
                   >
@@ -608,7 +623,7 @@ export function AndroidAskPane({
                                 <li key={source.id}>
                                   <button
                                     type="button"
-                                    className="min-h-11 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-accent hover:bg-inset"
+                                    className="min-h-11 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-accent hover:bg-inset active:bg-inset"
                                     onClick={() => onSelectRecord(source.id)}
                                   >
                                     {source.name}
@@ -667,7 +682,7 @@ export function AndroidAskPane({
               type="button"
               data-ask-jump-bottom="true"
               onClick={jumpToBottom}
-              className="absolute right-4 bottom-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-surface/95 px-4 py-2 text-xs font-semibold text-fg shadow-[var(--shadow-popover)] backdrop-blur-sm hover:bg-inset"
+              className="absolute bottom-3 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-surface/95 px-4 py-2 text-xs font-semibold text-fg shadow-[var(--shadow-popover)] backdrop-blur-sm hover:bg-inset active:bg-inset"
             >
               {streaming ? (
                 <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
@@ -703,7 +718,7 @@ export function AndroidAskPane({
                         <li key={source.id}>
                           <button
                             type="button"
-                            className="min-h-11 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-accent hover:bg-inset"
+                            className="min-h-11 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-accent hover:bg-inset active:bg-inset"
                             onClick={() => onSelectRecord(source.id)}
                           >
                             {source.name}
@@ -730,10 +745,10 @@ export function AndroidAskPane({
                     key={prompt}
                     type="button"
                     onClick={() => {
-                      setQuestion(prompt);
+                      setQuestion("");
                       runChartQuery(prompt);
                     }}
-                    className="min-h-11 rounded-xl border border-border bg-inset px-4 py-3 text-left text-sm text-fg hover:bg-subtle/70"
+                    className="min-h-11 rounded-xl border border-border bg-inset px-4 py-3 text-left text-sm text-fg hover:bg-subtle/70 active:bg-subtle"
                   >
                     {prompt}
                   </button>
@@ -746,63 +761,74 @@ export function AndroidAskPane({
 
       <form
         onSubmit={handleSubmit}
-        className="shrink-0 border-t border-border bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="shrink-0 border-t border-border bg-surface px-4 py-2 pb-3 medium:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         <div className="mx-auto max-w-xl space-y-2">
-          <label className="sr-only" htmlFor="android-chart-ask">
-            Question
-          </label>
-          <textarea
-            id="android-chart-ask"
-            value={question}
-            rows={2}
-            maxLength={effectiveMode === "ai" ? 1500 : undefined}
-            disabled={aiBlocked}
-            placeholder={
-              effectiveMode === "ai"
-                ? "Ask about this passage, timeline, or parallels…"
-                : "Who was alive during the time of Noah?"
-            }
-            className="w-full resize-none rounded-lg border border-border bg-inset px-3 py-2 text-base text-fg placeholder:text-fg-muted disabled:opacity-60"
-            onChange={(event) => setQuestion(event.target.value)}
-          />
-          {overChartLimit ? (
-            <p role="alert" className="text-xs font-medium text-accent">
-              Offline Chart search supports up to 400 characters. Shorten your question or switch to AI.
-            </p>
-          ) : null}
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`text-xs tabular-nums ${
-                overChartLimit ? "font-semibold text-accent" : "text-fg-muted"
-              }`}
-            >
-              {trimmedLen}/{maxChars}
-            </span>
+          <div className="flex items-end gap-2">
+            <label className="sr-only" htmlFor="android-chart-ask">
+              Question
+            </label>
+            <textarea
+              id="android-chart-ask"
+              value={question}
+              rows={1}
+              enterKeyHint="send"
+              maxLength={effectiveMode === "ai" ? 1500 : undefined}
+              disabled={aiBlocked}
+              placeholder={
+                effectiveMode === "ai"
+                  ? "Ask about this passage…"
+                  : "Ask about the timeline…"
+              }
+              className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-inset px-4 py-2 text-base leading-6 text-fg placeholder:truncate placeholder:text-fg-muted disabled:opacity-60"
+              onChange={(event) => {
+                setQuestion(event.target.value);
+                event.target.style.height = "auto";
+                event.target.style.height = `${Math.min(event.target.scrollHeight, 128)}px`;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  if (!submitDisabled && !streaming) {
+                    if (effectiveMode === "ai") void runAiQuery(question);
+                    else runChartQuery(question);
+                  }
+                }
+              }}
+            />
             {effectiveMode === "ai" && streaming ? (
               <button
                 type="button"
+                aria-label="Stop response"
                 onClick={stopStreaming}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-inset px-4 text-sm font-semibold text-fg hover:bg-subtle/70"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-inset text-fg hover:bg-subtle/70 active:bg-subtle"
               >
                 <Square className="size-4" aria-hidden="true" />
-                Stop
               </button>
             ) : (
               <button
                 type="submit"
+                aria-label="Send question"
                 disabled={submitDisabled}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-solid px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent-solid text-on-accent active:opacity-80 disabled:opacity-45"
               >
                 {effectiveMode === "ai" ? (
                   <Sparkles className="size-4" aria-hidden="true" />
                 ) : (
                   <MessageCircle className="size-4" aria-hidden="true" />
                 )}
-                Ask
               </button>
             )}
           </div>
+          {overChartLimit ? (
+            <p role="alert" className="text-xs font-medium text-accent">
+              Offline Chart search supports up to 400 characters ({trimmedLen}/{maxChars}). Shorten your question or switch to AI.
+            </p>
+          ) : trimmedLen > maxChars * 0.85 ? (
+            <p className="text-right text-xs text-fg-muted tabular-nums">
+              {trimmedLen}/{maxChars}
+            </p>
+          ) : null}
         </div>
       </form>
     </section>

@@ -459,9 +459,15 @@
 }
 
 .font-arabic {
-  font-family: "Amiri", "Scheherazade New", "Traditional Arabic", "Geeza Pro", "Noto Naskh Arabic", serif;
-  line-height: 2;
-  font-feature-settings: "kern" 1, "liga" 1;
+  font-family:
+    "Amiri",
+    "Scheherazade New",
+    "Noto Naskh Arabic",
+    "KFGQPC Uthmanic Script HAFS",
+    "Geeza Pro",
+    "Traditional Arabic",
+    serif;
+  line-height: 1.9;
 }
 
 @media (pointer: coarse) {

@@ -142,6 +142,8 @@ export function BibleReader({
   const [dockOpen, setDockOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [planLinkCopied, setPlanLinkCopied] = useState(false);
+  const [mobilePlanExpanded, setMobilePlanExpanded] = useState(false);
+  const [swipeAnnouncement, setSwipeAnnouncement] = useState("");
   const [narrowReaderTab, setNarrowReaderTab] = useState<"stacked" | "primary" | "secondary">(
     "stacked",
   );
@@ -175,6 +177,15 @@ export function BibleReader({
   const pendingChapterResetRef = useRef(false);
   const pendingVerseScrollRef = useRef(verse != null);
   const book = BOOKS[bookIndex];
+
+  useEffect(() => {
+    if (!compactMobile) return;
+    const onScrollTop = () => {
+      scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("stream-scroll-top", onScrollTop);
+    return () => window.removeEventListener("stream-scroll-top", onScrollTop);
+  }, [compactMobile]);
 
   const selectedVerses = useMemo(() => {
     if (bibleSelection.verses.length > 0) return bibleSelection.verses;
@@ -360,15 +371,16 @@ export function BibleReader({
           ? headerHeightRef.current
           : 0;
       const bottomOcclusion =
-        compactMobile && !dockOpenRef.current && headerVisibleRef.current ? 160 : 0;
+        compactMobile && !dockOpenRef.current && headerVisibleRef.current ? 92 : 0;
 
       const didScroll = scrollVerseIntoViewIfNeeded(scroller.current, node, {
         topInset: topOcclusion,
         bottomInset: bottomOcclusion,
         margin: 16,
+        instant: chapterChanged,
       });
       if (didScroll || chapterChanged) {
-        syncProgrammaticScroll({ reveal: chapterChanged, durationMs: 600 });
+        syncProgrammaticScroll({ reveal: chapterChanged, durationMs: 1200 });
       }
     }
   }, [
@@ -1043,9 +1055,13 @@ export function BibleReader({
               toggleHeader();
             }}
             onTouchStart={(event) => {
-              if (!compactMobile || event.touches.length !== 1) return;
+              if (!compactMobile || dockOpen || bibleSelection.active || event.touches.length !== 1) return;
               const t = event.touches[0];
+              if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
               swipeStartRef.current = { x: t.clientX, y: t.clientY, at: Date.now() };
+            }}
+            onTouchCancel={() => {
+              swipeStartRef.current = null;
             }}
             onTouchEnd={(event) => {
               if (!compactMobile || !swipeStartRef.current || event.changedTouches.length !== 1) {
@@ -1059,17 +1075,27 @@ export function BibleReader({
               const dx = t.clientX - start.x;
               const dy = t.clientY - start.y;
               if (Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.8) {
-                if (dx < 0 && !nextDisabled) stepChapter(1);
-                else if (dx > 0 && !prevDisabled) stepChapter(-1);
+                if (dx < 0 && !nextDisabled) {
+                  stepChapter(1);
+                  const st = useStream.getState();
+                  setSwipeAnnouncement(`Opened ${BOOKS[st.bookIndex].name} ${st.chapter}`);
+                } else if (dx > 0 && !prevDisabled) {
+                  stepChapter(-1);
+                  const st = useStream.getState();
+                  setSwipeAnnouncement(`Opened ${BOOKS[st.bookIndex].name} ${st.chapter}`);
+                }
               }
             }}
-            className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+            className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 medium:px-8"
             style={{
               paddingTop: (compactMobile ? topInset : headerHeight) + 16,
-              paddingBottom: compactMobile && !(dockOpen && hasSelection) ? 160 : 24,
+              paddingBottom: compactMobile && !(dockOpen && hasSelection) ? 92 : 24,
               scrollPaddingTop: (compactMobile ? topInset : headerHeight) + 16,
             }}
           >
+            <span className="sr-only" aria-live="polite">
+              {swipeAnnouncement}
+            </span>
             {error ? (
               <div className="mx-auto max-w-[68ch]">
                 <p role="alert" className="text-sm text-fg">
@@ -1077,7 +1103,7 @@ export function BibleReader({
                 </p>
                 <button
                   type="button"
-                  className="mt-3 inline-flex min-h-11 items-center rounded-md bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent"
+                  className="mt-3 inline-flex min-h-11 items-center rounded-md bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent active:opacity-80"
                   onClick={() => {
                     dropBible(translation);
                     setError(null);
@@ -1097,25 +1123,40 @@ export function BibleReader({
                 </button>
               </div>
             ) : !verses ? (
-              <p role="status" className="mx-auto max-w-[68ch] text-sm text-fg-soft">
-                Opening the {meta?.note ?? translation}…
-              </p>
+              <div role="status" className="mx-auto max-w-[68ch] space-y-3">
+                <p className="text-sm text-fg-soft">
+                  Opening {meta?.label ?? translation}…
+                </p>
+                <div aria-hidden="true" className="space-y-3 pt-1">
+                  <div className="h-6 w-2/3 animate-pulse rounded bg-inset" />
+                  <div className="h-4 w-full animate-pulse rounded bg-inset" />
+                  <div className="h-4 w-11/12 animate-pulse rounded bg-inset" />
+                  <div className="h-4 w-4/5 animate-pulse rounded bg-inset" />
+                  <div className="h-4 w-full animate-pulse rounded bg-inset" />
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-inset" />
+                </div>
+              </div>
             ) : (
               <article className="mx-auto max-w-[68ch]">
                 {compactMobile ? (
                   <div data-mobile-chapter-intro="true" className="mb-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h2 className="font-serif text-base leading-snug font-semibold italic text-fg-soft">
-                          {book.name}
-                        </h2>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-serif text-xl leading-tight font-semibold text-fg">
+                            {book.name} {chapter}
+                          </h2>
+                          <span className="rounded-full border border-border bg-inset px-2 py-1 text-xs font-medium text-fg-muted">
+                            {translation}
+                          </span>
+                        </div>
                         {activePlan && activePlanEntry ? (
-                          <p className="text-xs leading-4 font-medium text-accent">
+                          <p className="mt-1 text-xs leading-4 font-medium text-accent">
                             {activePlan.title} · Day {activePlanEntry.day} of{" "}
                             {activePlan.entries.length}
                           </p>
                         ) : isChronological ? (
-                          <p className="text-xs leading-4 font-medium text-accent">
+                          <p className="mt-1 text-xs leading-4 font-medium text-accent">
                             {chronoStep.eraLabel} · {formatYear(chronoStep.year)}
                           </p>
                         ) : null}
@@ -1127,10 +1168,10 @@ export function BibleReader({
                           handleViewOnTimeline(hasSelection ? (anchorVerse ?? null) : null)
                         }
                         title={`View ${timelineTarget.label} on the timeline`}
-                        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70 active:bg-highlight"
                       >
                         <Compass className="size-4" aria-hidden="true" />
-                        <span>View on Timeline</span>
+                        <span>Timeline</span>
                       </button>
                     </div>
                     {activePlan && activePlanEntry ? (
@@ -1138,96 +1179,110 @@ export function BibleReader({
                         data-mobile-reading-plan-bar="true"
                         className="mt-3 rounded-xl border border-accent/40 bg-highlight/20 p-3 text-xs text-fg"
                       >
-                        <p className="font-serif text-sm leading-snug font-semibold text-fg">
-                          {activePlanEntry.title}
-                        </p>
-                        <p className="mt-1 text-xs leading-4 text-fg-soft">
-                          {activePlanEntry.focus}
-                        </p>
-                        <p className="mt-1 text-xs leading-snug text-fg">
-                          <span className="font-semibold text-accent">Reflect: </span>
-                          {activePlanEntry.reflectionPrompt}
-                        </p>
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          {!onPlanChapter ? (
-                            <button
-                              type="button"
-                              onClick={() => goToReadingPlanDay(activePlanEntry.day)}
-                              className="inline-flex min-h-11 items-center rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent"
-                            >
-                              Resume Day {activePlanEntry.day}
-                            </button>
-                          ) : null}
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="min-w-0 flex-1 truncate font-serif text-sm leading-snug font-semibold text-fg">
+                            {activePlanEntry.title}
+                          </p>
                           <button
                             type="button"
-                            data-mobile-plan-complete="true"
-                            aria-pressed={planDayDone}
-                            onClick={() =>
-                              toggleReadingPlanDayComplete(activePlan.id, activePlanEntry.day)
-                            }
-                            className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-xs font-medium ${
-                              planDayDone
-                                ? "border-accent bg-accent-solid text-on-accent"
-                                : "border-border bg-surface text-fg"
-                            }`}
+                            aria-expanded={mobilePlanExpanded}
+                            onClick={() => setMobilePlanExpanded((prev) => !prev)}
+                            className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-accent active:bg-inset"
                           >
-                            <Check className="size-4" aria-hidden="true" />
-                            <span>{planDayDone ? "Done" : "Mark done"}</span>
-                          </button>
-                          <button
-                            type="button"
-                            data-mobile-plan-note="true"
-                            onClick={() => {
-                              const study = useStudyStore.getState();
-                              study.openNewNoteEditor(
-                                buildReadingPlanNote(activePlan, activePlanEntry),
-                              );
-                            }}
-                            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent"
-                          >
-                            <StickyNote className="size-4" aria-hidden="true" />
-                            <span>Note</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={activePlanEntry.day <= 1}
-                            aria-label="Previous plan reading"
-                            onClick={() => stepReadingPlan(-1)}
-                            className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
-                          >
-                            <ChevronLeft className="size-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={activePlanEntry.day >= activePlan.entries.length}
-                            aria-label="Next plan reading"
-                            onClick={() => stepReadingPlan(1)}
-                            className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg disabled:opacity-35"
-                          >
-                            <ChevronRight className="size-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPlansModalOpen(true)}
-                            className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft"
-                          >
-                            Plans
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => exitReadingPlan()}
-                            className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft"
-                          >
-                            Exit
+                            {mobilePlanExpanded ? "Hide" : "Plan"}
                           </button>
                         </div>
+                        {mobilePlanExpanded ? (
+                          <>
+                            <p className="mt-2 text-xs leading-4 text-fg-soft">
+                              {activePlanEntry.focus}
+                            </p>
+                            <p className="mt-1 text-xs leading-snug text-fg">
+                              <span className="font-semibold text-accent">Reflect: </span>
+                              {activePlanEntry.reflectionPrompt}
+                            </p>
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              {!onPlanChapter ? (
+                                <button
+                                  type="button"
+                                  onClick={() => goToReadingPlanDay(activePlanEntry.day)}
+                                  className="inline-flex min-h-11 items-center rounded-md bg-accent-solid px-3 text-xs font-semibold text-on-accent active:opacity-80"
+                                >
+                                  Resume Day {activePlanEntry.day}
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                data-mobile-plan-complete="true"
+                                aria-pressed={planDayDone}
+                                onClick={() =>
+                                  toggleReadingPlanDayComplete(activePlan.id, activePlanEntry.day)
+                                }
+                                className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-xs font-medium active:opacity-80 ${
+                                  planDayDone
+                                    ? "border-accent bg-accent-solid text-on-accent"
+                                    : "border-border bg-surface text-fg"
+                                }`}
+                              >
+                                <Check className="size-4" aria-hidden="true" />
+                                <span>{planDayDone ? "Done" : "Mark done"}</span>
+                              </button>
+                              <button
+                                type="button"
+                                data-mobile-plan-note="true"
+                                onClick={() => {
+                                  const study = useStudyStore.getState();
+                                  study.openNewNoteEditor(
+                                    buildReadingPlanNote(activePlan, activePlanEntry),
+                                  );
+                                }}
+                                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent active:bg-highlight"
+                              >
+                                <StickyNote className="size-4" aria-hidden="true" />
+                                <span>Note</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={activePlanEntry.day <= 1}
+                                aria-label="Previous plan reading"
+                                onClick={() => stepReadingPlan(-1)}
+                                className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg active:bg-inset disabled:opacity-35"
+                              >
+                                <ChevronLeft className="size-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={activePlanEntry.day >= activePlan.entries.length}
+                                aria-label="Next plan reading"
+                                onClick={() => stepReadingPlan(1)}
+                                className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-fg active:bg-inset disabled:opacity-35"
+                              >
+                                <ChevronRight className="size-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPlansModalOpen(true)}
+                                className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft active:bg-inset"
+                              >
+                                Plans
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => exitReadingPlan()}
+                                className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg-soft active:bg-inset"
+                              >
+                                Exit
+                              </button>
+                            </div>
+                          </>
+                        ) : null}
                         <div
                           role="progressbar"
                           aria-label={`${activePlan.title} progress`}
                           aria-valuenow={planDoneCount}
                           aria-valuemin={0}
                           aria-valuemax={activePlan.entries.length}
-                          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border/60"
+                          className="mt-2 h-2 w-full overflow-hidden rounded-full bg-border/60"
                         >
                           <div
                             className="h-full rounded-full bg-accent transition-[width] duration-200"
@@ -1283,6 +1338,19 @@ export function BibleReader({
                       const hasNote = Boolean(notes[studyKey]);
                       const pressHandlers = getPressHandlers(number);
                       const selectVerse = (shiftKey: boolean, toggleKey: boolean) => {
+                        if (
+                          compactMobile &&
+                          dockOpen &&
+                          active &&
+                          !isMultiSelect &&
+                          !bibleSelection.active &&
+                          !shiftKey &&
+                          !toggleKey
+                        ) {
+                          clearBibleSelection();
+                          setDockOpen(false);
+                          return;
+                        }
                         selectBibleVerse(number, { shiftKey, toggleKey, pan: true });
                         setDockOpen(true);
                       };
@@ -1307,8 +1375,8 @@ export function BibleReader({
                           className={`verse-touch-target mr-1 inline box-decoration-clone cursor-pointer rounded px-1 py-1 text-left transition-colors ${
                             active
                               ? hl
-                                ? "ring-1 ring-accent"
-                                : "bg-highlight"
+                                ? "underline decoration-accent decoration-2 underline-offset-4"
+                                : "bg-highlight underline decoration-accent/70 decoration-1 underline-offset-4"
                               : marked && !hl
                                 ? "bg-inset"
                                 : !hl
@@ -1356,111 +1424,142 @@ export function BibleReader({
                     })}
                   </p>
                 ) : (
-                  <>
-                    {compactMobile ? (
-                      <div className="mb-3 flex items-baseline gap-3">
-                        <span className="font-serif text-4xl leading-none font-normal text-fg-muted select-none tabular-nums">
-                          {chapter}
-                        </span>
-                        <span className="text-xs font-medium tracking-wider text-fg-muted uppercase">
-                          {translation}
-                        </span>
-                      </div>
-                    ) : null}
-                    <ol data-reader-layout="verses" className={typo.listSpacingClass}>
-                      {verses.map((text, index) => {
-                        const number = index + 1;
-                        const active = selectedSet.has(number);
-                        const marked = highlightVerses.includes(number);
-                        const studyKey = bibleVerseKey(bookIndex, chapter, number);
-                        const hl = highlights[studyKey];
-                        const isBookmarked = Boolean(bookmarks[studyKey]);
-                        const hasNote = Boolean(notes[studyKey]);
-                        const pressHandlers = getPressHandlers(number);
-                        return (
-                          <li key={number}>
-                            <button
-                              type="button"
-                              aria-pressed={active}
-                              id={`verse-${bookIndex}-${chapter}-${number}`}
-                              data-verse-selected={active ? "true" : undefined}
-                              data-verse-highlight={hl?.color}
-                              style={
-                                hl
-                                  ? {
-                                      backgroundColor: `var(--hl-${hl.color}-bg)`,
-                                      borderLeft: `3px solid var(--hl-${hl.color}-border)`,
-                                    }
-                                  : undefined
+                  <ol data-reader-layout="verses" className={typo.listSpacingClass}>
+                    {verses.map((text, index) => {
+                      const number = index + 1;
+                      const active = selectedSet.has(number);
+                      const marked = highlightVerses.includes(number);
+                      const studyKey = bibleVerseKey(bookIndex, chapter, number);
+                      const hl = highlights[studyKey];
+                      const isBookmarked = Boolean(bookmarks[studyKey]);
+                      const hasNote = Boolean(notes[studyKey]);
+                      const pressHandlers = getPressHandlers(number);
+                      return (
+                        <li key={number}>
+                          <button
+                            type="button"
+                            aria-pressed={active}
+                            id={`verse-${bookIndex}-${chapter}-${number}`}
+                            data-verse-selected={active ? "true" : undefined}
+                            data-verse-highlight={hl?.color}
+                            style={
+                              hl
+                                ? {
+                                    backgroundColor: `var(--hl-${hl.color}-bg)`,
+                                    borderLeft: `3px solid var(--hl-${hl.color}-border)`,
+                                  }
+                                : undefined
+                            }
+                            className={`verse-touch-target flex min-h-11 w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left transition-colors active:bg-highlight/70 ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
+                              active
+                                ? hl
+                                  ? "ring-2 ring-accent"
+                                  : "bg-highlight"
+                                : marked && !hl
+                                  ? "bg-inset"
+                                  : !hl
+                                    ? "hover:bg-inset/50"
+                                    : ""
+                            }`}
+                            {...pressHandlers}
+                            onClick={(event) => {
+                              if (consumeSuppressedClick()) return;
+                              const shiftKey = event.shiftKey;
+                              const toggleKey = event.metaKey || event.ctrlKey;
+                              if (
+                                compactMobile &&
+                                dockOpen &&
+                                active &&
+                                !isMultiSelect &&
+                                !bibleSelection.active &&
+                                !shiftKey &&
+                                !toggleKey
+                              ) {
+                                clearBibleSelection();
+                                setDockOpen(false);
+                                return;
                               }
-                              className={`verse-touch-target flex min-h-11 w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left ${typo.fontClass} ${typo.sizeClass} ${typo.leadingClass} ${
-                                active
-                                  ? hl
-                                    ? "ring-2 ring-accent"
-                                    : "bg-highlight"
-                                  : marked && !hl
-                                    ? "bg-inset"
-                                    : !hl
-                                      ? "hover:bg-inset/50"
-                                      : ""
-                              }`}
-                              {...pressHandlers}
-                              onClick={(event) => {
-                                if (consumeSuppressedClick()) return;
-                                selectBibleVerse(number, {
-                                  shiftKey: event.shiftKey,
-                                  toggleKey: event.metaKey || event.ctrlKey,
-                                  pan: true,
-                                });
-                                setDockOpen(true);
-                              }}
-                            >
-                              <span className="min-w-0 flex-1">
-                                <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
-                                  {number}
-                                </sup>
-                                {text ?? (
-                                  <span className="text-sm text-fg-muted italic">
-                                    This verse is not in the {translation}. Some editions, including
-                                    the KJV, print a verse here.
-                                  </span>
-                                )}
-                              </span>
-                              {isBookmarked || hasNote ? (
-                                <span className="mt-2 flex shrink-0 items-center gap-1 text-fg-muted">
-                                  {isBookmarked ? (
-                                    <Bookmark
-                                      role="img"
-                                      className="size-3 fill-current text-accent"
-                                      aria-label="Bookmarked"
-                                    />
-                                  ) : null}
-                                  {hasNote ? (
-                                    <StickyNote
-                                      role="img"
-                                      className="size-3 text-accent"
-                                      aria-label="Has note"
-                                    />
-                                  ) : null}
+                              selectBibleVerse(number, {
+                                shiftKey,
+                                toggleKey,
+                                pan: true,
+                              });
+                              setDockOpen(true);
+                            }}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <sup className="mr-1 font-sans text-xs text-accent tabular-nums">
+                                {number}
+                              </sup>
+                              {text ?? (
+                                <span className="text-sm text-fg-muted italic">
+                                  This verse is not in the {translation}. Some editions, including
+                                  the KJV, print a verse here.
                                 </span>
-                              ) : null}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </>
+                              )}
+                            </span>
+                            {isBookmarked || hasNote ? (
+                              <span className="mt-2 flex shrink-0 items-center gap-1 text-fg-muted">
+                                {isBookmarked ? (
+                                  <Bookmark
+                                    role="img"
+                                    className="size-3 fill-current text-accent"
+                                    aria-label="Bookmarked"
+                                  />
+                                ) : null}
+                                {hasNote ? (
+                                  <StickyNote
+                                    role="img"
+                                    className="size-3 text-accent"
+                                    aria-label="Has note"
+                                  />
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 )}
                 <footer className="mt-8 border-t border-border pt-3 text-xs leading-relaxed text-fg-muted">
                   {meta?.note} The chronology beside this text is the Ussher / Hebrew-text
                   tradition, not the only way these events have been dated.
                 </footer>
+                {compactMobile ? (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={prevDisabled}
+                      onClick={() => stepChapter(-1)}
+                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70 active:bg-subtle disabled:opacity-35"
+                    >
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                      <span>Previous</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={nextDisabled}
+                      onClick={() => stepChapter(1)}
+                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border bg-inset px-3 text-xs font-semibold text-fg hover:bg-subtle/70 active:bg-subtle disabled:opacity-35"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : null}
               </article>
             )}
           </div>
 
           {dockOpen && hasSelection && anchorVerse != null ? (
-            <div className={compactMobile ? "z-30 shrink-0 bg-chrome" : "z-20 shrink-0"}>
+            <div
+              className={
+                compactMobile
+                  ? "z-[35] shrink-0 bg-chrome medium:pb-[env(safe-area-inset-bottom)]"
+                  : "z-20 shrink-0"
+              }
+            >
               <PassageStudyDock
                 studyKey={bibleVerseKey(bookIndex, chapter, anchorVerse)}
                 studyKeys={selectedVerses.map((v) => bibleVerseKey(bookIndex, chapter, v))}
@@ -1522,7 +1621,7 @@ export function BibleReader({
                               <button
                                 type="button"
                                 aria-current={index === bookIndex ? "true" : undefined}
-                                className={`min-h-11 w-full rounded-md px-3 py-2 text-left text-sm ${
+                                className={`min-h-11 w-full rounded-md px-3 py-2 text-left text-sm active:bg-inset ${
                                   index === bookIndex
                                     ? "bg-highlight font-semibold"
                                     : "hover:bg-inset"
@@ -1542,13 +1641,13 @@ export function BibleReader({
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-5 gap-2 medium:grid-cols-8">
                   {Array.from({ length: book.chapters }, (_, index) => index + 1).map((number) => (
                     <button
                       key={number}
                       type="button"
                       aria-current={number === chapter ? "true" : undefined}
-                      className={`min-h-11 rounded-md border border-border text-sm font-medium tabular-nums ${
+                      className={`min-h-11 rounded-md border border-border text-sm font-medium tabular-nums active:opacity-80 ${
                         number === chapter ? "bg-highlight font-semibold" : "bg-inset hover:bg-subtle/70"
                       }`}
                       onClick={() => {

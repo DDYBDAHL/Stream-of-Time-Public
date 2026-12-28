@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, Link2, X } from "lucide-react";
 import { ModalShell } from "@/components/ui/modal-shell";
 import {
   BIBLE_READING_PLANS,
@@ -27,10 +27,19 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
   const activeReadingPlanId = useStream((state) => state.activeReadingPlanId);
   const readingPlanCompleted = useStream((state) => state.readingPlanCompleted);
   const startReadingPlan = useStream((state) => state.startReadingPlan);
+  const exitReadingPlan = useStream((state) => state.exitReadingPlan);
 
   const [category, setCategory] = useState<ReadingPlanCategory | "all">("all");
   const [expandedPlanId, setExpandedPlanId] = useState<string | null>(activeReadingPlanId);
   const [copiedPlanId, setCopiedPlanId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const categoryIds = useMemo<readonly (ReadingPlanCategory | "all")[]>(
     () => ["all", ...READING_PLAN_CATEGORIES.map((c) => c.id)],
@@ -46,14 +55,19 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
     onClose();
   };
 
-  const handleCopy = async (planId: string, day?: number) => {
+  const handleCopy = async (planId: string, planTitle: string, day?: number) => {
+    if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current);
     const url = buildReadingPlanShareUrl(getCurrentBaseUrl(), planId, day);
     const ok = await copyShareUrl(url);
     if (ok) {
       setCopiedPlanId(planId);
-      window.setTimeout(() => {
+      setAnnouncement(`Link copied for ${planTitle}`);
+      copyTimerRef.current = window.setTimeout(() => {
         setCopiedPlanId((cur) => (cur === planId ? null : cur));
+        copyTimerRef.current = null;
       }, 1800);
+    } else {
+      setAnnouncement(`Could not copy link for ${planTitle}`);
     }
   };
 
@@ -66,14 +80,14 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
           <span>Thematic Study Plans</span>
         </span>
       }
-      subtitle="Guided multi-chapter tracks with timeline links, reflection prompts, and saved progress."
+      subtitle="Guided tracks with timeline links and saved progress."
       titleId="reading-plans-modal-title"
       subtitleId="reading-plans-modal-subtitle"
       closeLabel="Close study plans dialog"
       dataAttributes={{ "data-reading-plans-modal": "true" }}
       headerActions={
         <div
-          className="flex flex-wrap gap-2"
+          className="flex w-full flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] medium:flex-wrap medium:overflow-visible medium:pb-0"
           role="tablist"
           aria-label="Reading plan categories"
         >
@@ -83,10 +97,10 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
             {...getItemProps("all", 0)}
             aria-selected={category === "all"}
             onClick={() => setCategory("all")}
-            className={`min-h-11 rounded-full px-3 text-xs font-medium transition-colors desk:min-h-9 ${
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors active:opacity-90 desk:min-h-9 ${
               category === "all"
                 ? "bg-fg text-fg-inverse"
-                : "bg-inset text-fg-soft hover:text-fg"
+                : "bg-inset text-fg-soft hover:text-fg active:bg-surface"
             }`}
           >
             All ({BIBLE_READING_PLANS.length})
@@ -102,8 +116,10 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
                 {...getItemProps(cat.id, idx + 1)}
                 aria-selected={active}
                 onClick={() => setCategory(cat.id)}
-                className={`min-h-11 rounded-full px-3 text-xs font-medium transition-colors desk:min-h-9 ${
-                  active ? "bg-fg text-fg-inverse" : "bg-inset text-fg-soft hover:text-fg"
+                className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors active:opacity-90 desk:min-h-9 ${
+                  active
+                    ? "bg-fg text-fg-inverse"
+                    : "bg-inset text-fg-soft hover:text-fg active:bg-surface"
                 }`}
               >
                 {cat.shortLabel} ({count})
@@ -115,6 +131,10 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
       onClose={onClose}
     >
       <div className="space-y-3">
+        <span className="sr-only" aria-live="polite">
+          {announcement}
+        </span>
+
         {plans.map((plan) => {
           const doneCount = planCompletionCount(readingPlanCompleted, plan.id);
           const total = plan.entries.length;
@@ -135,7 +155,7 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
               }`}
             >
               <div className="p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-serif text-base leading-snug font-semibold text-fg">
@@ -146,12 +166,30 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
                           Active
                         </span>
                       ) : null}
+                      <span className="shrink-0 rounded-full bg-surface px-2 py-1 text-xs leading-none font-medium text-fg-soft ring-1 ring-border tabular-nums">
+                        {doneCount > 0 ? `${doneCount} / ${total} done` : plan.durationLabel}
+                      </span>
                     </div>
                     <p className="mt-1 text-xs leading-5 text-fg-soft">{plan.subtitle}</p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-surface px-3 py-1 text-xs leading-none font-medium text-fg-soft ring-1 ring-border tabular-nums">
-                    {doneCount > 0 ? `${doneCount} / ${total} done` : plan.durationLabel}
-                  </span>
+
+                  <button
+                    type="button"
+                    aria-label={
+                      copied
+                        ? `Link copied for ${plan.title}`
+                        : `Copy shareable link to ${plan.title}`
+                    }
+                    title={copied ? "Link copied" : "Copy shareable link to this plan"}
+                    onClick={() => void handleCopy(plan.id, plan.title, nextDay)}
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-fg-soft hover:bg-inset hover:text-fg active:bg-inset desk:size-9"
+                  >
+                    {copied ? (
+                      <Check className="size-4 text-accent" aria-hidden="true" />
+                    ) : (
+                      <Link2 className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
                 </div>
 
                 {doneCount > 0 ? (
@@ -170,15 +208,15 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
                   </div>
                 ) : null}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="mt-3 grid grid-cols-2 gap-2 medium:flex medium:flex-wrap medium:items-center">
                   <button
                     type="button"
                     data-start-reading-plan={plan.id}
                     onClick={() => handleStart(plan.id, nextDay)}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-solid px-4 text-xs font-semibold text-on-accent hover:opacity-95 desk:min-h-9"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:opacity-95 active:opacity-90 medium:px-4 desk:min-h-9"
                   >
-                    <BookOpen className="size-4" aria-hidden="true" />
-                    <span>
+                    <BookOpen className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
                       {allDone
                         ? "Review Day 1"
                         : doneCount > 0
@@ -192,34 +230,31 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
                     aria-expanded={isExpanded}
                     aria-controls={isExpanded ? readingsListId : undefined}
                     onClick={() => setExpandedPlanId(isExpanded ? null : plan.id)}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset desk:min-h-9"
+                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-inset active:bg-inset desk:min-h-9"
                   >
-                    <span>{isExpanded ? "Hide readings" : `Preview ${total} readings`}</span>
+                    <span className="truncate">
+                      {isExpanded ? "Hide readings" : `Preview ${total}`}
+                    </span>
                     {isExpanded ? (
-                      <ChevronUp className="size-4" aria-hidden="true" />
+                      <ChevronUp className="size-4 shrink-0" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="size-4" aria-hidden="true" />
+                      <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    aria-label={
-                      copied
-                        ? `Link copied for ${plan.title}`
-                        : `Copy shareable link to ${plan.title}`
-                    }
-                    title="Copy shareable link to this plan"
-                    onClick={() => void handleCopy(plan.id, nextDay)}
-                    className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg desk:min-h-9"
-                  >
-                    {copied ? (
-                      <Check className="size-4 text-accent" aria-hidden="true" />
-                    ) : (
-                      <Link2 className="size-4" aria-hidden="true" />
-                    )}
-                    <span aria-live="polite">{copied ? "Copied" : "Share"}</span>
-                  </button>
+                  {isActive ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exitReadingPlan();
+                        setAnnouncement(`Exited ${plan.title}`);
+                      }}
+                      className="col-span-2 inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg-soft hover:bg-inset hover:text-fg active:bg-inset medium:col-span-1 medium:ml-auto desk:min-h-9"
+                    >
+                      <X className="size-4 shrink-0" aria-hidden="true" />
+                      <span>Exit plan</span>
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
@@ -230,18 +265,23 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
                 >
                   {plan.entries.map((entry) => {
                     const completed = isDayCompleted(readingPlanCompleted, plan.id, entry.day);
+                    const isNext = !allDone && !completed && entry.day === nextDay;
                     return (
                       <li key={`${plan.id}-day-${entry.day}`}>
                         <button
                           type="button"
                           onClick={() => handleStart(plan.id, entry.day)}
-                          className="flex min-h-12 w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-inset/80"
+                          className={`flex min-h-12 w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-inset/80 active:bg-inset ${
+                            isNext ? "bg-highlight/30" : ""
+                          }`}
                         >
                           <span
                             className={`mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums ${
                               completed
                                 ? "border-accent bg-accent-solid text-on-accent"
-                                : "border-border-strong bg-inset text-fg-soft"
+                                : isNext
+                                  ? "border-accent bg-accent/15 text-accent"
+                                  : "border-border-strong bg-inset text-fg-soft"
                             }`}
                           >
                             {completed ? (
@@ -263,6 +303,12 @@ export function ReadingPlansModal({ onClose, onPlanStarted }: ReadingPlansModalP
                               {entry.focus}
                             </span>
                           </span>
+                          <ChevronRight
+                            className={`size-4 shrink-0 self-center ${
+                              isNext ? "text-accent" : "text-fg-muted"
+                            }`}
+                            aria-hidden="true"
+                          />
                         </button>
                       </li>
                     );

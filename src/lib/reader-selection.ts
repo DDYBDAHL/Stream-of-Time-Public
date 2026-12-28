@@ -358,7 +358,7 @@ export function computeVerseScrollTop({
 export function scrollVerseIntoViewIfNeeded(
   scroller: HTMLElement | null,
   node: HTMLElement | null,
-  opts?: { topInset?: number; bottomInset?: number; margin?: number },
+  opts?: { topInset?: number; bottomInset?: number; margin?: number; instant?: boolean },
 ): boolean {
   if (!scroller || !node) return false;
   const containerRect = scroller.getBoundingClientRect();
@@ -384,7 +384,7 @@ export function scrollVerseIntoViewIfNeeded(
 
   scroller.scrollTo({
     top: nextTop,
-    behavior: reducedMotion ? "auto" : "smooth",
+    behavior: opts?.instant || reducedMotion ? "auto" : "smooth",
   });
   return true;
 }
