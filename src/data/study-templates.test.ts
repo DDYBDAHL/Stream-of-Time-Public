@@ -12,8 +12,8 @@ import {
 import { sanitizeStudyNoteReference } from "../lib/study-data.ts";
 
 describe("STUDY_NOTE_TEMPLATES integrity and builders", () => {
-  it("defines 7 unique templates with non-empty metadata and bodies", () => {
-    assert.equal(STUDY_NOTE_TEMPLATES.length, 7);
+  it("defines 11 unique templates with non-empty metadata and bodies", () => {
+    assert.equal(STUDY_NOTE_TEMPLATES.length, 11);
     const seen = new Set<string>();
     for (const tpl of STUDY_NOTE_TEMPLATES) {
       assert.ok(!seen.has(tpl.id), `Duplicate template id: ${tpl.id}`);

@@ -1031,6 +1031,499 @@ export const GUIDED_JOURNEYS: readonly GuidedJourney[] = [
       },
     ],
   },
+  {
+    id: "creation-to-babel",
+    category: "bible-study",
+    title: "Primeval History: Creation to Babel",
+    subtitle: "Genesis 1–11 from ordered creation through the Flood and scattered tongues.",
+    duration: "2 min",
+    steps: [
+      {
+        recordId: "creation",
+        passageRef: "Gen.1.1-31",
+        zoom: 0.5,
+        title: "Creation’s ordered goodness",
+        caption:
+          "Genesis 1 opens not with cosmic battle, but with a peaceful Creator speaking light, sky, sea, and life into being—declaring it “very good.”",
+        studyPrompt:
+          "Read Genesis 1 alongside ancient creation myths: what stands out about humanity being called God’s image-bearers?",
+      },
+      {
+        recordId: "fall",
+        passageRef: "Gen.3.1-15",
+        zoom: 0.8,
+        title: "Exile from the garden",
+        caption:
+          "A grasped claim to define good and evil alone fractures trust between God, humanity, and creation—yet mercy still clothes and promises.",
+        studyPrompt:
+          "Notice the first question God asks in the Bible: “Where are you?” Why seek rather than strike immediately?",
+      },
+      {
+        recordId: "cain-and-abel",
+        passageRef: "Gen.4.1-16",
+        zoom: 0.8,
+        title: "Violence outside Eden",
+        caption:
+          "Just one generation after Eden, unchecked resentment leads to the first murder—and God warns Cain that sin “crouches at the door.”",
+        studyPrompt:
+          "How does Cain’s deflection (“Am I my brother’s keeper?”) echo the blame-shifting of Genesis 3?",
+      },
+      {
+        recordId: "enoch-taken",
+        compareId: "methuselah",
+        passageRef: "Gen.5.21-24",
+        title: "Enoch breaks the death refrain",
+        caption:
+          "Through Genesis 5’s drumbeat of “and then he died,” Enoch quietly interrupts the pattern: he walked faithfully with God and was taken.",
+        studyPrompt:
+          "Why does a genealogy pausing for just four short verses on Enoch leave such a lasting impression?",
+      },
+      {
+        recordId: "flood",
+        compareId: "gilgamesh",
+        passageRef: "Gen.6.9-22",
+        title: "Noah’s ark beside Gilgamesh",
+        caption:
+          "Flood memories echo across ancient Mesopotamia, yet Genesis centers moral grief, faithfulness, and an enduring covenant to preserve life.",
+        studyPrompt:
+          "What changes when the flood story ends with God’s covenant promise rather than divine annoyance?",
+      },
+      {
+        recordId: "babel",
+        compareId: "ur",
+        passageRef: "Gen.11.1-9",
+        title: "Babel & early Mesopotamia",
+        caption:
+          "A brick tower built to “make a name for ourselves” echoes Mesopotamia’s ziggurats—closing primeval history right before God promises Abraham a name by grace.",
+        studyPrompt:
+          "Compare humanity striving to make a name in Genesis 11 with God freely promising a great name in Genesis 12:2.",
+      },
+    ],
+  },
+  {
+    id: "kings-and-prophets-judah",
+    category: "bible-study",
+    title: "Judah’s Last Century: Hezekiah to Exile",
+    subtitle: "Reform, backsliding, Isaiah, Jeremiah, Habakkuk, and the road to Babylon.",
+    duration: "2 min",
+    steps: [
+      {
+        recordId: "hezekiah",
+        compareId: "isaiah",
+        passageRef: "2Kgs.18.1-8",
+        title: "Hezekiah and Isaiah",
+        caption:
+          "Watching Assyria swallow northern Israel, Hezekiah removes rival shrines and leans on Isaiah’s counsel during the 701 BC crisis.",
+        studyPrompt:
+          "What sustained Hezekiah’s reform when Assyria looked invincible from every wall of Jerusalem?",
+      },
+      {
+        recordId: "manasseh",
+        passageRef: "2Kgs.21.1-16",
+        zoom: 2.4,
+        title: "Manasseh’s long reversal",
+        caption:
+          "Judah’s longest-reigning king (55 years) reverses his father’s reforms and fills Jerusalem with injustice—a sharp contrast with Chronicles’ later note of repentance.",
+        studyPrompt:
+          "Compare 2 Kings 21 with 2 Chronicles 33: how do the two accounts show both heavy consequences and surprising mercy?",
+      },
+      {
+        recordId: "josiah-reform",
+        compareId: "zephaniah",
+        passageRef: "2Kgs.23.1-25",
+        title: "Josiah & Zephaniah’s renewal",
+        caption:
+          "Guided by the rediscovered Law and prophets like Zephaniah and young Jeremiah, Josiah leads Judah’s most sweeping Passover renewal since the judges.",
+        studyPrompt:
+          "Why does genuine renewal touch everyday worship, justice, and memory all at once?",
+      },
+      {
+        recordId: "carchemish",
+        compareId: "neco",
+        passageRef: "Jer.46.1-12",
+        title: "Battle of Carchemish (605 BC)",
+        caption:
+          "Nebuchadnezzar shatters Egypt’s power under Pharaoh Neco at Carchemish, shifting Judah abruptly from Egyptian orbit to Babylonian rule.",
+        studyPrompt:
+          "How did a distant battle on the Euphrates completely reshape daily life in Jerusalem?",
+      },
+      {
+        recordId: "habakkuk",
+        compareId: "nebuchadnezzar",
+        passageRef: "Hab.1.1-13",
+        title: "Habakkuk questions Babylon’s rise",
+        caption:
+          "Habakkuk asks how God can confront Judah’s injustice using an even fiercer empire—receiving the reply that “the righteous will live by faith.”",
+        studyPrompt:
+          "How does Scripture invite honest questions like Habakkuk’s without letting cynicism win?",
+      },
+      {
+        recordId: "jerusalem-falls",
+        compareId: "jeremiah",
+        passageRef: "Lam.3.19-26",
+        title: "Mercies amid the ashes",
+        caption:
+          "As Jerusalem burns, Jeremiah refuses shallow optimism—yet right at the center of Lamentations declares, “Great is your faithfulness.”",
+        studyPrompt:
+          "Notice Lamentations 3:21: hope grows when grief remembers specific mercies instead of denying loss.",
+      },
+    ],
+  },
+  {
+    id: "return-and-rebuilding",
+    category: "bible-study",
+    title: "Return from Exile: Cyrus to Malachi",
+    subtitle: "Babylon’s fall, Second Temple, Esther, Ezra, Nehemiah, and renewed hope.",
+    duration: "2 min",
+    steps: [
+      {
+        recordId: "babylon-falls",
+        compareId: "cyrus",
+        passageRef: "Dan.5.25-31",
+        title: "Babylon falls to Cyrus (539 BC)",
+        caption:
+          "Overnight, Persia topples Babylon’s proud dynasty—setting up the decree Isaiah had envisioned and Jeremiah had numbered.",
+        studyPrompt:
+          "Compare Babylon’s banquet in Daniel 5 with the quiet turnaround outside its walls.",
+      },
+      {
+        recordId: "return",
+        compareId: "zerubbabel",
+        passageRef: "Ezra.1.1-11",
+        title: "Zerubbabel leads the first return",
+        caption:
+          "Roughly fifty thousand exiles carry temple vessels back across the desert to a ruined homeland—much smaller than the old kingdom, yet alive with promise.",
+        studyPrompt:
+          "What courage did it take to trade established homes in Babylon for rebuilding from rubble?",
+      },
+      {
+        recordId: "haggai",
+        compareId: "second-temple",
+        passageRef: "Hag.1.1-15",
+        title: "Haggai sparks the Second Temple",
+        caption:
+          "When discouragement and economic worry stalled work for sixteen years, Haggai and Zechariah called the community to prioritize worship and promised greater glory ahead.",
+        studyPrompt:
+          "Where do small beginnings tempt people to give up before faithful work is finished?",
+      },
+      {
+        recordId: "esther",
+        compareId: "xerxes",
+        passageRef: "Esth.4.10-17",
+        title: "Esther in Persia’s court",
+        caption:
+          "Meanwhile, many Jews remained dispersed across Persia. Under Xerxes I (Ahasuerus), Esther’s courage preserves the entire community from destruction.",
+        studyPrompt:
+          "Notice Esther never mentions God’s name directly—yet providence quietly steers every twist.",
+      },
+      {
+        recordId: "ezra-mission",
+        compareId: "artaxerxes",
+        passageRef: "Ezra.7.6-10",
+        title: "Ezra teaches the Law",
+        caption:
+          "Backed by Artaxerxes I, Ezra sets his heart to study, practice, and teach Scripture so the returned community rediscovers who it is.",
+        studyPrompt:
+          "Look at Ezra 7:10’s three-step rhythm: study, do, then teach. Why does the order matter?",
+      },
+      {
+        recordId: "nehemiah-wall",
+        compareId: "malachi",
+        passageRef: "Neh.6.1-16",
+        title: "Walls rebuilt & Malachi’s horizon",
+        caption:
+          "Jerusalem’s walls rise in fifty-two days despite opposition, closing Old Testament history as Malachi points forward toward a coming dawn.",
+        studyPrompt:
+          "How did rebuilding physical walls and renewing everyday faithfulness depend on each other?",
+      },
+    ],
+  },
+  {
+    id: "between-the-testaments",
+    category: "bible-study",
+    title: "Between the Testaments: Alexander to Herod",
+    subtitle: "Four pivotal centuries that shaped the world Jesus stepped into.",
+    duration: "2 min",
+    steps: [
+      {
+        recordId: "alexander",
+        passageRef: "Dan.8.1-8",
+        zoom: 1.6,
+        title: "Alexander sweeps across the East",
+        caption:
+          "Greek language and city culture spread from Egypt to India—creating the common Koine Greek that later carries the New Testament across the Mediterranean.",
+        studyPrompt:
+          "How did Greek becoming the shared second language prepare the stage for the Gospels and Paul’s letters?",
+      },
+      {
+        recordId: "septuagint",
+        compareId: "library-alexandria",
+        title: "The Septuagint in Alexandria",
+        caption:
+          "Jewish scholars translate Hebrew Scripture into Greek in the same intellectual city famous for the Library of Alexandria.",
+        studyPrompt:
+          "What changes when Scripture crosses from a temple language into the everyday tongue of travelers and seekers?",
+      },
+      {
+        recordId: "maccabees",
+        passageRef: "Dan.11.31-35",
+        zoom: 2.0,
+        title: "The Maccabean Revolt (167–164 BC)",
+        caption:
+          "When Antiochus IV desecrates Jerusalem’s temple, Jewish resistance wins freedom and rededicates the altar—remembered each year at Hanukkah.",
+        studyPrompt:
+          "How did memories of resisting foreign kings shape first-century expectations of a conquering Messiah?",
+      },
+      {
+        recordId: "qumran",
+        compareId: "1-enoch",
+        title: "Qumran, Dead Sea Scrolls & 1 Enoch",
+        caption:
+          "Communities near the Dead Sea withdrew into the desert, copying biblical scrolls and writings like 1 Enoch while eagerly awaiting God’s renewal.",
+        studyPrompt:
+          "What does the variety of voices at Qumran show about Jewish longing right before John the Baptist?",
+      },
+      {
+        recordId: "pompey",
+        compareId: "fall-roman-republic",
+        title: "Pompey brings Rome into Judea (63 BC)",
+        caption:
+          "Amid civil war among Judea’s own rulers, Rome steps in as the decisive power—staying through Julius Caesar, Augustus, and the Gospels.",
+        studyPrompt:
+          "Imagine growing up in Galilee knowing Roman taxes, troops, and roads framed every village horizon.",
+      },
+      {
+        recordId: "herod-temple",
+        compareId: "herod",
+        passageRef: "John.2.13-22",
+        title: "Herod’s gleaming Second Temple",
+        caption:
+          "Herod the Great massively expands the Jerusalem temple complex—the very courts where Jesus teaches, heals, and warns of its future fall.",
+        studyPrompt:
+          "Notice the awe of the disciples looking at Herod’s stones beside Jesus’ teaching about a deeper temple.",
+      },
+    ],
+  },
+  {
+    id: "women-of-scripture-timeline",
+    category: "bible-study",
+    title: "Women Across the Biblical Timeline",
+    subtitle: "Six turning points from Eden and the judges to Esther and the Annunciation.",
+    duration: "2 min",
+    steps: [
+      {
+        recordId: "eve-created",
+        passageRef: "Gen.2.18-25",
+        zoom: 0.8,
+        title: "Eve: “mother of all living”",
+        caption:
+          "Genesis 2 describes woman as an equal ally (“ezer,” the same word often used for God’s own rescuing help) sharing humanity’s vocation.",
+        studyPrompt:
+          "How does knowing the Hebrew word behind “helper” is used for God himself reshape how you read Genesis 2?",
+      },
+      {
+        recordId: "sarah",
+        compareId: "abraham",
+        passageRef: "Gen.18.9-15",
+        title: "Sarah & delayed promise",
+        caption:
+          "Through decades of waiting, laughter, and imperfection, Sarah stands alongside Abraham as matriarch of the covenant family.",
+        studyPrompt:
+          "Why does Scripture record Sarah’s honest laughter before naming her son Isaac (“he laughs”)?",
+      },
+      {
+        recordId: "judge-deborah",
+        passageRef: "Judg.4.4-10",
+        zoom: 1.8,
+        title: "Deborah judges Israel",
+        caption:
+          "Sitting beneath her palm tree in the hill country of Ephraim, Deborah offers prophetic wisdom and rallies Israel during a season of oppression.",
+        studyPrompt:
+          "What stands out about Deborah’s calm steadiness when Barak hesitates to march alone?",
+      },
+      {
+        recordId: "ruth-and-boaz",
+        compareId: "david",
+        passageRef: "Ruth.4.13-17",
+        title: "Ruth enters David’s line",
+        caption:
+          "A Moabite widow chooses costly loyalty to Naomi and Bethlehem—becoming King David’s great-grandmother and entering the Gospel genealogy.",
+        studyPrompt:
+          "What does Ruth’s story say about kindness and outsiders inside God’s larger timetable?",
+      },
+      {
+        recordId: "esther-person",
+        compareId: "xerxes",
+        passageRef: "Esth.4.13-16",
+        title: "Esther risks the throne",
+        caption:
+          "Inside Persia’s empire, Esther exchanges silence for courageous advocacy—saving her people at the risk of her own life.",
+        studyPrompt:
+          "Notice Esther asks her community to fast alongside her. Why does courage rarely grow in isolation?",
+      },
+      {
+        recordId: "mary",
+        compareId: "jesus-birth",
+        passageRef: "Luke.1.46-55",
+        title: "Mary’s song in Nazareth",
+        caption:
+          "In a Galilean village under Roman rule, young Mary echoes Hannah’s ancient song—welcoming God’s promise to lift the humble.",
+        studyPrompt:
+          "How does Mary’s Magnificat weave together the hopes of Abraham, Sarah, Hannah, and the prophets?",
+      },
+    ],
+  },
+  {
+    id: "reformation-to-modern-world",
+    category: "world-history",
+    title: "From Reformation to Abolition & Modernity",
+    subtitle: "Scripture, printing, science, awakening, abolition, and modern debate.",
+    duration: "2 min",
+    steps: [
+      {
+        recordId: "diet-of-worms",
+        compareId: "luther",
+        passageRef: "Rom.1.16-17",
+        title: "Diet of Worms (1521)",
+        caption:
+          "Summoned before Emperor Charles V, Martin Luther appeals directly to Scripture and conscience—turning a theology debate into a European watershed.",
+        studyPrompt:
+          "What gave a single monk confidence to stand before both imperial and church authority?",
+      },
+      {
+        recordId: "hampton-court",
+        compareId: "kjv-published",
+        title: "Hampton Court to 1611 KJV",
+        caption:
+          "King James convenes scholars from rival factions in 1604; seven years later their collaborative translation becomes the enduring English Bible.",
+        studyPrompt:
+          "Notice how committee translation sought phrasing faithful enough for scholars and rhythmic enough to read aloud.",
+      },
+      {
+        recordId: "galileo",
+        compareId: "principia",
+        title: "Galileo & Newton’s Principia",
+        caption:
+          "Telescopes and calculus transform Europe’s map of the heavens—raising enduring questions about reading poetic scripture alongside natural science.",
+        studyPrompt:
+          "How do humility and curiosity protect both good science and careful Bible reading?",
+      },
+      {
+        recordId: "awakening",
+        compareId: "constitution",
+        title: "Great Awakening & Constitutional Era",
+        caption:
+          "Outdoor revivals across colonial America overlap with debates over liberty, conscience, and religious freedom culminating in the 1787 Constitution.",
+        studyPrompt:
+          "How did arguments over freedom of conscience influence both churches and public law?",
+      },
+      {
+        recordId: "slave-trade-act",
+        compareId: "emancipation",
+        passageRef: "Phlm.1.8-16",
+        title: "Abolition & Emancipation (1807–1863)",
+        caption:
+          "Decades of organizing by abolitionists—citing human dignity and letters like Philemon—help drive Britain’s 1807 ban and America’s Emancipation Proclamation.",
+        studyPrompt:
+          "How do people sometimes misuse Scripture to defend injustice—and how did abolitionists recover its liberating voice?",
+      },
+      {
+        recordId: "origin-species",
+        compareId: "chart-tradition",
+        title: "Darwin beside Ussher’s chronology",
+        caption:
+          "By 1859, emerging geology and biology spark fierce conversations with Ussher’s 4004 BC reading—the very dialogue this chart leaves visible.",
+        studyPrompt:
+          "What changes when we read Genesis carefully for its theology and literary form while being honest about historical debates?",
+      },
+    ],
+  },
+  {
+    id: "prophets-bible-quran-deep-dive",
+    category: "comparative",
+    title: "Joseph, Solomon & Jonah in the Bible & Quran",
+    subtitle: "Explore seven shared narratives with the Quranic Parallels lens active.",
+    duration: "2 min",
+    steps: [
+      {
+        recordId: "ishmael",
+        compareId: "isaac",
+        lens: "quran",
+        passageRef: "Gen.21.8-20",
+        title: "Ishmael (Isma’il) & Isaac (Ishaq)",
+        caption:
+          "Both sons carry deep honor in Abraham’s story, while Genesis and the Quran place the binding/sacrifice test and heritage differently.",
+        studyPrompt:
+          "How do Genesis and Islamic tradition each emphasize God’s care for Hagar and Ishmael in the desert?",
+      },
+      {
+        recordId: "jacob",
+        compareId: "joseph",
+        lens: "quran",
+        passageRef: "Gen.37.1-11",
+        title: "Jacob (Ya’qub) & Joseph’s dream",
+        caption:
+          "In Surah 12, Jacob advises Joseph not to tell his brothers his dream of stars and sun—echoing Genesis 37’s family tension.",
+        studyPrompt:
+          "Compare Jacob’s grief and patience across both accounts while Joseph is missing in Egypt.",
+      },
+      {
+        recordId: "joseph",
+        compareId: "hyksos",
+        lens: "quran",
+        passageRef: "Gen.45.1-8",
+        title: "Joseph (Yusuf) in Egypt",
+        caption:
+          "Called “the best of stories” in Surah 12, Joseph’s journey from cistern and prison to forgiveness spans a whole Quranic chapter.",
+        studyPrompt:
+          "What themes stand out identically in Genesis 45 and Surah 12 when Joseph finally faces his brothers?",
+      },
+      {
+        recordId: "david",
+        lens: "quran",
+        passageRef: "2Sam.12.1-13",
+        zoom: 2.0,
+        title: "David (Dawud) & repentance",
+        caption:
+          "Honored as king, prophet, and receiver of the Psalms (Zabur), David’s story highlights humility and swift repentance when confronted.",
+        studyPrompt:
+          "Compare how 2 Samuel 12 and Surah 38:21–25 use a parable or dispute to awaken David’s conscience.",
+      },
+      {
+        recordId: "solomon",
+        compareId: "sheba",
+        lens: "quran",
+        passageRef: "1Kgs.10.1-13",
+        title: "Solomon (Sulayman) & Sheba",
+        caption:
+          "Both traditions celebrate Solomon’s wisdom, temple building, and diplomatic encounter with the Queen of Sheba (Bilqis).",
+        studyPrompt:
+          "Notice the contrasting portraits of Solomon’s later years between 1 Kings 11 and Quranic tradition.",
+      },
+      {
+        recordId: "jonah",
+        compareId: "nineveh",
+        lens: "quran",
+        passageRef: "Jonah.2.1-10",
+        title: "Jonah (Yunus) & Nineveh",
+        caption:
+          "Surah 10 remembers Nineveh as the rare city that repented in time, and Jonah’s prayer from the deep echoes across both texts.",
+        studyPrompt:
+          "Read Jonah 2 beside Surah 21:87: what simple confession unlocks mercy in the darkest place?",
+      },
+      {
+        recordId: "lot",
+        compareId: "sodom",
+        lens: "quran",
+        passageRef: "Gen.19.15-26",
+        title: "Lot (Lut) & Sodom",
+        caption:
+          "Genesis shows Abraham pleading for the city and Lot escaping with daughters; the Quran honors Lot directly as a prophet warning his neighbors.",
+        studyPrompt:
+          "What shared warnings about hospitality, arrogance, and mercy echo across Genesis 19 and the Quran?",
+      },
+    ],
+  },
 ];
 
 export function journeyById(id: string): GuidedJourney | undefined {

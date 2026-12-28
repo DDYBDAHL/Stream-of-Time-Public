@@ -7,11 +7,12 @@ import {
   journeyById,
   journeysByCategory,
 } from "./journeys.ts";
+import { quranParallel } from "./quran.ts";
 import { recordById } from "./timeline.ts";
 
 describe("GUIDED_JOURNEYS integrity", () => {
   it("contains unique journey IDs, valid categories, and resolves every step record, compare target, and passage ref", () => {
-    assert.ok(GUIDED_JOURNEYS.length >= 15);
+    assert.ok(GUIDED_JOURNEYS.length >= 22);
     const validCategories = new Set(JOURNEY_CATEGORIES.map((category) => category.id));
     const categoryCounts = new Map<string, number>();
     const seen = new Set<string>();
@@ -35,6 +36,12 @@ describe("GUIDED_JOURNEYS integrity", () => {
             `Missing compareId ${step.compareId} in ${journey.id}`,
           );
           assert.notEqual(step.compareId, step.recordId);
+        }
+        if (step.lens === "quran") {
+          assert.ok(
+            quranParallel(step.recordId),
+            `Missing quranParallel for ${step.recordId} in ${journey.id}`,
+          );
         }
         if (step.passageRef) {
           assert.ok(

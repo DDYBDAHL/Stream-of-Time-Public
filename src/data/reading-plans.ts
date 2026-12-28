@@ -695,6 +695,684 @@ const PLAN_SPECS: readonly ReadingPlanSpec[] = [
       },
     ],
   },
+  {
+    id: "foundations-promises-covenants",
+    category: "foundations",
+    title: "Covenants & Promises Across Scripture",
+    subtitle: "From Eden and Noah to Abraham, Sinai, David, Jeremiah, the Last Supper, and Hebrews.",
+    durationLabel: "8 readings",
+    entries: [
+      {
+        title: "First Promise After the Fall",
+        ref: "Gen.3",
+        recordId: "fall",
+        focus: "Human exile begins alongside the first quiet word of hope and rescue.",
+        reflectionPrompt:
+          "Alongside the consequences in Genesis 3, what moments of mercy and protection stand out to you?",
+      },
+      {
+        title: "A Promise to All Creation",
+        ref: "Gen.9",
+        recordId: "flood",
+        focus: "God commits unconditionally to preserve the earth and every living creature.",
+        reflectionPrompt:
+          "Why does God place the rainbow sign in the sky for the whole earth rather than one family alone?",
+      },
+      {
+        title: "Stars & the Torch",
+        ref: "Gen.15",
+        recordId: "covenant-abraham",
+        focus: "God binds himself by oath to fulfill his promise to Abraham’s descendants.",
+        reflectionPrompt:
+          "What does it reveal that God alone walks between the divided pieces while Abraham sleeps?",
+      },
+      {
+        title: "A Kingdom of Priests",
+        ref: "Exod.19",
+        recordId: "sinai",
+        focus: "Rescued Israel receives a vocation to represent God’s mercy and justice to the nations.",
+        reflectionPrompt:
+          "Notice the order: rescue comes first, calling second. How does that reshape obedience?",
+      },
+      {
+        title: "A Lasting House for David",
+        ref: "2Sam.7",
+        recordId: "david",
+        focus: "God pledges an enduring royal line and fatherly faithfulness to David’s house.",
+        reflectionPrompt:
+          "How does David’s humble prayer in the second half of the chapter respond to an overwhelming promise?",
+      },
+      {
+        title: "Written on the Heart",
+        ref: "Jer.31",
+        recordId: "jeremiah",
+        focus: "Amid coming exile, Jeremiah promises forgiveness and inward transformation.",
+        reflectionPrompt:
+          "What changes when God’s covenant moves from external tablets to an inward, willing heart?",
+      },
+      {
+        title: "The Cup of the New Covenant",
+        ref: "Luke.22",
+        recordId: "crucifixion",
+        focus: "Passover and Jeremiah’s promise meet at Jesus’ last table with his disciples.",
+        reflectionPrompt:
+          "Which earlier covenant threads do you hear echoing in Jesus’ words over the bread and the cup?",
+      },
+      {
+        title: "A Better Covenant",
+        ref: "Heb.8",
+        recordId: "book-heb",
+        focus: "Hebrews reads Jeremiah 31 as fulfilled in Christ’s enduring mediation.",
+        reflectionPrompt:
+          "How does the author of Hebrews connect the old tabernacle pattern with the hope of direct nearness to God?",
+      },
+    ],
+  },
+  {
+    id: "who-is-jesus-john",
+    category: "foundations",
+    title: "Seven Signs & 'I Am' Sayings in John",
+    subtitle: "John’s portrait of Jesus through signs, conversations, and seven 'I Am' declarations.",
+    durationLabel: "10 readings",
+    entries: [
+      {
+        title: "The Word Made Flesh",
+        ref: "John.1",
+        recordId: "jesus-birth",
+        focus: "Light in the darkness, grace upon grace, and the first disciples invited to “come and see.”",
+        reflectionPrompt:
+          "Which title given to Jesus in John 1 draws your attention most—Word, Light, Lamb, or Rabbi?",
+      },
+      {
+        title: "Water Into Wine",
+        ref: "John.2",
+        focus: "The first sign at Cana reveals overflowing joy and a renewed temple.",
+        reflectionPrompt:
+          "Why begin Jesus’ public signs at a village wedding rather than a royal court?",
+      },
+      {
+        title: "Born Again in the Night",
+        ref: "John.3",
+        focus: "Nicodemus meets Jesus after dark and hears about new birth and God’s love for the world.",
+        reflectionPrompt:
+          "Notice Jesus speaks patiently to a respected leader who is still groping toward clarity.",
+      },
+      {
+        title: "Living Water at Noon",
+        ref: "John.4",
+        focus: "A Samaritan woman and a royal official both encounter life-giving grace.",
+        reflectionPrompt:
+          "Compare Nicodemus (chapter 3) and the Samaritan woman (chapter 4)—how does Jesus meet each person differently?",
+      },
+      {
+        title: "The Bread of Life",
+        ref: "John.6",
+        focus: "Feeding the crowd points past temporary hunger to lasting nourishment in Jesus.",
+        reflectionPrompt:
+          "Why do crowds love the miracle bread yet struggle when Jesus asks for deeper trust?",
+      },
+      {
+        title: "The Light of the World",
+        ref: "John.8",
+        focus: "Truth that sets free amid sharp debate in the temple courts.",
+        reflectionPrompt:
+          "What does it mean that freedom begins with remaining in Jesus’ teaching rather than escaping limits?",
+      },
+      {
+        title: "Born Blind, Given Sight",
+        ref: "John.9",
+        focus: "A man healed on the Sabbath grows clearer in faith while proud observers grow dimmer.",
+        reflectionPrompt:
+          "Follow the healed man’s simple confession: “One thing I know—I was blind, and now I see.”",
+      },
+      {
+        title: "The Resurrection & the Life",
+        ref: "John.11",
+        focus: "Jesus weeps beside Lazarus’s tomb before calling him out alive.",
+        reflectionPrompt:
+          "How does seeing Jesus weep right before performing his greatest sign shape how you view grief?",
+      },
+      {
+        title: "Basin, Towel & New Command",
+        ref: "John.13",
+        focus: "True greatness kneels to wash dusty feet on the eve of betrayal.",
+        reflectionPrompt:
+          "Where might humble service speak louder than winning an argument this week?",
+      },
+      {
+        title: "Peace Be With You",
+        ref: "John.20",
+        recordId: "resurrection",
+        focus: "Mary Magdalene, fearful disciples, and Thomas meet the risen Lord.",
+        reflectionPrompt:
+          "Notice John’s stated purpose in 20:30–31. How does the Gospel invite honest questions like Thomas’s?",
+      },
+    ],
+  },
+  {
+    id: "genesis-patriarchs-12",
+    category: "old-testament",
+    title: "Genesis: Patriarchs & Providence",
+    subtitle: "Abraham, Sarah, Isaac, Rebekah, Jacob, and Joseph from Ur to Egypt.",
+    durationLabel: "12 readings",
+    entries: [
+      {
+        title: "Go to the Land I Will Show You",
+        ref: "Gen.12",
+        recordId: "call-of-abraham",
+        focus: "God calls Abram into blessing for every family on earth—even amid early stumbles.",
+        reflectionPrompt:
+          "Notice how quickly fear pulls Abram off-script in Egypt after a bold step of faith.",
+      },
+      {
+        title: "Count the Stars",
+        ref: "Gen.15",
+        recordId: "covenant-abraham",
+        focus: "Promise meets doubt as God reaffirms his covenant with Abram.",
+        reflectionPrompt:
+          "Why does Scripture record Abram’s blunt question, “How can I know?” without rebuking him?",
+      },
+      {
+        title: "Is Anything Too Hard?",
+        ref: "Gen.18",
+        recordId: "sarah",
+        focus: "Hospitality under the oaks, Sarah’s laughter, and Abraham’s bold plea for mercy.",
+        reflectionPrompt:
+          "What stands out about the way Abraham intercedes for strangers in Sodom?",
+      },
+      {
+        title: "Laughter Fulfilled",
+        ref: "Gen.21",
+        recordId: "isaac",
+        focus: "Isaac is born at last, and God hears Hagar and Ishmael crying in the wilderness.",
+        reflectionPrompt:
+          "Notice God’s tender attention to Hagar and Ishmael alongside the promised son Isaac.",
+      },
+      {
+        title: "The Lord Will Provide",
+        ref: "Gen.22",
+        recordId: "abraham",
+        focus: "Mount Moriah’s agonizing test ends with a ram caught in the thicket.",
+        reflectionPrompt:
+          "How does Genesis 22 contrast sharply with ancient practices of child sacrifice?",
+      },
+      {
+        title: "Rebekah at the Well",
+        ref: "Gen.24",
+        focus: "Generous hospitality and answered prayer carry the family promise forward.",
+        reflectionPrompt:
+          "What traits does Rebekah display before anyone even asks for her hand?",
+      },
+      {
+        title: "The Ladder at Bethel",
+        ref: "Gen.28",
+        recordId: "jacob-flees",
+        focus: "Fleeing the consequences of deceit, Jacob discovers “the Lord is in this place.”",
+        reflectionPrompt:
+          "Where have you felt surprised by grace in a season you expected only failure?",
+      },
+      {
+        title: "Wrestling Till Daybreak",
+        ref: "Gen.32",
+        recordId: "jacob",
+        focus: "Before facing Esau, Jacob wrestles through the night and receives a new name and limp.",
+        reflectionPrompt:
+          "Why does Israel’s covenant name come out of both blessing and a lasting limp?",
+      },
+      {
+        title: "The Coat & the Cistern",
+        ref: "Gen.37",
+        recordId: "joseph-sold",
+        focus: "Favoritism and jealousy fracture a household and send Joseph toward Egypt.",
+        reflectionPrompt:
+          "Trace how small resentments grow when left unaddressed across a family.",
+      },
+      {
+        title: "From Prison to Palace",
+        ref: "Gen.41",
+        recordId: "joseph",
+        focus: "Thirteen years of waiting culminate in wisdom that prepares Egypt for famine.",
+        reflectionPrompt:
+          "How does Joseph point credit back to God rather than leveraging Pharaoh’s gratitude for himself?",
+      },
+      {
+        title: "You Did Not Send Me Here",
+        ref: "Gen.45",
+        focus: "Joseph reveals himself to his brothers through tears and costly forgiveness.",
+        reflectionPrompt:
+          "What signs show Joseph wants genuine reconciliation, not just revenge or superiority?",
+      },
+      {
+        title: "Intended for Good",
+        ref: "Gen.50",
+        recordId: "jacob-to-egypt",
+        focus: "Jacob is buried in Canaan and Joseph reassures his fearful brothers.",
+        reflectionPrompt:
+          "Sit with Genesis 50:20—how does it avoid excusing evil while still trusting God’s larger purpose?",
+      },
+    ],
+  },
+  {
+    id: "exile-and-return-10",
+    category: "old-testament",
+    title: "Exile, Courage & Return",
+    subtitle: "Faithfulness in Babylon and Persia across Daniel, Esther, Ezra, Nehemiah, and Malachi.",
+    durationLabel: "10 readings",
+    entries: [
+      {
+        title: "Walls Broken Down",
+        ref: "2Kgs.25",
+        recordId: "jerusalem-falls",
+        focus: "Jerusalem falls, yet the final paragraph hints at survival with Jehoiachin’s seat.",
+        reflectionPrompt:
+          "Why does 2 Kings end not with the fire, but with a small kindness shown to an exiled king?",
+      },
+      {
+        title: "Resolved in Heart",
+        ref: "Dan.1",
+        recordId: "daniel-exile",
+        focus: "Exiled teens learn Babylon’s literature while holding quiet conviction.",
+        reflectionPrompt:
+          "How does Daniel balance respectful excellence in a foreign court with clear personal boundaries?",
+      },
+      {
+        title: "Even If He Does Not",
+        ref: "Dan.3",
+        recordId: "nebuchadnezzar",
+        focus: "Three friends refuse to bow to gold, trusting God regardless of outcome.",
+        reflectionPrompt:
+          "Notice the strength of “even if he does not.” What frees faith from demanding guaranteed comfort?",
+      },
+      {
+        title: "Windows Open Toward Jerusalem",
+        ref: "Dan.6",
+        recordId: "daniel",
+        focus: "Lifelong prayer habits meet a royal trap and the lions’ den.",
+        reflectionPrompt:
+          "Why are Daniel’s enemies unable to find corruption in his public work?",
+      },
+      {
+        title: "Cyrus Issues the Decree",
+        ref: "Ezra.1",
+        recordId: "return",
+        focus: "Persian imperial policy becomes the unexpected door home for exiles.",
+        reflectionPrompt:
+          "What does it mean that God stirs the spirit of both a foreign king and ordinary returning families?",
+      },
+      {
+        title: "Foundations & Mixed Tears",
+        ref: "Ezra.3",
+        recordId: "second-temple",
+        focus: "Altar rebuilt, foundations laid, and shouts of joy mingling with elders’ weeping.",
+        reflectionPrompt:
+          "How do you honor grief for what was lost without missing the fresh start in front of you?",
+      },
+      {
+        title: "For Such a Time as This",
+        ref: "Esth.4",
+        recordId: "esther",
+        focus: "Mordecai challenges Esther to risk safety to plead for her threatened people.",
+        reflectionPrompt:
+          "Where might privilege or placement invite courage instead of silence?",
+      },
+      {
+        title: "Surveying the Rubble",
+        ref: "Neh.2",
+        recordId: "nehemiah-wall",
+        focus: "Silent night inspection, honest assessment, and a clear invitation to rebuild.",
+        reflectionPrompt:
+          "Notice Nehemiah prays silently right inside the king’s question before speaking a word.",
+      },
+      {
+        title: "Reading at the Water Gate",
+        ref: "Neh.8",
+        recordId: "ezra-mission",
+        focus: "Ezra reads Scripture aloud, teachers explain it clearly, and grief turns to feast.",
+        reflectionPrompt:
+          "Why does Nehemiah tell weeping listeners to share food and celebrate because “the joy of the LORD is your strength”?",
+      },
+      {
+        title: "Messenger of the Covenant",
+        ref: "Mal.3",
+        recordId: "malachi",
+        focus: "The Old Testament closes longing for refining grace and faithful hearts.",
+        reflectionPrompt:
+          "What makes Malachi’s picture of a refiner’s fire both searching and hopeful?",
+      },
+    ],
+  },
+  {
+    id: "romans-core-10",
+    category: "new-testament",
+    title: "Journey Through Romans",
+    subtitle: "Paul’s landmark letter on grace, faith, life in the Spirit, Israel, and everyday love.",
+    durationLabel: "10 readings",
+    entries: [
+      {
+        title: "Not Ashamed of the Gospel",
+        ref: "Rom.1",
+        recordId: "book-rom",
+        focus: "Paul’s theme statement and honest diagnosis of trading truth for idols.",
+        reflectionPrompt:
+          "Why does Paul call the gospel the “power of God” rather than just good advice?",
+      },
+      {
+        title: "Righteousness Through Faith",
+        ref: "Rom.3",
+        focus: "Every mouth silenced before grace freely given in Christ.",
+        reflectionPrompt:
+          "How does Romans 3:21–26 hold both justice and mercy completely together?",
+      },
+      {
+        title: "Abraham’s Faith",
+        ref: "Rom.4",
+        recordId: "abraham",
+        focus: "Long before Sinai or circumcision, Abraham trusted God’s promise.",
+        reflectionPrompt:
+          "How does reading Genesis 15 beside Romans 4 show continuity across both testaments?",
+      },
+      {
+        title: "Peace With God & Two Adams",
+        ref: "Rom.5",
+        recordId: "adam",
+        focus: "Suffering producing endurance, and grace overflowing far beyond Adam’s fall.",
+        reflectionPrompt:
+          "Follow Paul’s chain in 5:3–5: suffering, perseverance, character, hope. Where are you along that path?",
+      },
+      {
+        title: "Alive to God",
+        ref: "Rom.6",
+        focus: "Grace never excuses apathy; baptism joins believers to resurrection life.",
+        reflectionPrompt:
+          "How does Paul answer the fear that free grace leads to careless living?",
+      },
+      {
+        title: "Life in the Spirit",
+        ref: "Rom.8",
+        focus: "No condemnation, adoption as children, groaning creation, and unbreakable love.",
+        reflectionPrompt:
+          "Pick one promise from Romans 8 to memorize or carry through a hard day.",
+      },
+      {
+        title: "The Olive Tree & Mercy",
+        ref: "Rom.11",
+        focus: "Gentile humility, Israel’s enduring story, and a hymn of awe.",
+        reflectionPrompt:
+          "Why does Paul warn Gentile readers so firmly against arrogance toward Israel’s roots?",
+      },
+      {
+        title: "Living Sacrifices",
+        ref: "Rom.12",
+        focus: "Mercy reshapes minds, communities, hospitality, and responses to enemies.",
+        reflectionPrompt:
+          "Which single instruction in Romans 12:9–21 feels most practical—and most challenging—right now?",
+      },
+      {
+        title: "Welcoming Differing Consciences",
+        ref: "Rom.14",
+        focus: "Refusing to despise or judge siblings over disputable convictions.",
+        reflectionPrompt:
+          "What distinguishes healthy core convictions from judging someone’s debatable habits?",
+      },
+      {
+        title: "Welcome One Another",
+        ref: "Rom.15",
+        focus: "Christ’s example unites diverse churches in shared hope and mission.",
+        reflectionPrompt:
+          "Notice Paul frames unity as giving glory to God together rather than erasing every difference.",
+      },
+    ],
+  },
+  {
+    id: "epistles-of-joy-and-faith",
+    category: "new-testament",
+    title: "Ephesians, Philippians & James",
+    subtitle: "Unity, humility, joy under pressure, and living faith across three concise letters.",
+    durationLabel: "10 readings",
+    entries: [
+      {
+        title: "Every Spiritual Blessing",
+        ref: "Eph.1",
+        recordId: "paul-rome",
+        focus: "Adoption, redemption, and a prayer to know the hope of God’s calling.",
+        reflectionPrompt:
+          "Notice Paul begins Ephesians not with commands, but with gratitude and identity.",
+      },
+      {
+        title: "By Grace & One New Humanity",
+        ref: "Eph.2",
+        focus: "Saved by grace for good works, tearing down the dividing wall of hostility.",
+        reflectionPrompt:
+          "How does 2:8–10 hold grace and good works together without letting either swallow the other?",
+      },
+      {
+        title: "Walking Worthy in Unity",
+        ref: "Eph.4",
+        focus: "Humility, gifts equipping the church, truth in love, and forgiving quickly.",
+        reflectionPrompt:
+          "Which speech habit in 4:25–32 invites renewal in your closest relationships?",
+      },
+      {
+        title: "Standing Firm in Peace",
+        ref: "Eph.6",
+        focus: "Daily resilience clothed in truth, justice, peace, faith, and steady prayer.",
+        reflectionPrompt:
+          "Notice the armor in Ephesians 6 is shaped largely by Isaiah’s portrait of God himself.",
+      },
+      {
+        title: "Joy From Chains",
+        ref: "Phil.1",
+        recordId: "paul-rome",
+        focus: "Prison setbacks unexpectedly open doors for the gospel.",
+        reflectionPrompt:
+          "What helps Paul stay generous toward rivals instead of growing bitter while confined?",
+      },
+      {
+        title: "The Mindset of Christ",
+        ref: "Phil.2",
+        focus: "Self-emptying humility answered by exaltation—and shining without grumbling.",
+        reflectionPrompt:
+          "Read the Christ hymn (2:5–11) aloud slowly: what does downward greatness look like at home or work?",
+      },
+      {
+        title: "Pressing On Toward the Goal",
+        ref: "Phil.3",
+        focus: "Trading status credentials for knowing Christ and looking ahead.",
+        reflectionPrompt:
+          "What old “scorecard” metrics is Paul inviting us to set aside?",
+      },
+      {
+        title: "Doers of the Word",
+        ref: "Jas.1",
+        recordId: "james-brother",
+        focus: "Endurance in trials, wisdom for asking, and quick ears before quick speech.",
+        reflectionPrompt:
+          "Read James 1:19 again—where could slowing down to listen defuse tension?",
+      },
+      {
+        title: "No Favoritism & Active Faith",
+        ref: "Jas.2",
+        focus: "Welcoming the poor and proving trust through tangible mercy.",
+        reflectionPrompt:
+          "How do Paul (Romans 3) and James (James 2) address two different sides of real faith?",
+      },
+      {
+        title: "Taming the Tongue",
+        ref: "Jas.3",
+        focus: "Sparks, rudders, and gentle peaceable wisdom from above.",
+        reflectionPrompt:
+          "Compare earthly rivalry with the traits of heavenly wisdom listed in 3:17–18.",
+      },
+    ],
+  },
+  {
+    id: "prayer-across-scripture",
+    category: "themes",
+    title: "Learning to Pray Across Scripture",
+    subtitle: "Honest prayers of intercession, gratitude, lament, surrender, and praise from Genesis to Paul.",
+    durationLabel: "9 readings",
+    entries: [
+      {
+        title: "Bold Intercession",
+        ref: "Gen.18",
+        recordId: "abraham",
+        focus: "Abraham pleads persistently for justice and mercy on behalf of others.",
+        reflectionPrompt:
+          "What makes Abraham’s bold questioning sound respectful rather than arrogant?",
+      },
+      {
+        title: "Hannah’s Poured-Out Heart",
+        ref: "1Sam.1",
+        recordId: "samuel",
+        focus: "Silent tears misunderstood by Eli yet heard completely by God.",
+        reflectionPrompt:
+          "Notice Hannah’s peace arrives before her circumstances change. What shifted inside prayer?",
+      },
+      {
+        title: "Solomon’s Temple Prayer",
+        ref: "1Kgs.8",
+        recordId: "temple",
+        focus: "Praying toward forgiveness, strangers’ welcome, and humble repentance.",
+        reflectionPrompt:
+          "Look at 8:41–43—why does Solomon intentionally pray for foreigners far away?",
+      },
+      {
+        title: "One Thing I Ask",
+        ref: "Ps.27",
+        recordId: "david",
+        focus: "Courage, longing for God’s presence, and waiting bravely amid fear.",
+        reflectionPrompt:
+          "Notice how Psalm 27 moves back and forth between confidence and honest pleading.",
+      },
+      {
+        title: "Confessing With “We”",
+        ref: "Dan.9",
+        recordId: "daniel",
+        focus: "Reading Jeremiah sparks humble confession that owns a nation’s story.",
+        reflectionPrompt:
+          "Why does faithful Daniel pray “we have sinned” instead of blaming earlier generations?",
+      },
+      {
+        title: "From the Belly of the Fish",
+        ref: "Jonah.2",
+        recordId: "jonah",
+        focus: "A reluctant prophet discovers prayer reaches even the bottom of the sea.",
+        reflectionPrompt:
+          "Notice Jonah prays largely using phrases remembered from the Psalms. Why does shared Scripture help when words run dry?",
+      },
+      {
+        title: "The Lord’s Prayer",
+        ref: "Matt.6",
+        focus: "Simple daily bread, forgiven debts, and trusting the Father’s quiet sight.",
+        reflectionPrompt:
+          "Pray Matthew 6:9–13 slowly, pausing one breath after each phrase.",
+      },
+      {
+        title: "Jesus Prays for Unity",
+        ref: "John.17",
+        recordId: "crucifixion",
+        focus: "On the eve of the cross, Jesus intercedes for future generations to be one.",
+        reflectionPrompt:
+          "What does it mean that Jesus prayed specifically for readers centuries later in 17:20?",
+      },
+      {
+        title: "Immeasurably More",
+        ref: "Eph.3",
+        recordId: "paul-rome",
+        focus: "Paul kneels praying believers grasp the breadth and depth of Christ’s love.",
+        reflectionPrompt:
+          "Compare what you usually pray for first with what Paul prioritizes in Ephesians 3:14–21.",
+      },
+    ],
+  },
+  {
+    id: "women-of-faith-10",
+    category: "themes",
+    title: "Women of Courage & Faith",
+    subtitle: "Ten pivotal women whose courage, wisdom, and witness shaped redemptive history.",
+    durationLabel: "10 readings",
+    entries: [
+      {
+        title: "Shiphrah & Puah",
+        ref: "Exod.1",
+        recordId: "moses",
+        focus: "Two Hebrew midwives defy Pharaoh’s edict to safeguard newborns.",
+        reflectionPrompt:
+          "Why does Exodus preserve the midwives’ names while leaving Pharaoh unnamed?",
+      },
+      {
+        title: "Rahab of Jericho",
+        ref: "Josh.2",
+        recordId: "conquest",
+        focus: "An outsider sees God’s work clearly and acts boldly to protect life.",
+        reflectionPrompt:
+          "How does Rahab’s inclusion in Matthew 1’s genealogy stretch expectations of belonging?",
+      },
+      {
+        title: "Deborah & Jael",
+        ref: "Judg.4",
+        recordId: "judge-deborah",
+        focus: "Wise leadership and decisive courage liberate Israel in chaotic days.",
+        reflectionPrompt:
+          "What qualities make Deborah someone people actually traveled to seek counsel from?",
+      },
+      {
+        title: "Ruth & Naomi",
+        ref: "Ruth.1",
+        recordId: "ruth-and-boaz",
+        focus: "Unshakeable loyalty turns bitter loss into the opening of David’s line.",
+        reflectionPrompt:
+          "What sustains Ruth’s vow when turning back to Moab would have been safer and easier?",
+      },
+      {
+        title: "Hannah’s Song",
+        ref: "1Sam.2",
+        recordId: "samuel",
+        focus: "A bold song praising a God who lifts the lowly and humbles the proud.",
+        reflectionPrompt:
+          "Compare Hannah’s song here with Mary’s Magnificat in Luke 1. What echoes stand out?",
+      },
+      {
+        title: "Queen Esther",
+        ref: "Esth.4",
+        recordId: "esther",
+        focus: "Choosing risk and advocacy over silent comfort in Persia’s palace.",
+        reflectionPrompt:
+          "What steps does Esther take—including asking others to fast—before approaching the king?",
+      },
+      {
+        title: "Mary of Nazareth",
+        ref: "Luke.1",
+        recordId: "mary",
+        focus: "Honest wonder meeting courageous surrender: “Let it be to me.”",
+        reflectionPrompt:
+          "What risks did Mary’s yes carry inside a small Galilean village?",
+      },
+      {
+        title: "Mary & Martha",
+        ref: "Luke.10",
+        focus: "Two sisters welcoming Jesus—one serving diligently, one sitting as a disciple.",
+        reflectionPrompt:
+          "How can busy care for others sometimes quietly crowd out simply listening?",
+      },
+      {
+        title: "Mary Magdalene at the Tomb",
+        ref: "John.20",
+        recordId: "resurrection",
+        focus: "First witness sent to tell the apostles, “I have seen the Lord!”",
+        reflectionPrompt:
+          "Notice Jesus restores Mary by speaking her single name.",
+      },
+      {
+        title: "Lydia of Philippi",
+        ref: "Acts.16",
+        recordId: "paul",
+        focus: "Europe’s first recorded believer opens her home to anchor a brand-new church.",
+        reflectionPrompt:
+          "How do Lydia’s business, curiosity, and hospitality turn into lasting ministry?",
+      },
+    ],
+  },
 ];
 
 export const BIBLE_READING_PLANS: readonly BibleReadingPlan[] = PLAN_SPECS.map((spec) => ({

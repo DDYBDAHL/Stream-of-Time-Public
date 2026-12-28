@@ -23,8 +23,8 @@ import {
 } from "../lib/reading-plan-progress.ts";
 
 describe("BIBLE_READING_PLANS integrity", () => {
-  it("contains 8 unique plans with valid categories, sequential days, refs, years, and recordIds", () => {
-    assert.equal(BIBLE_READING_PLANS.length, 8);
+  it("contains 16 unique plans with valid categories, sequential days, refs, years, and recordIds", () => {
+    assert.equal(BIBLE_READING_PLANS.length, 16);
     const validCategories = new Set(READING_PLAN_CATEGORIES.map((c) => c.id));
     const categoryCounts = new Map<string, number>();
     const seenIds = new Set<string>();
