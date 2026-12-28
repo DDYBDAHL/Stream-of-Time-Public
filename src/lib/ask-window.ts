@@ -128,9 +128,13 @@ export function writeAskWindowPrefs(prefs: AskWindowPrefs, storage?: Storage | n
 interface AskWindowState extends AskWindowPrefs {
   open: boolean;
   hydrated: boolean;
+  pendingPrompt: string | null;
+  pendingPromptNonce: number;
   hydrate: () => void;
   setOpen: (open: boolean) => void;
   toggleOpen: () => void;
+  requestAskPrompt: (prompt: string) => void;
+  consumePendingPrompt: () => void;
   setPlacement: (placement: AskPlacement) => void;
   setDockWidth: (width: number) => void;
   setFloatRect: (
@@ -152,6 +156,8 @@ function extractPrefs(state: AskWindowState): AskWindowPrefs {
 export const useAskWindow = create<AskWindowState>((set, get) => ({
   open: false,
   hydrated: false,
+  pendingPrompt: null,
+  pendingPromptNonce: 0,
   ...DEFAULT_ASK_WINDOW_PREFS,
 
   hydrate: () => {
@@ -163,6 +169,18 @@ export const useAskWindow = create<AskWindowState>((set, get) => ({
   setOpen: (open) => set({ open }),
 
   toggleOpen: () => set((state) => ({ open: !state.open })),
+
+  requestAskPrompt: (prompt) => {
+    const trimmed = prompt.trim();
+    if (!trimmed) return;
+    set((state) => ({
+      open: true,
+      pendingPrompt: trimmed,
+      pendingPromptNonce: state.pendingPromptNonce + 1,
+    }));
+  },
+
+  consumePendingPrompt: () => set({ pendingPrompt: null }),
 
   setPlacement: (placement) => {
     set({ placement });

@@ -21,6 +21,7 @@ import {
   distanceFromBottom,
   isUserScrollDeviation,
 } from "@/lib/ask-scroll";
+import { useAskWindow } from "@/lib/ask-window";
 import { useAuthStore } from "@/lib/auth-store";
 import type { ChartSource } from "@/lib/chart-notes";
 import { useStream } from "@/lib/store";
@@ -74,11 +75,29 @@ export function AndroidAskPane({
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const turnNodesRef = useRef(new Map<string, HTMLDivElement>());
   const scrollModeRef = useRef<AskScrollMode>("manual");
   const anchorTurnIdRef = useRef<string | null>(null);
   const anchorAssistantTurnIdRef = useRef<string | null>(null);
   const lastProgrammaticScrollTopRef = useRef<number | null>(null);
+
+  const pendingPrompt = useAskWindow((state) => state.pendingPrompt);
+  const pendingPromptNonce = useAskWindow((state) => state.pendingPromptNonce);
+  const consumePendingPrompt = useAskWindow((state) => state.consumePendingPrompt);
+
+  useEffect(() => {
+    if (!pendingPrompt) return;
+    setQuestion(pendingPrompt);
+    consumePendingPrompt();
+    requestAnimationFrame(() => {
+      const node = textareaRef.current;
+      if (!node) return;
+      node.style.height = "auto";
+      node.style.height = `${Math.min(node.scrollHeight, 128)}px`;
+      node.focus();
+    });
+  }, [pendingPrompt, pendingPromptNonce, consumePendingPrompt]);
 
   const user = useAuthStore((state) => state.user);
   const ai = useAuthStore((state) => state.config.ai);
@@ -769,6 +788,7 @@ export function AndroidAskPane({
               Question
             </label>
             <textarea
+              ref={textareaRef}
               id="android-chart-ask"
               value={question}
               rows={1}

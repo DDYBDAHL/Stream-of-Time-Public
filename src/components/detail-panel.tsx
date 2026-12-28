@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Bookmark, Check, Compass, GitFork, Link2, Scale, StickyNote, Trash2, X } from "lucide-react";
+import {
+  BookOpen,
+  Bookmark,
+  Check,
+  Compass,
+  GitFork,
+  Link2,
+  Map as MapIcon,
+  MapPin,
+  Scale,
+  StickyNote,
+  Trash2,
+  X,
+} from "lucide-react";
 import { CompareCard } from "@/components/compare-card";
 import { FamilyTree } from "@/components/family-tree";
 import { DetailParallelBeats } from "@/components/parallel-beats-bar";
 import { hasKin, kinMember } from "@/data/kinship";
+import { placeForRecord, recordLocation } from "@/data/places";
 import type { ParallelBeat, QuranParallel } from "@/data/quran";
 import { RECORDS, atThisTime, recordById, type TimelineRecord } from "@/data/timeline";
 import { buildRecordShareUrl, copyShareUrl, getCurrentBaseUrl } from "@/lib/deep-link";
@@ -22,6 +36,7 @@ export interface DetailPanelProps {
   onOpenBible?: () => void;
   onOpenQuran?: () => void;
   onFocusTimeline?: () => void;
+  onFocusAtlas?: () => void;
 }
 
 function RecordNoteEditor({
@@ -109,7 +124,12 @@ function RecordNoteEditor({
   );
 }
 
-export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: DetailPanelProps = {}) {
+export function DetailPanel({
+  onOpenBible,
+  onOpenQuran,
+  onFocusTimeline,
+  onFocusAtlas,
+}: DetailPanelProps = {}) {
   const selectedId = useStream((state) => state.selectedId);
   const kinFocusId = useStream((state) => state.kinFocusId);
   const compareId = useStream((state) => state.compareId);
@@ -117,6 +137,8 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
   const showArcs = useStream((state) => state.showArcs);
   const mode = useStream((state) => state.mode);
   const setMode = useStream((state) => state.setMode);
+  const setChartSurface = useStream((state) => state.setChartSurface);
+  const viewRecordOnAtlas = useStream((state) => state.viewRecordOnAtlas);
   const closeDetail = useStream((state) => state.closeDetail);
   const clearKinFocus = useStream((state) => state.clearKinFocus);
   const selectRecord = useStream((state) => state.selectRecord);
@@ -213,9 +235,18 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
   };
 
   const handleViewOnTimeline = () => {
+    setChartSurface("timeline");
     if (mode === "bible") setMode("split");
     selectRecord(record.id, { pan: true, keepPassage: true });
     onFocusTimeline?.();
+  };
+
+  const recordPlace = placeForRecord(record.id);
+  const recordLoc = recordLocation(record.id);
+  const handleViewOnAtlas = () => {
+    if (!recordPlace) return;
+    viewRecordOnAtlas(record.id);
+    onFocusAtlas?.();
   };
 
   if (kinOnly && kin) {
@@ -353,6 +384,22 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               {" · "}
               {record.band}
             </p>
+            {recordPlace ? (
+              <p
+                data-detail-place="true"
+                className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-soft"
+                title={recordPlace.certaintyNote ?? recordLoc?.note}
+              >
+                <MapPin className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                <span className="font-medium text-fg">{recordPlace.name}</span>
+                <span className="text-fg-muted">· {recordPlace.region}</span>
+                {recordPlace.certainty !== "known" ? (
+                  <span className="rounded-full border border-dashed border-accent/60 bg-highlight/60 px-2 py-0 text-xs text-accent">
+                    {recordPlace.certainty === "traditional" ? "Traditional" : "Approx."}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -374,6 +421,17 @@ export function DetailPanel({ onOpenBible, onOpenQuran, onFocusTimeline }: Detai
               <Compass className="size-4 shrink-0" aria-hidden="true" />
               <span>View on Timeline</span>
             </button>
+            {recordPlace ? (
+              <button
+                type="button"
+                data-detail-view-atlas="true"
+                onClick={handleViewOnAtlas}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
+              >
+                <MapIcon className="size-4 shrink-0" aria-hidden="true" />
+                <span>View on Map</span>
+              </button>
+            ) : null}
             <button
               type="button"
               data-compare-trigger="true"

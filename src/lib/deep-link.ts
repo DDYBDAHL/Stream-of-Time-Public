@@ -1,5 +1,6 @@
 import { BOOKS } from "../data/books.ts";
 import { journeyById } from "../data/journeys.ts";
+import { placeById } from "../data/places.ts";
 import { readingPlanById } from "../data/reading-plans.ts";
 import { recordById } from "../data/timeline.ts";
 import type { TranslationId } from "./bible/load.ts";
@@ -19,6 +20,8 @@ export interface DeepLinkTarget {
   planId?: string;
   planDay?: number;
   lens?: MapLens;
+  view?: "timeline" | "atlas";
+  placeId?: string;
 }
 
 function isValidTranslation(value: string | null): value is TranslationId {
@@ -118,6 +121,18 @@ export function parseDeepLink(search: string): DeepLinkTarget | null {
     hasAny = true;
   }
 
+  const viewParam = params.get("view")?.trim().toLowerCase();
+  if (viewParam === "atlas" || viewParam === "timeline") {
+    target.view = viewParam;
+    hasAny = true;
+  }
+
+  const placeParam = params.get("place")?.trim();
+  if (placeParam && placeById(placeParam)) {
+    target.placeId = placeParam;
+    hasAny = true;
+  }
+
   return hasAny ? target : null;
 }
 
@@ -181,6 +196,13 @@ export function buildReadingPlanShareUrl(
   if (day != null && Number.isInteger(day) && day >= 1) {
     params.set("day", String(day));
   }
+  return `${normalizeBaseUrl(baseUrl)}?${params.toString()}`;
+}
+
+export function buildPlaceShareUrl(baseUrl: string, placeId: string): string {
+  const params = new URLSearchParams();
+  params.set("view", "atlas");
+  params.set("place", placeId);
   return `${normalizeBaseUrl(baseUrl)}?${params.toString()}`;
 }
 

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Bookmark,
   CircleHelp,
+  Clock,
   CloudOff,
   Columns2,
   Compass,
@@ -37,7 +38,7 @@ import type { ScriptureCollection } from "@/lib/scripture-types";
 import { searchChart } from "@/lib/search";
 import { useStream } from "@/lib/store";
 import { useRovingGroup } from "@/lib/use-roving-group";
-import type { ViewMode } from "@/lib/prefs";
+import type { ChartSurface, ViewMode } from "@/lib/prefs";
 
 function AccountButton() {
   const [open, setOpen] = useState(false);
@@ -208,15 +209,34 @@ const ERAS: { label: string; year: number; zoom?: number }[] = [
   { label: "1800s", year: 1800 },
 ];
 
+const SURFACES: {
+  id: ChartSurface;
+  label: string;
+  shortLabel: string;
+  icon: typeof Map;
+}[] = [
+  { id: "timeline", label: "Timeline view", shortLabel: "Timeline", icon: Clock },
+  { id: "atlas", label: "Historical map", shortLabel: "Map", icon: Map },
+];
+
 const MODES: {
   id: ViewMode;
   label: string;
   shortLabel: string;
+  atlasLabel?: string;
+  atlasShortLabel?: string;
   quranLabel?: string;
   quranShortLabel?: string;
   icon: typeof Map;
 }[] = [
-  { id: "map", label: "Map only", shortLabel: "Map", icon: Map },
+  {
+    id: "map",
+    label: "Timeline only",
+    shortLabel: "Timeline",
+    atlasLabel: "Map only",
+    atlasShortLabel: "Map",
+    icon: Map,
+  },
   { id: "split", label: "Split", shortLabel: "Split", icon: Columns2 },
   {
     id: "bible",
@@ -241,6 +261,9 @@ export function TopBar() {
   const openQuranPassage = useStream((state) => state.openQuranPassage);
   const mode = useStream((state) => state.mode);
   const setMode = useStream((state) => state.setMode);
+  const chartSurface = useStream((state) => state.chartSurface);
+  const setChartSurface = useStream((state) => state.setChartSurface);
+  const openPlaceOnAtlas = useStream((state) => state.openPlaceOnAtlas);
   const selectRecord = useStream((state) => state.selectRecord);
   const openPassage = useStream((state) => state.openPassage);
   const jumpToYear = useStream((state) => state.jumpToYear);
@@ -267,6 +290,12 @@ export function TopBar() {
   const journeysToggleRef = useRef<HTMLButtonElement>(null);
   const hits = useMemo(() => searchChart(search), [search]);
 
+  const surfaceIds = useMemo(() => SURFACES.map((item) => item.id), []);
+  const { getItemProps: getSurfaceProps } = useRovingGroup(
+    surfaceIds,
+    chartSurface,
+    setChartSurface,
+  );
   const modeIds = useMemo(() => MODES.map((item) => item.id), []);
   const { getItemProps: getModeProps } = useRovingGroup(modeIds, mode, setMode);
 
@@ -326,6 +355,8 @@ export function TopBar() {
       openQuranPassage(hit.surah, hit.ayahStart ?? null, hit.ayahEnd ?? null);
     } else if (hit.kind === "year" && hit.year != null) {
       jumpToYear(hit.year, undefined, hit.title);
+    } else if (hit.kind === "place" && hit.placeId) {
+      openPlaceOnAtlas(hit.placeId);
     } else if (hit.recordId) {
       selectRecord(hit.recordId);
     }
@@ -666,15 +697,54 @@ export function TopBar() {
           </button>
           <div
             role="radiogroup"
+            aria-label="Chart view"
+            data-chart-surface-toggle="true"
+            className="flex items-center rounded-md border border-border bg-surface p-1"
+          >
+            {SURFACES.map((item, idx) => {
+              const Icon = item.icon;
+              const checked = chartSurface === item.id;
+              return (
+                <button
+                  key={item.id}
+                  {...getSurfaceProps(item.id, idx)}
+                  type="button"
+                  role="radio"
+                  data-surface-option={item.id}
+                  aria-checked={checked}
+                  aria-label={item.label}
+                  title={item.label}
+                  className={`inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded px-2 text-xs font-medium transition-colors ${
+                    checked ? "bg-accent-solid text-on-accent" : "text-fg hover:bg-inset"
+                  }`}
+                  onClick={() => setChartSurface(item.id)}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden large:inline">{item.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            role="radiogroup"
             aria-label="Layout"
             className="flex items-center rounded-md border border-border bg-surface p-1"
           >
             {MODES.map((item, idx) => {
               const Icon = item.icon;
               const checked = mode === item.id;
-              const text = quranOpen && item.quranLabel ? item.quranLabel : item.label;
+              const text =
+                chartSurface === "atlas" && item.atlasLabel
+                  ? item.atlasLabel
+                  : quranOpen && item.quranLabel
+                    ? item.quranLabel
+                    : item.label;
               const shortText =
-                quranOpen && item.quranShortLabel ? item.quranShortLabel : item.shortLabel;
+                chartSurface === "atlas" && item.atlasShortLabel
+                  ? item.atlasShortLabel
+                  : quranOpen && item.quranShortLabel
+                    ? item.quranShortLabel
+                    : item.shortLabel;
               return (
                 <button
                   key={item.id}

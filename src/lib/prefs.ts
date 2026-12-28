@@ -13,6 +13,7 @@ import { sanitizeReaderPrefs, type ReaderPrefs } from "./reader-prefs.ts";
 import { isThemeMode, type ThemeMode } from "./theme.ts";
 
 export type ViewMode = "split" | "map" | "bible";
+export type ChartSurface = "timeline" | "atlas";
 
 export interface Prefs {
   translation: TranslationId;
@@ -22,6 +23,7 @@ export interface Prefs {
   originIndex: number;
   pxPerYear: number;
   mode: ViewMode;
+  chartSurface?: ChartSurface;
   split: number;
   quranTranslation?: QuranTranslationId;
   quranOpen?: boolean;
@@ -132,6 +134,7 @@ export function readPrefs(): Prefs | null {
     const showFolklore =
       typeof data.showFolklore === "boolean" ? data.showFolklore : true;
     const mobileNavTabs = sanitizeMobileNavTabs(data.mobileNavTabs);
+    const chartSurface: ChartSurface = data.chartSurface === "atlas" ? "atlas" : "timeline";
     const readingUpdatedAt =
       typeof data.readingUpdatedAt === "number" && Number.isFinite(data.readingUpdatedAt)
         ? data.readingUpdatedAt
@@ -144,6 +147,7 @@ export function readPrefs(): Prefs | null {
       originIndex: data.originIndex,
       pxPerYear: data.pxPerYear,
       mode: data.mode,
+      chartSurface,
       split: typeof data.split === "number" ? data.split : 58,
       quranTranslation,
       quranOpen,

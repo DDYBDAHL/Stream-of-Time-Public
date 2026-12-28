@@ -9,6 +9,7 @@ import {
   Compass,
   Info,
   Link2,
+  Route,
   StickyNote,
   X,
 } from "lucide-react";
@@ -22,9 +23,10 @@ import { useStudyStore } from "@/lib/study-store";
 export interface JourneyBarProps {
   onOpenBible?: () => void;
   onInspectRecord?: () => void;
+  onFrameTour?: () => void;
 }
 
-export function JourneyBar({ onOpenBible, onInspectRecord }: JourneyBarProps = {}) {
+export function JourneyBar({ onOpenBible, onInspectRecord, onFrameTour }: JourneyBarProps = {}) {
   const activeJourneyId = useStream((state) => state.activeJourneyId);
   const activeJourneyStep = useStream((state) => state.activeJourneyStep);
   const stepJourney = useStream((state) => state.stepJourney);
@@ -254,6 +256,18 @@ export function JourneyBar({ onOpenBible, onInspectRecord }: JourneyBarProps = {
                   <StickyNote className="size-4" aria-hidden="true" />
                   <span>Note</span>
                 </button>
+                {onFrameTour ? (
+                  <button
+                    type="button"
+                    data-journey-frame-tour="true"
+                    onClick={onFrameTour}
+                    title="Frame all tour stops on the map"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-inset px-3 text-xs font-medium text-fg hover:bg-subtle/70 active:scale-[0.98] desk:min-h-9 desk:px-2"
+                  >
+                    <Route className="size-4 text-accent" aria-hidden="true" />
+                    <span>Frame tour</span>
+                  </button>
+                ) : null}
               </div>
               <div className="flex items-center gap-1">
                 <button

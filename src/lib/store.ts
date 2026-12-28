@@ -9,6 +9,7 @@ import {
 } from "@/data/chronological-plan";
 import { journeyById } from "@/data/journeys";
 import { nearbyKinIds, kinMember } from "@/data/kinship";
+import { placeById, placeForRecord } from "@/data/places";
 import type { ParallelBeat } from "@/data/quran";
 import { readingPlanById, readingPlanEntryByDay } from "@/data/reading-plans";
 import { SURAHS } from "@/data/surahs";
@@ -24,7 +25,7 @@ import {
   sanitizeMobileNavTabs,
   type CustomizableMobileTab,
 } from "@/lib/mobile-nav";
-import { readPrefs, writePrefs, type Prefs, type ViewMode } from "@/lib/prefs";
+import { readPrefs, writePrefs, type ChartSurface, type Prefs, type ViewMode } from "@/lib/prefs";
 import {
   applyVerseTap,
   createEmptyVerseSelection,
@@ -75,6 +76,7 @@ export type MobilePane = "map" | "bible";
 
 interface StreamState {
   mode: ViewMode;
+  chartSurface: ChartSurface;
   mobilePane: MobilePane;
   mobileNavTabs: CustomizableMobileTab[];
   translation: TranslationId;
@@ -101,6 +103,8 @@ interface StreamState {
   highlightedIds: string[];
   pendingFocusIndex: number | null;
   pendingRange: { startIndex: number; endIndex: number } | null;
+  pendingAtlasPlaceId: string | null;
+  pendingAtlasFitRecordIds: string[] | null;
   filters: MapFilters;
   showArcs: boolean;
   pinnedYear: number | null;
@@ -133,6 +137,10 @@ interface StreamState {
   applySyncedReadingPrefs: (synced: SyncedReadingPrefs) => void;
   setNarrow: (narrow: boolean) => void;
   setMode: (mode: ViewMode) => void;
+  setChartSurface: (surface: ChartSurface) => void;
+  openPlaceOnAtlas: (placeId: string) => void;
+  viewRecordOnAtlas: (recordId: string) => void;
+  consumeAtlasFocus: () => void;
   setMobilePane: (pane: MobilePane) => void;
   setMobileNavTabs: (tabs: CustomizableMobileTab[]) => void;
   setTranslation: (translation: TranslationId) => void;
@@ -294,6 +302,7 @@ function appendSpot(existing: readonly RecentSpot[], spot: RecentSpot): RecentSp
 
 export const useStream = create<StreamState>((set, get) => ({
   mode: "split",
+  chartSurface: "timeline",
   mobilePane: "map",
   mobileNavTabs: [...DEFAULT_MOBILE_NAV_TABS],
   translation: "WEB",
@@ -319,6 +328,8 @@ export const useStream = create<StreamState>((set, get) => ({
   highlightedIds: opening.map((record) => record.id),
   pendingFocusIndex: null,
   pendingRange: null,
+  pendingAtlasPlaceId: null,
+  pendingAtlasFitRecordIds: null,
   filters: createDefaultFilters(),
   showArcs: false,
   pinnedYear: null,
@@ -411,6 +422,7 @@ export const useStream = create<StreamState>((set, get) => ({
       originIndex: prefs.originIndex,
       pxPerYear: Math.min(Math.max(prefs.pxPerYear, 0.05), 36),
       mode: prefs.mode,
+      chartSurface: prefs.chartSurface ?? "timeline",
       split: Math.min(Math.max(prefs.split, 24), 76),
       filters: {
         ...get().filters,
@@ -483,6 +495,7 @@ export const useStream = create<StreamState>((set, get) => ({
       originIndex: current.originIndex,
       pxPerYear: current.pxPerYear,
       mode: current.mode,
+      chartSurface: current.chartSurface,
       split: current.split,
       showWorldHistory: current.filters.showWorldHistory,
       showFolklore: current.filters.showFolklore,
@@ -492,6 +505,38 @@ export const useStream = create<StreamState>((set, get) => ({
   },
 
   setMode: (mode) => set({ mode }),
+  setChartSurface: (chartSurface) =>
+    set((state) => ({
+      chartSurface,
+      ...(chartSurface === "atlas" && state.mode === "bible" ? { mode: "split" as const } : {}),
+    })),
+  openPlaceOnAtlas: (placeId) => {
+    if (!placeById(placeId)) return;
+    set((state) => ({
+      chartSurface: "atlas",
+      pendingAtlasPlaceId: placeId,
+      pendingAtlasFitRecordIds: null,
+      searchOpen: false,
+      ...(state.mode === "bible" ? { mode: "split" as const } : {}),
+      ...(state.narrow ? { mobilePane: "map" as const } : {}),
+    }));
+  },
+  viewRecordOnAtlas: (recordId) => {
+    const place = placeForRecord(recordId);
+    if (!place) return;
+    const state = get();
+    if (state.selectedId !== recordId) {
+      get().selectRecord(recordId, { keepPassage: true, pan: false });
+    }
+    set((cur) => ({
+      chartSurface: "atlas",
+      pendingAtlasPlaceId: place.id,
+      pendingAtlasFitRecordIds: null,
+      ...(cur.mode === "bible" ? { mode: "split" as const } : {}),
+      ...(cur.narrow ? { mobilePane: "map" as const } : {}),
+    }));
+  },
+  consumeAtlasFocus: () => set({ pendingAtlasPlaceId: null, pendingAtlasFitRecordIds: null }),
   setMobilePane: (mobilePane) => set({ mobilePane }),
   setMobileNavTabs: (tabs) => set({ mobileNavTabs: sanitizeMobileNavTabs(tabs) }),
   setTranslation: (translation) =>
@@ -1054,6 +1099,12 @@ export const useStream = create<StreamState>((set, get) => ({
     if (target.lens) {
       set((state) => ({ filters: { ...state.filters, lens: target.lens! } }));
     }
+    if (target.view) {
+      set((state) => ({
+        chartSurface: target.view!,
+        ...(target.view === "atlas" && state.mode === "bible" ? { mode: "split" as const } : {}),
+      }));
+    }
     if (target.journeyId && journeyById(target.journeyId)) {
       get().startJourney(target.journeyId);
       return true;
@@ -1063,7 +1114,11 @@ export const useStream = create<StreamState>((set, get) => ({
       return true;
     }
 
-    let applied = false;
+    let applied = Boolean(target.view);
+    if (target.placeId && placeById(target.placeId)) {
+      get().openPlaceOnAtlas(target.placeId);
+      applied = true;
+    }
     if (target.recordId && recordById(target.recordId)) {
       const record = recordById(target.recordId)!;
       const compareRec =
@@ -1205,6 +1260,14 @@ export const useStream = create<StreamState>((set, get) => ({
       recentSpots: appendSpot(state.recentSpots, makeRecordSpot(record)),
       highlightedIds: [id, ...new Set([...household, ...beside])],
       pendingFocusIndex: shouldPan ? midIndex(record) : null,
+      ...(shouldPan && state.chartSurface === "atlas"
+        ? (() => {
+            const place = placeForRecord(id);
+            return place
+              ? { pendingAtlasPlaceId: place.id, pendingAtlasFitRecordIds: null }
+              : {};
+          })()
+        : {}),
       bookIndex,
       chapter,
       verse,
@@ -1443,8 +1506,15 @@ export const useStream = create<StreamState>((set, get) => ({
     const highlightedIds = target.bookRecordId
       ? [...new Set([target.bookRecordId, ...after.highlightedIds])]
       : after.highlightedIds;
+    const atlasMatches =
+      after.chartSurface === "atlas"
+        ? highlightedIds.filter((id) => Boolean(placeForRecord(id)))
+        : [];
     set({
       highlightedIds,
+      ...(atlasMatches.length > 0
+        ? { pendingAtlasFitRecordIds: atlasMatches, pendingAtlasPlaceId: null }
+        : {}),
       ...(after.mode === "bible" ? { mode: "split" } : {}),
       ...(after.narrow ? { mobilePane: "map" } : {}),
     });
@@ -1472,7 +1542,14 @@ export const useStream = create<StreamState>((set, get) => ({
 
     get().jumpToYear(target.year, undefined, target.label);
     const after = get();
+    const atlasMatches =
+      after.chartSurface === "atlas"
+        ? after.highlightedIds.filter((id) => Boolean(placeForRecord(id)))
+        : [];
     set({
+      ...(atlasMatches.length > 0
+        ? { pendingAtlasFitRecordIds: atlasMatches, pendingAtlasPlaceId: null }
+        : {}),
       ...(after.mode === "bible" ? { mode: "split" } : {}),
       ...(after.narrow ? { mobilePane: "map" } : {}),
     });
@@ -1556,6 +1633,7 @@ useStream.subscribe((state, previous) => {
     state.originIndex !== previous.originIndex ||
     state.pxPerYear !== previous.pxPerYear ||
     state.mode !== previous.mode ||
+    state.chartSurface !== previous.chartSurface ||
     state.split !== previous.split ||
     state.filters.showWorldHistory !== previous.filters.showWorldHistory ||
     state.filters.showFolklore !== previous.filters.showFolklore;
@@ -1579,6 +1657,7 @@ useStream.subscribe((state, previous) => {
       originIndex: current.originIndex,
       pxPerYear: current.pxPerYear,
       mode: current.mode,
+      chartSurface: current.chartSurface,
       split: current.split,
       showWorldHistory: current.filters.showWorldHistory,
       showFolklore: current.filters.showFolklore,

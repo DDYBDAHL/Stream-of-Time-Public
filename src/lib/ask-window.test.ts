@@ -6,6 +6,7 @@ import {
   clampDockWidth,
   clampFloatRect,
   readAskWindowPrefs,
+  useAskWindow,
   writeAskWindowPrefs,
 } from "./ask-window.ts";
 
@@ -94,5 +95,21 @@ describe("ask-window geometry and persistence", () => {
 
     storage.setItem(ASK_WINDOW_STORAGE_KEY, "{not valid json");
     assert.deepEqual(readAskWindowPrefs(storage), DEFAULT_ASK_WINDOW_PREFS);
+  });
+
+  it("handles ephemeral prompt handoff without polluting persisted prefs", () => {
+    useAskWindow.setState({ open: false, pendingPrompt: null, pendingPromptNonce: 0 });
+    useAskWindow.getState().requestAskPrompt("   ");
+    assert.equal(useAskWindow.getState().open, false);
+    assert.equal(useAskWindow.getState().pendingPrompt, null);
+
+    useAskWindow.getState().requestAskPrompt("  Summarize Jerusalem  ");
+    assert.equal(useAskWindow.getState().open, true);
+    assert.equal(useAskWindow.getState().pendingPrompt, "Summarize Jerusalem");
+    assert.equal(useAskWindow.getState().pendingPromptNonce, 1);
+
+    useAskWindow.getState().consumePendingPrompt();
+    assert.equal(useAskWindow.getState().pendingPrompt, null);
+    assert.equal(useAskWindow.getState().open, true);
   });
 });

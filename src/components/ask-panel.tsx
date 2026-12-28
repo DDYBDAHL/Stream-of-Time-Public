@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
+  Check,
+  Copy,
   ExternalLink,
   Globe,
   GripVertical,
@@ -20,6 +22,12 @@ import { streamAskAi } from "@/lib/ai-client";
 import type { AskContextPayload, AskWebSource } from "@/lib/ai-types";
 import { askChart } from "@/lib/ask-chart";
 import {
+  formatTableAsCsv,
+  formatTableAsMarkdown,
+  parseAskMarkdown,
+  type TableAlignment,
+} from "@/lib/ask-markdown";
+import {
   type AskScrollMode,
   computeTargetScrollTop,
   distanceFromBottom,
@@ -28,6 +36,7 @@ import {
 import { clampDockWidth, clampFloatRect, useAskWindow } from "@/lib/ask-window";
 import { useAuthStore } from "@/lib/auth-store";
 import type { ChartSource } from "@/lib/chart-notes";
+import { copyShareUrl } from "@/lib/deep-link";
 import { useStream } from "@/lib/store";
 import { useRovingGroup } from "@/lib/use-roving-group";
 
@@ -94,6 +103,9 @@ export function AskPanel() {
   const setPlacement = useAskWindow((state) => state.setPlacement);
   const setDockWidth = useAskWindow((state) => state.setDockWidth);
   const setFloatRect = useAskWindow((state) => state.setFloatRect);
+  const pendingPrompt = useAskWindow((state) => state.pendingPrompt);
+  const pendingPromptNonce = useAskWindow((state) => state.pendingPromptNonce);
+  const consumePendingPrompt = useAskWindow((state) => state.consumePendingPrompt);
 
   const [viewport, setViewport] = useState(() =>
     typeof window !== "undefined"
@@ -116,11 +128,21 @@ export function AskPanel() {
   const abortRef = useRef<AbortController | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const turnNodesRef = useRef(new Map<string, HTMLDivElement>());
   const scrollModeRef = useRef<AskScrollMode>("manual");
   const anchorTurnIdRef = useRef<string | null>(null);
   const anchorAssistantTurnIdRef = useRef<string | null>(null);
   const lastProgrammaticScrollTopRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!open || !pendingPrompt) return;
+    setQuestion(pendingPrompt);
+    consumePendingPrompt();
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+  }, [open, pendingPrompt, pendingPromptNonce, consumePendingPrompt]);
 
   const user = useAuthStore((state) => state.user);
   const ai = useAuthStore((state) => state.config.ai);
@@ -929,6 +951,8 @@ export function AskPanel() {
                                       type="button"
                                       className="inline-flex min-h-9 items-center rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-accent hover:bg-inset"
                                       onClick={() => {
+                                        const store = useStream.getState();
+                                        if (store.mode === "bible") store.setMode("split");
                                         selectRecord(source.id, { keepPassage: true });
                                       }}
                                     >
@@ -1004,6 +1028,7 @@ export function AskPanel() {
                   Question
                 </label>
                 <textarea
+                  ref={textareaRef}
                   id="chart-ask"
                   value={question}
                   rows={2}
@@ -1057,6 +1082,7 @@ export function AskPanel() {
                 Question
               </label>
               <textarea
+                ref={textareaRef}
                 id="chart-ask"
                 value={question}
                 rows={3}
@@ -1117,6 +1143,8 @@ export function AskPanel() {
                           type="button"
                           className="min-h-9 rounded-md border border-border bg-inset/60 px-3 py-1 text-xs text-fg hover:bg-inset"
                           onClick={() => {
+                            const store = useStream.getState();
+                            if (store.mode === "bible") store.setMode("split");
                             selectRecord(source.id, { keepPassage: true });
                           }}
                         >
@@ -1152,97 +1180,215 @@ export function AskPanel() {
   );
 }
 
+function tableAlignClass(align: TableAlignment): string {
+  if (align === "center") return "text-center";
+  if (align === "right") return "text-right";
+  return "text-left";
+}
+
+function headingClass(level: 1 | 2 | 3 | 4 | 5 | 6): string {
+  if (level === 1) return "font-serif text-base font-semibold leading-snug text-fg";
+  if (level === 2) return "font-serif text-sm font-semibold leading-snug text-fg";
+  return "text-sm font-semibold leading-snug text-fg";
+}
+
+function AskMarkdownTable({
+  headers,
+  alignments,
+  rows,
+  keyBase,
+}: {
+  headers: string[];
+  alignments: TableAlignment[];
+  rows: string[][];
+  keyBase: number;
+}) {
+  const [copiedFormat, setCopiedFormat] = useState<"markdown" | "csv" | null>(null);
+
+  useEffect(() => {
+    if (!copiedFormat) return;
+    const timer = window.setTimeout(() => setCopiedFormat(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copiedFormat]);
+
+  const handleCopy = async (format: "markdown" | "csv") => {
+    const content =
+      format === "markdown"
+        ? formatTableAsMarkdown(headers, alignments, rows)
+        : formatTableAsCsv(headers, rows);
+    const ok = await copyShareUrl(content);
+    if (ok) setCopiedFormat(format);
+  };
+
+  return (
+    <div
+      data-ask-table="true"
+      className="my-2 max-w-full overflow-hidden rounded-lg border border-border bg-surface/60"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-chrome/60 px-3 py-1">
+        <span className="text-xs font-medium text-fg-muted tabular-nums">
+          {rows.length} {rows.length === 1 ? "row" : "rows"}
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-ask-table-copy="markdown"
+            onClick={() => void handleCopy("markdown")}
+            aria-label={copiedFormat === "markdown" ? "Markdown table copied" : "Copy table as Markdown"}
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg-soft transition-colors hover:bg-inset hover:text-fg desk:min-h-8"
+          >
+            {copiedFormat === "markdown" ? (
+              <Check className="size-4 text-accent" aria-hidden="true" />
+            ) : (
+              <Copy className="size-4" aria-hidden="true" />
+            )}
+            <span>{copiedFormat === "markdown" ? "Copied" : "Copy"}</span>
+          </button>
+          <button
+            type="button"
+            data-ask-table-copy="csv"
+            onClick={() => void handleCopy("csv")}
+            aria-label={copiedFormat === "csv" ? "CSV table copied" : "Copy table as CSV"}
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-medium text-fg-soft transition-colors hover:bg-inset hover:text-fg desk:min-h-8"
+          >
+            {copiedFormat === "csv" ? (
+              <Check className="size-4 text-accent" aria-hidden="true" />
+            ) : (
+              <Copy className="size-4" aria-hidden="true" />
+            )}
+            <span>{copiedFormat === "csv" ? "CSV copied" : "CSV"}</span>
+          </button>
+        </div>
+        <span className="sr-only" aria-live="polite">
+          {copiedFormat === "markdown"
+            ? "Table copied as Markdown."
+            : copiedFormat === "csv"
+              ? "Table copied as CSV."
+              : ""}
+        </span>
+      </div>
+      <div className="max-w-full overflow-x-auto">
+        <table className="w-full border-collapse text-xs leading-relaxed text-fg">
+          <thead className="border-b border-border bg-chrome/80">
+            <tr>
+              {headers.map((header, colIdx) => (
+                <th
+                  key={colIdx}
+                  scope="col"
+                  className={`px-3 py-2 font-semibold whitespace-nowrap text-fg ${tableAlignClass(alignments[colIdx] ?? "left")}`}
+                >
+                  {renderInline(header, keyBase + colIdx)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60">
+            {rows.map((row, rowIdx) => (
+              <tr key={rowIdx} className="even:bg-inset/35">
+                {row.map((cell, colIdx) => (
+                  <td
+                    key={colIdx}
+                    className={`px-3 py-2 align-top text-fg-soft ${tableAlignClass(alignments[colIdx] ?? "left")}`}
+                  >
+                    {renderInline(cell, keyBase + (rowIdx + 1) * 50 + colIdx)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function MarkdownText({ text }: { text: string }) {
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
-  const blocks: React.ReactNode[] = [];
-  let para: string[] = [];
-  let list: { kind: "ul" | "ol"; items: string[] } | null = null;
-  let key = 0;
+  const blocks = useMemo(() => parseAskMarkdown(text), [text]);
 
-  function flushPara() {
-    const body = para.join(" ").trim();
-    para = [];
-    if (!body) return;
-    blocks.push(
-      <p key={key} className="text-sm leading-relaxed text-pretty">
-        {renderInline(body, key)}
-      </p>,
-    );
-    key += 1;
-  }
+  return (
+    <div className="min-w-0 max-w-full space-y-2">
+      {blocks.map((block, index) => {
+        if (block.kind === "heading") {
+          const Tag = `h${Math.min(Math.max(block.level, 3), 6)}` as "h3" | "h4" | "h5" | "h6";
+          return (
+            <Tag key={index} className={headingClass(block.level)}>
+              {renderInline(block.text, index * 100)}
+            </Tag>
+          );
+        }
 
-  function flushList() {
-    if (!list) return;
-    const current = list;
-    list = null;
-    const Tag = current.kind === "ul" ? "ul" : "ol";
-    blocks.push(
-      <Tag
-        key={key}
-        className={`text-sm ${current.kind === "ul" ? "list-disc" : "list-decimal"} space-y-1 pl-4`}
-      >
-        {current.items.map((item, index) => (
-          <li key={index} className="leading-relaxed text-pretty">
-            {renderInline(item, key + index + 1)}
-          </li>
-        ))}
-      </Tag>,
-    );
-    key += 1;
-  }
+        if (block.kind === "paragraph") {
+          return (
+            <p key={index} className="text-sm leading-relaxed text-pretty">
+              {renderInline(block.text, index * 100)}
+            </p>
+          );
+        }
 
-  for (const raw of lines) {
-    const line = raw.trim();
-    const heading = /^#{1,3}\s+(.+)$/.exec(line);
-    const bullet = /^[-*]\s+(.+)$/.exec(line);
-    const numbered = /^\d+[.)]\s+(.+)$/.exec(line);
-    if (!line) {
-      flushPara();
-      flushList();
-      continue;
-    }
-    if (heading) {
-      flushPara();
-      flushList();
-      blocks.push(
-        <h3 key={key} className="text-sm font-semibold leading-snug text-fg">
-          {renderInline(heading[1] ?? "", key)}
-        </h3>,
-      );
-      key += 1;
-      continue;
-    }
-    if (bullet && !line.startsWith("**")) {
-      flushPara();
-      if (!list || list.kind !== "ul") {
-        flushList();
-        list = { kind: "ul", items: [] };
-      }
-      list.items.push(bullet[1] ?? "");
-      continue;
-    }
-    if (numbered) {
-      flushPara();
-      if (!list || list.kind !== "ol") {
-        flushList();
-        list = { kind: "ol", items: [] };
-      }
-      list.items.push(numbered[1] ?? "");
-      continue;
-    }
-    flushList();
-    para.push(line);
-  }
-  flushPara();
-  flushList();
+        if (block.kind === "list") {
+          const Tag = block.ordered ? "ol" : "ul";
+          return (
+            <Tag
+              key={index}
+              className={`text-sm ${block.ordered ? "list-decimal" : "list-disc"} space-y-1 pl-4`}
+            >
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="leading-relaxed text-pretty">
+                  {renderInline(item, index * 100 + itemIdx + 1)}
+                </li>
+              ))}
+            </Tag>
+          );
+        }
 
-  return <div className="space-y-2">{blocks}</div>;
+        if (block.kind === "table") {
+          return (
+            <AskMarkdownTable
+              key={index}
+              headers={block.headers}
+              alignments={block.alignments}
+              rows={block.rows}
+              keyBase={index * 1000}
+            />
+          );
+        }
+
+        if (block.kind === "code") {
+          return (
+            <pre
+              key={index}
+              className="my-2 max-w-full overflow-x-auto rounded-lg border border-border bg-inset p-3 font-mono text-xs leading-relaxed text-fg"
+            >
+              <code>{block.content}</code>
+            </pre>
+          );
+        }
+
+        if (block.kind === "blockquote") {
+          return (
+            <blockquote
+              key={index}
+              className="my-2 border-l-2 border-accent/60 bg-inset/40 py-1 pr-3 pl-3 text-sm leading-relaxed text-fg-soft"
+            >
+              {block.text.split("\n").map((line, lineIdx) => (
+                <p key={lineIdx} className={lineIdx > 0 ? "mt-1" : undefined}>
+                  {renderInline(line, index * 100 + lineIdx)}
+                </p>
+              ))}
+            </blockquote>
+          );
+        }
+
+        return <hr key={index} className="my-2 border-border" />;
+      })}
+    </div>
+  );
 }
 
 const INLINE =
-  /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`|\*([^*]+)\*|_([^_\s][^_]*)_/g;
+  /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|`([^`]+)`|\*([^*]+)\*|_([^_\s][^_]*)_/g;
 
-function renderInline(text: string, keyBase: number): React.ReactNode[] {
+function renderInlineSegment(text: string, keyBase: string): React.ReactNode[] {
   INLINE.lastIndex = 0;
   const nodes: React.ReactNode[] = [];
   let last = 0;
@@ -1260,22 +1406,41 @@ function renderInline(text: string, keyBase: number): React.ReactNode[] {
       );
     } else if (match[3] || match[4]) {
       nodes.push(
-        <strong key={key} className="font-semibold">
+        <strong key={key} className="font-semibold text-fg">
           {match[3] || match[4]}
         </strong>,
       );
     } else if (match[5]) {
       nodes.push(
-        <code key={key} className="rounded bg-inset px-1">
+        <del key={key} className="line-through opacity-80">
           {match[5]}
+        </del>,
+      );
+    } else if (match[6]) {
+      nodes.push(
+        <code key={key} className="rounded bg-inset px-1 font-mono text-xs text-fg">
+          {match[6]}
         </code>,
       );
-    } else if (match[6] || match[7]) {
-      nodes.push(<em key={key}>{match[6] || match[7]}</em>);
+    } else if (match[7] || match[8]) {
+      nodes.push(<em key={key}>{match[7] || match[8]}</em>);
     }
     last = start + match[0].length;
     index += 1;
   }
   if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+function renderInline(text: string, keyBase: number): React.ReactNode[] {
+  const parts = text.split(/<br\s*\/?>/i);
+  if (parts.length === 1) {
+    return renderInlineSegment(text, String(keyBase));
+  }
+  const nodes: React.ReactNode[] = [];
+  parts.forEach((part, idx) => {
+    if (idx > 0) nodes.push(<br key={`${keyBase}-br-${idx}`} />);
+    nodes.push(...renderInlineSegment(part, `${keyBase}-p${idx}`));
+  });
   return nodes;
 }

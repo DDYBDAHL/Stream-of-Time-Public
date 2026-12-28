@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  Clock,
   Columns2,
   Compass,
   Globe,
@@ -29,6 +30,7 @@ import { AuthModal } from "@/components/auth-modal";
 import { BibleReader } from "@/components/bible-reader";
 import { CustomTranslationsModal } from "@/components/custom-translations-modal";
 import { DetailPanel } from "@/components/detail-panel";
+import { GeoAtlas } from "@/components/geo-atlas";
 import { MobileDetailSheet } from "@/components/mobile-detail-sheet";
 import { NoteEditor } from "@/components/note-editor";
 import { QuranReader } from "@/components/quran-reader";
@@ -61,6 +63,7 @@ import {
 } from "@/data/reading-plans";
 import { SURAHS } from "@/data/surahs";
 import { recordsForPassage, recordsForQuranPassage } from "@/data/timeline";
+import { useAskWindow } from "@/lib/ask-window";
 import { useAuthStore } from "@/lib/auth-store";
 import { loadBible, searchBible, type BibleText, type TranslationId } from "@/lib/bible/load";
 import {
@@ -132,6 +135,7 @@ const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
 ];
 
 const SEARCH_SCOPES = ["chart", "scripture"] as const;
+const MOBILE_SURFACES = ["timeline", "atlas"] as const;
 
 export function MobileShell() {
   const [tab, setTabState] = useState<MobileTab>(() => useStream.getState().mobilePane);
@@ -186,6 +190,9 @@ export function MobileShell() {
   const quranCatalog = useScriptureCatalog((state) => state.quran);
 
   const mobilePane = useStream((state) => state.mobilePane);
+  const chartSurface = useStream((state) => state.chartSurface);
+  const setChartSurface = useStream((state) => state.setChartSurface);
+  const openPlaceOnAtlas = useStream((state) => state.openPlaceOnAtlas);
   const prevMobilePaneRef = useRef(mobilePane);
 
   const translation = useStream((state) => state.translation);
@@ -244,6 +251,11 @@ export function MobileShell() {
     journeyCategoryIds,
     journeyCategory,
     setJourneyCategory,
+  );
+  const { getItemProps: getSurfaceProps } = useRovingGroup(
+    MOBILE_SURFACES,
+    chartSurface,
+    setChartSurface,
   );
 
   function showToast(msg: { ok: boolean; text: string }) {
@@ -677,6 +689,9 @@ export function MobileShell() {
     } else if (hit.kind === "year" && hit.year != null) {
       jumpToYear(hit.year);
       setTab("map");
+    } else if (hit.kind === "place" && hit.placeId) {
+      openPlaceOnAtlas(hit.placeId);
+      setTab("map");
     } else if (hit.recordId) {
       selectRecord(hit.recordId);
       setTab("map");
@@ -915,13 +930,54 @@ export function MobileShell() {
                 <div className="flex h-14 items-center justify-between gap-1 px-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <StreamCrest className="size-8 shrink-0 rounded-lg border border-border" />
-                    <div className="min-w-0">
+                    <div className="hidden min-w-0 medium:block">
                       <h1 className="truncate font-serif text-base leading-tight font-semibold text-fg medium:text-lg">
                         Stream of Time
                       </h1>
                       <p className="truncate text-xs leading-4 text-fg-muted">
-                        {translation} · Ussher timeline
+                        {translation} · {chartSurface === "atlas" ? "Historical map" : "Ussher timeline"}
                       </p>
+                    </div>
+                    <div
+                      role="radiogroup"
+                      aria-label="Chart view"
+                      data-mobile-surface-toggle="true"
+                      className="flex shrink-0 items-center rounded-lg border border-border bg-surface p-1"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        data-mobile-surface="timeline"
+                        aria-checked={chartSurface === "timeline"}
+                        aria-label="Timeline view"
+                        {...getSurfaceProps("timeline", 0)}
+                        onClick={() => setChartSurface("timeline")}
+                        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors ${
+                          chartSurface === "timeline"
+                            ? "bg-accent-solid text-on-accent"
+                            : "text-fg-soft hover:bg-inset hover:text-fg"
+                        }`}
+                      >
+                        <Clock className="hidden size-4 shrink-0 min-[420px]:inline" aria-hidden="true" />
+                        <span>Timeline</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        data-mobile-surface="atlas"
+                        aria-checked={chartSurface === "atlas"}
+                        aria-label="Historical map"
+                        {...getSurfaceProps("atlas", 1)}
+                        onClick={() => setChartSurface("atlas")}
+                        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors ${
+                          chartSurface === "atlas"
+                            ? "bg-accent-solid text-on-accent"
+                            : "text-fg-soft hover:bg-inset hover:text-fg"
+                        }`}
+                      >
+                        <MapIcon className="hidden size-4 shrink-0 min-[420px]:inline" aria-hidden="true" />
+                        <span>Map</span>
+                      </button>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center">
@@ -1059,12 +1115,25 @@ export function MobileShell() {
           <main className="relative min-h-0 flex-1 overflow-hidden">
             {tab === "map" ? (
               <div className="relative h-full w-full">
-                <TimelineMap
-                  onNavigateSpot={handleRecentSpotNavigate}
-                  onOpenBible={() => setTab("bible")}
-                  detailSheetOpen={detailSheetOpen}
-                  onOpenDetails={() => setDetailSheetOpen(true)}
-                />
+                {chartSurface === "atlas" ? (
+                  <GeoAtlas
+                    onNavigateSpot={handleRecentSpotNavigate}
+                    onOpenBible={() => setTab("bible")}
+                    onAskAboutPlace={(prompt) => {
+                      useAskWindow.getState().requestAskPrompt(prompt);
+                      setTab("ask");
+                    }}
+                    detailSheetOpen={detailSheetOpen}
+                    onOpenDetails={() => setDetailSheetOpen(true)}
+                  />
+                ) : (
+                  <TimelineMap
+                    onNavigateSpot={handleRecentSpotNavigate}
+                    onOpenBible={() => setTab("bible")}
+                    detailSheetOpen={detailSheetOpen}
+                    onOpenDetails={() => setDetailSheetOpen(true)}
+                  />
+                )}
               </div>
             ) : null}
 
@@ -1261,6 +1330,7 @@ export function MobileShell() {
                 onOpenBible={() => setTab("bible")}
                 onOpenQuran={() => setTab("quran")}
                 onFocusTimeline={() => setDetailSheetOpen(false)}
+                onFocusAtlas={() => setDetailSheetOpen(false)}
               />
             </MobileDetailSheet>
           ) : null}

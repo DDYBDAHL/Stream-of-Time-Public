@@ -40,6 +40,14 @@ Only public-domain English Bible translations are bundled in this public reposit
 
 ---
 
+## Bundled Map Data
+
+- **Natural Earth 1:50m Land** (`world-atlas`) — Public Domain ([Natural Earth](https://www.naturalearthdata.com/)). Used offline for the Historical Atlas coastline basemap.
+- **topojson-client** — ISC License. Used client-side to decode the bundled TopoJSON landmass geometry.
+- **Historical rivers, lakes, labels, and site gazetteer** (`src/data/atlas-geography.ts`, `src/data/places.ts`) — Original curated data licensed under the MIT License with this repository.
+
+---
+
 ## Open-Source Dependencies
 
 All runtime and build dependencies listed in `package.json` / `package-lock.json` are distributed under their respective permissive open-source licenses (MIT, ISC, Apache-2.0, MPL-2.0, OFL-1.1).

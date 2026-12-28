@@ -120,6 +120,7 @@ export function BibleReader({
   const setCompareBibleTranslation = useStream((state) => state.setCompareBibleTranslation);
   const setTranslation = useStream((state) => state.setTranslation);
   const mode = useStream((state) => state.mode);
+  const chartSurface = useStream((state) => state.chartSurface);
   const quranOpen = useStream((state) => state.quranOpen);
   const setQuranOpen = useStream((state) => state.setQuranOpen);
   const selectedId = useStream((state) => state.selectedId);
@@ -946,11 +947,15 @@ export function BibleReader({
                   type="button"
                   data-bible-view-timeline="true"
                   onClick={() => handleViewOnTimeline(hasSelection ? (anchorVerse ?? null) : null)}
-                  title={`Jump to ${timelineTarget.label} on the timeline`}
+                  title={
+                    chartSurface === "atlas"
+                      ? `Jump to ${timelineTarget.label} on the map`
+                      : `Jump to ${timelineTarget.label} on the timeline`
+                  }
                   className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70"
                 >
                   <Compass className="size-4" aria-hidden="true" />
-                  <span>View on Timeline</span>
+                  <span>{chartSurface === "atlas" ? "View on Map" : "View on Timeline"}</span>
                 </button>
                 {chips.length === 0 ? (
                   <p className="text-xs text-fg-muted">
@@ -1167,11 +1172,15 @@ export function BibleReader({
                         onClick={() =>
                           handleViewOnTimeline(hasSelection ? (anchorVerse ?? null) : null)
                         }
-                        title={`View ${timelineTarget.label} on the timeline`}
+                        title={
+                          chartSurface === "atlas"
+                            ? `View ${timelineTarget.label} on the map`
+                            : `View ${timelineTarget.label} on the timeline`
+                        }
                         className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-accent/40 bg-highlight/40 px-3 text-xs font-medium text-accent hover:bg-highlight/70 active:bg-highlight"
                       >
                         <Compass className="size-4" aria-hidden="true" />
-                        <span>Timeline</span>
+                        <span>{chartSurface === "atlas" ? "Map" : "Timeline"}</span>
                       </button>
                     </div>
                     {activePlan && activePlanEntry ? (
@@ -1578,7 +1587,11 @@ export function BibleReader({
                   })
                 }
                 onViewOnTimeline={() => handleViewOnTimeline(anchorVerse ?? null)}
-                timelineTitle={`View ${timelineTarget.label} on the timeline`}
+                timelineTitle={
+                  chartSurface === "atlas"
+                    ? `View ${timelineTarget.label} on the map`
+                    : `View ${timelineTarget.label} on the timeline`
+                }
                 onCompare={() => setCompareModalVerses([...selectedVerses])}
                 compareLabel={`Compare ${bibleCatalog.length}`}
                 compareTitle={

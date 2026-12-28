@@ -4,6 +4,7 @@ import { BOOKS } from "../data/books.ts";
 import {
   buildJourneyShareUrl,
   buildPassageShareUrl,
+  buildPlaceShareUrl,
   buildReadingPlanShareUrl,
   buildRecordShareUrl,
   buildYearShareUrl,
@@ -82,5 +83,17 @@ describe("deep-link URL parsing and building", () => {
       planDay: 1,
     });
     assert.equal(parseDeepLink("?plan=does-not-exist&day=2"), null);
+  });
+
+  it("round-trips atlas place links and view params", () => {
+    const url = buildPlaceShareUrl("https://stream.example.com/", "jerusalem");
+    assert.equal(url, "https://stream.example.com/?view=atlas&place=jerusalem");
+    assert.deepEqual(parseDeepLink(new URL(url).search), {
+      view: "atlas",
+      placeId: "jerusalem",
+    });
+
+    assert.deepEqual(parseDeepLink("?view=timeline"), { view: "timeline" });
+    assert.equal(parseDeepLink("?place=unknown-city&view=bogus"), null);
   });
 });

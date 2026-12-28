@@ -3,6 +3,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { AskPanel } from "@/components/ask-panel";
 import { AuthGate } from "@/components/auth-gate";
 import { BibleReader } from "@/components/bible-reader";
+import { GeoAtlas } from "@/components/geo-atlas";
 import { MobileShell } from "@/components/mobile-shell";
 import { TimelineMap } from "@/components/timeline-map";
 import { TopBar } from "@/components/top-bar";
@@ -16,6 +17,7 @@ import { useStudyStore } from "@/lib/study-store";
 
 export function StreamApp() {
   const mode = useStream((state) => state.mode);
+  const chartSurface = useStream((state) => state.chartSurface);
   const split = useStream((state) => state.split);
   const setSplit = useStream((state) => state.setSplit);
   const narrow = useStream((state) => state.narrow);
@@ -90,7 +92,7 @@ export function StreamApp() {
         }
         return;
       }
-      if (typing) return;
+      if (typing || event.defaultPrevented) return;
       if (event.key === "ArrowRight") {
         event.preventDefault();
         useStream.getState().stepChapter(1);
@@ -123,6 +125,7 @@ export function StreamApp() {
 
   const showMap = mode !== "bible";
   const showBible = mode !== "map";
+  const chartPane = chartSurface === "atlas" ? <GeoAtlas /> : <TimelineMap />;
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-fg">
@@ -146,7 +149,7 @@ export function StreamApp() {
               }}
             >
               <Panel id="map" defaultSize={`${split}%`} minSize="28%" maxSize="72%" style={{ overflow: "hidden" }}>
-                <TimelineMap />
+                {chartPane}
               </Panel>
               <Separator className="split-handle" />
               <Panel id="bible" minSize="28%" style={{ overflow: "hidden" }}>
@@ -155,7 +158,7 @@ export function StreamApp() {
             </Group>
           ) : (
             <div className="h-full min-h-0">
-              {showMap ? <TimelineMap /> : null}
+              {showMap ? chartPane : null}
               {showBible ? <BibleReader /> : null}
             </div>
           )}
