@@ -1804,18 +1804,31 @@ export function GeoAtlas({
                     }}
                     aria-label={`${marker.records.length} entries near ${marker.primaryPlace.name} (${marker.places.length} sites)`}
                     title={`${marker.places.map((p) => p.name).join(", ")} (${marker.records.length} entries)`}
-                    className={`pointer-events-auto absolute inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-2 text-xs font-bold tabular-nums shadow-md transition-transform hover:scale-105 active:scale-95 desk:min-h-10 desk:min-w-10 ${
-                      marker.hasHighlighted
-                        ? "border-accent bg-accent-solid text-on-accent ring-4 ring-accent/25"
-                        : "border-surface bg-fg text-fg-inverse hover:ring-2 hover:ring-accent/60"
+                    className={`pointer-events-auto group absolute top-0 left-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:z-30 focus-visible:z-40 desk:min-h-10 desk:min-w-10 ${
+                      marker.hasHighlighted ? "z-20" : ""
                     }`}
                   >
-                    {marker.records.length}
+                    <span
+                      className={`pointer-events-none inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-2 text-xs font-bold tabular-nums shadow-md transition-[transform,scale,box-shadow,border-color,background-color] duration-150 group-hover:scale-105 group-active:scale-95 desk:min-h-10 desk:min-w-10 ${
+                        marker.hasHighlighted
+                          ? "border-accent bg-accent-solid text-on-accent ring-4 ring-accent/25"
+                          : "border-surface bg-fg text-fg-inverse group-hover:ring-2 group-hover:ring-accent/60"
+                      }`}
+                    >
+                      {marker.records.length}
+                    </span>
                   </button>
                 );
               }
 
               if (marker.kind === "place-stack") {
+                const stackZClass =
+                  marker.hasSelected || marker.hasCompared || isOpen
+                    ? "z-30"
+                    : marker.hasHighlighted
+                      ? "z-20"
+                      : "";
+
                 return (
                   <button
                     key={marker.id}
@@ -1829,32 +1842,36 @@ export function GeoAtlas({
                     aria-label={`${marker.primaryPlace.name}: ${marker.records.length} entries`}
                     aria-expanded={isOpen}
                     title={`${marker.primaryPlace.name} · ${marker.records.length} entries`}
-                    className={`pointer-events-auto absolute inline-flex min-h-11 items-center gap-1 rounded-full border px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap shadow-md transition-transform hover:scale-105 active:scale-95 desk:min-h-8 ${
-                      marker.hasSelected
-                        ? "z-30 border-accent bg-highlight text-fg ring-2 ring-accent"
-                        : marker.hasCompared
-                          ? "z-30 border-compare bg-surface text-fg ring-2 ring-compare"
-                          : marker.hasHighlighted
-                            ? "z-20 border-accent bg-surface text-fg ring-2 ring-accent/70"
-                            : isOpen
-                              ? "z-30 border-accent bg-highlight text-fg"
-                              : isUncertain
-                                ? "border-dashed border-border-strong bg-surface/95 text-fg hover:border-accent"
-                                : "border-border-strong bg-surface/95 text-fg hover:border-accent"
-                    }`}
+                    className={`pointer-events-auto group absolute top-0 left-0 inline-flex min-h-11 items-center justify-center rounded-full hover:z-30 focus-visible:z-40 desk:min-h-8 ${stackZClass}`}
                   >
                     <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: `var(--band-${marker.bandId}-accent)` }}
-                    />
-                    <span>{marker.primaryPlace.name}</span>
-                    <span className="rounded-full bg-inset px-1 py-0 text-xs leading-4 font-bold text-fg-soft tabular-nums">
-                      {marker.records.length}
+                      className={`pointer-events-none inline-flex min-h-11 items-center gap-1 rounded-full border px-2 py-1 text-xs leading-none font-semibold whitespace-nowrap shadow-md transition-[transform,scale,box-shadow,border-color,background-color] duration-150 group-hover:scale-105 group-active:scale-95 desk:min-h-8 ${
+                        marker.hasSelected
+                          ? "border-accent bg-highlight text-fg ring-2 ring-accent"
+                          : marker.hasCompared
+                            ? "border-compare bg-surface text-fg ring-2 ring-compare"
+                            : marker.hasHighlighted
+                              ? "border-accent bg-surface text-fg ring-2 ring-accent/70"
+                              : isOpen
+                                ? "border-accent bg-highlight text-fg"
+                                : isUncertain
+                                  ? "border-dashed border-border-strong bg-surface/95 text-fg group-hover:border-accent"
+                                  : "border-border-strong bg-surface/95 text-fg group-hover:border-accent"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: `var(--band-${marker.bandId}-accent)` }}
+                      />
+                      <span>{marker.primaryPlace.name}</span>
+                      <span className="rounded-full bg-inset px-1 py-0 text-xs leading-4 font-bold text-fg-soft tabular-nums">
+                        {marker.records.length}
+                      </span>
+                      {marker.hasStudyMarked ? (
+                        <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
+                      ) : null}
                     </span>
-                    {marker.hasStudyMarked ? (
-                      <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
-                    ) : null}
                   </button>
                 );
               }
@@ -1862,12 +1879,12 @@ export function GeoAtlas({
               // Single record marker
               const rec = marker.primaryRecord;
               const ringClass = marker.hasSelected
-                ? "z-30 ring-4 ring-accent/35 scale-110"
+                ? "ring-4 ring-accent/35 scale-110 group-active:scale-100"
                 : marker.hasCompared
-                  ? "z-30 ring-4 ring-compare/40 scale-110"
+                  ? "ring-4 ring-compare/40 scale-110 group-active:scale-100"
                   : marker.hasHighlighted
-                    ? "z-20 ring-4 ring-accent/25"
-                    : "hover:scale-110";
+                    ? "ring-4 ring-accent/25 group-hover:scale-110 group-active:scale-95"
+                    : "group-hover:scale-110 group-active:scale-95";
 
               return (
                 <button
@@ -1881,12 +1898,12 @@ export function GeoAtlas({
                   }}
                   aria-label={`${rec.name} at ${marker.primaryPlace.name}, ${formatSpan(rec.startYear, rec.endYear)}`}
                   title={`${rec.name} · ${marker.primaryPlace.name} (${formatSpan(rec.startYear, rec.endYear)})`}
-                  className={`pointer-events-auto group absolute flex min-h-11 min-w-11 flex-col items-center justify-center rounded-full focus-visible:z-40 desk:min-h-9 desk:min-w-9 ${
+                  className={`pointer-events-auto group absolute top-0 left-0 flex min-h-11 min-w-11 flex-col items-center justify-center rounded-full hover:z-30 focus-visible:z-40 desk:min-h-9 desk:min-w-9 ${
                     marker.hasSelected || marker.hasCompared ? "z-30" : marker.hasHighlighted ? "z-20" : ""
                   }`}
                 >
                   <span
-                    className={`relative inline-flex size-4 items-center justify-center rounded-full border-2 border-surface shadow-sm transition-transform ${
+                    className={`pointer-events-none relative inline-flex size-4 items-center justify-center rounded-full border-2 border-surface shadow-sm transition-[transform,scale,box-shadow] duration-150 ${
                       isUncertain || isFolklore ? "outline-1 outline-dashed outline-border-strong outline-offset-2" : ""
                     } ${ringClass}`}
                     style={{ backgroundColor: `var(--band-${marker.bandId}-accent)` }}
@@ -1931,15 +1948,21 @@ export function GeoAtlas({
                       style={{
                         transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
                       }}
-                      className={`pointer-events-auto absolute z-30 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-2 text-xs font-bold whitespace-nowrap tabular-nums shadow-md transition-transform hover:scale-105 active:scale-95 desk:min-h-8 desk:min-w-8 ${
-                        isActive
-                          ? "scale-110 border-surface bg-accent-solid text-on-accent ring-4 ring-accent/35"
-                          : isDone
-                            ? "border-surface bg-accent text-on-accent"
-                            : "border-accent/60 bg-surface text-fg hover:border-accent"
+                      className={`pointer-events-auto group absolute top-0 left-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:z-40 focus-visible:z-40 desk:min-h-8 desk:min-w-8 ${
+                        isActive ? "z-40" : "z-30"
                       }`}
                     >
-                      {badge}
+                      <span
+                        className={`pointer-events-none inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 px-2 text-xs font-bold whitespace-nowrap tabular-nums shadow-md transition-[transform,scale,box-shadow,border-color,background-color] duration-150 desk:min-h-8 desk:min-w-8 ${
+                          isActive
+                            ? "scale-110 border-surface bg-accent-solid text-on-accent ring-4 ring-accent/35 group-active:scale-100"
+                            : isDone
+                              ? "border-surface bg-accent text-on-accent group-hover:scale-105 group-active:scale-95"
+                              : "border-accent/60 bg-surface text-fg group-hover:scale-105 group-hover:border-accent group-active:scale-95"
+                        }`}
+                      >
+                        {badge}
+                      </span>
                     </button>
                   );
                 })
