@@ -6,6 +6,7 @@ import {
   Compass,
   Copy,
   Highlighter,
+  Sparkles,
   StickyNote,
   TextSelect,
   Trash2,
@@ -27,6 +28,9 @@ export interface PassageStudyDockProps {
   onViewOnTimeline?: () => void;
   timelineLabel?: string;
   timelineTitle?: string;
+  onAsk?: () => void;
+  askLabel?: string;
+  askTitle?: string;
   onCompare?: () => void;
   compareLabel?: string;
   compareTitle?: string;
@@ -75,6 +79,9 @@ export function PassageStudyDock({
   onViewOnTimeline,
   timelineLabel = "View on Timeline",
   timelineTitle,
+  onAsk,
+  askLabel = "Ask",
+  askTitle,
   onCompare,
   compareLabel = "Compare 3",
   compareTitle = "Compare Bible translations",
@@ -302,6 +309,20 @@ export function PassageStudyDock({
               </button>
             ) : null}
 
+            {onAsk ? (
+              <button
+                type="button"
+                data-dock-ask-range="true"
+                aria-label={askTitle ?? `${askLabel} about ${label}`}
+                onClick={onAsk}
+                title={askTitle ?? `${askLabel} about ${label}`}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-accent/35 bg-accent/10 px-3 text-xs font-medium text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
+              >
+                <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+                <span>{askLabel}</span>
+              </button>
+            ) : null}
+
             {onCompare ? (
               <button
                 type="button"
@@ -519,6 +540,20 @@ export function PassageStudyDock({
               >
                 <Compass className="size-4" aria-hidden="true" />
                 <span>Timeline</span>
+              </button>
+            ) : null}
+
+            {onAsk ? (
+              <button
+                type="button"
+                data-dock-ask="true"
+                aria-label={askTitle ?? `${askLabel} about ${label}`}
+                onClick={onAsk}
+                title={askTitle ?? `${askLabel} about ${label}`}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-accent/35 bg-accent/10 px-3 text-xs font-medium text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
+              >
+                <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+                <span>{askLabel}</span>
               </button>
             ) : null}
 

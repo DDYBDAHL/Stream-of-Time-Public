@@ -53,6 +53,9 @@ import {
 } from "@/lib/reader-selection";
 import { isDayCompleted, planCompletionCount } from "@/lib/reading-plan-progress";
 import { formatRefLabel } from "@/lib/refs";
+import { buildAskPassagePrompt } from "@/lib/ask-prompts";
+import { useAskWindow } from "@/lib/ask-window";
+import { useAuthStore } from "@/lib/auth-store";
 import { useStream } from "@/lib/store";
 import { bibleVerseKey } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
@@ -125,6 +128,11 @@ export function BibleReader({
   const setQuranOpen = useStream((state) => state.setQuranOpen);
   const selectedId = useStream((state) => state.selectedId);
   const kinFocusId = useStream((state) => state.kinFocusId);
+  const bibleNavNonce = useStream((state) => state.bibleNavNonce);
+  const aiEnabled = useAuthStore((state) =>
+    Boolean(state.config.ai?.enabled && state.config.ai.endpoints.length > 0),
+  );
+  const askLabel = aiEnabled ? "Ask AI" : "Ask";
 
   const highlights = useStudyStore((state) => state.data.highlights);
   const bookmarks = useStudyStore((state) => state.data.bookmarks);
@@ -174,6 +182,7 @@ export function BibleReader({
   const prevNavKeyRef = useRef(`${bookIndex}-${chapter}`);
   const prevScrollNavRef = useRef(`${bookIndex}-${chapter}`);
   const prevVerseRef = useRef<number | null>(verse);
+  const prevBibleNavNonceRef = useRef(bibleNavNonce);
   const prevDockOpenRef = useRef(dockOpen);
   const pendingChapterResetRef = useRef(false);
   const pendingVerseScrollRef = useRef(verse != null);
@@ -343,6 +352,11 @@ export function BibleReader({
       prevVerseRef.current = verse;
       pendingVerseScrollRef.current = verse != null;
     }
+    if (prevBibleNavNonceRef.current !== bibleNavNonce) {
+      prevBibleNavNonceRef.current = bibleNavNonce;
+      if (verse != null) pendingVerseScrollRef.current = true;
+      else pendingChapterResetRef.current = true;
+    }
     const dockJustOpened = !prevDockOpenRef.current && dockOpen;
     prevDockOpenRef.current = dockOpen;
     if (dockJustOpened && verse != null) {
@@ -388,6 +402,7 @@ export function BibleReader({
     bookIndex,
     chapter,
     verse,
+    bibleNavNonce,
     activeBible,
     dockOpen,
     compactMobile,
@@ -1592,6 +1607,18 @@ export function BibleReader({
                     ? `View ${timelineTarget.label} on the map`
                     : `View ${timelineTarget.label} on the timeline`
                 }
+                onAsk={() => {
+                  const passageLabel = isMultiSelect
+                    ? rangeLabel
+                    : `${book.name} ${chapter}:${anchorVerse}`;
+                  useAskWindow
+                    .getState()
+                    .requestAskPrompt(buildAskPassagePrompt(passageLabel, "verse"));
+                }}
+                askLabel={askLabel}
+                askTitle={`${askLabel} about ${
+                  isMultiSelect ? rangeLabel : `${book.name} ${chapter}:${anchorVerse}`
+                }`}
                 onCompare={() => setCompareModalVerses([...selectedVerses])}
                 compareLabel={`Compare ${bibleCatalog.length}`}
                 compareTitle={

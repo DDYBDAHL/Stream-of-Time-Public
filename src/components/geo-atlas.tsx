@@ -56,6 +56,7 @@ import {
 } from "@/data/places";
 import { RECORDS, recordById, type TimelineRecord } from "@/data/timeline";
 import { useAskWindow } from "@/lib/ask-window";
+import { useAuthStore } from "@/lib/auth-store";
 import { loadAtlasBasemap, type AtlasBasemap, type ProjectedRing } from "@/lib/atlas-basemap";
 import { buildAtlasMarkers, type AtlasMarker } from "@/lib/atlas-cluster";
 import {
@@ -1084,6 +1085,9 @@ function AtlasPopoverContent({
   const place = marker.primaryPlace;
   const isMultiPlace = marker.kind === "region-cluster" && marker.places.length > 1;
   const certaintyLabel = !isMultiPlace ? certaintyBadgeLabel(place.certainty) : null;
+  const aiEnabled = useAuthStore((state) =>
+    Boolean(state.config.ai?.enabled && state.config.ai.endpoints.length > 0),
+  );
 
   const sortedRecords = useMemo(() => {
     return [...marker.records].sort((a, b) => {
@@ -1210,7 +1214,7 @@ function AtlasPopoverContent({
         >
           <Sparkles className="size-4 shrink-0" aria-hidden="true" />
           <span className="truncate">
-            Ask AI about {isMultiPlace ? `${place.name} area` : place.name}
+            {aiEnabled ? "Ask AI" : "Ask"} about {isMultiPlace ? `${place.name} area` : place.name}
           </span>
         </button>
       </div>

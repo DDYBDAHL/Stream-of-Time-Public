@@ -297,6 +297,18 @@ export function MobileShell() {
     window.dispatchEvent(new Event("stream-scroll-top"));
   }
 
+  const pendingPromptNonce = useAskWindow((state) => state.pendingPromptNonce);
+  const lastHandledAskNonceRef = useRef(pendingPromptNonce);
+
+  useEffect(() => {
+    if (pendingPromptNonce === lastHandledAskNonceRef.current) return;
+    lastHandledAskNonceRef.current = pendingPromptNonce;
+    if (!useAskWindow.getState().pendingPrompt) return;
+    setDetailSheetOpen(false);
+    setSheet(null);
+    setTab("ask");
+  }, [pendingPromptNonce]);
+
   useEffect(() => {
     const prev = prevSelectedIdRef.current;
     prevSelectedIdRef.current = selectedId;

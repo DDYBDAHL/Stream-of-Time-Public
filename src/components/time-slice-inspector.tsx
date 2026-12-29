@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Crosshair, Link2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Crosshair, Link2, Sparkles, X } from "lucide-react";
 import { RECORDS, type TimelineRecord } from "@/data/timeline";
+import { buildAskYearPrompt } from "@/lib/ask-prompts";
+import { useAskWindow } from "@/lib/ask-window";
+import { useAuthStore } from "@/lib/auth-store";
 import { buildYearShareUrl, copyShareUrl, getCurrentBaseUrl } from "@/lib/deep-link";
 import { useStream } from "@/lib/store";
 import { recordsAtYear, stepSliceYear } from "@/lib/time-slice";
@@ -14,6 +17,9 @@ export function TimeSliceInspector() {
   const narrow = useStream((state) => state.narrow);
   const setPinnedYear = useStream((state) => state.setPinnedYear);
   const selectRecord = useStream((state) => state.selectRecord);
+  const aiEnabled = useAuthStore((state) =>
+    Boolean(state.config.ai?.enabled && state.config.ai.endpoints.length > 0),
+  );
   const [collapsed, setCollapsed] = useState(() => Boolean(activeJourneyId && narrow));
   const [copied, setCopied] = useState(false);
 
@@ -187,6 +193,24 @@ export function TimeSliceInspector() {
               </div>
             ))
           )}
+        </div>
+      ) : null}
+      {!collapsed ? (
+        <div className="shrink-0 border-t border-border/70 bg-chrome/45 p-2">
+          <button
+            type="button"
+            data-slice-ask="true"
+            onClick={() => {
+              const topNames = groups.flatMap((group) => group.items.map((item) => item.name)).slice(0, 3);
+              useAskWindow.getState().requestAskPrompt(buildAskYearPrompt(pinnedYear, topNames));
+            }}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-accent/35 bg-accent/10 px-3 text-xs font-semibold text-accent transition-colors hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
+          >
+            <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {aiEnabled ? "Ask AI" : "Ask"} about {formatYear(pinnedYear)}
+            </span>
+          </button>
         </div>
       ) : null}
     </section>

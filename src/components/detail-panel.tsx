@@ -9,6 +9,7 @@ import {
   Map as MapIcon,
   MapPin,
   Scale,
+  Sparkles,
   StickyNote,
   Trash2,
   X,
@@ -20,6 +21,9 @@ import { hasKin, kinMember } from "@/data/kinship";
 import { placeForRecord, recordLocation } from "@/data/places";
 import type { ParallelBeat, QuranParallel } from "@/data/quran";
 import { RECORDS, atThisTime, recordById, type TimelineRecord } from "@/data/timeline";
+import { buildAskKinPrompt, buildAskRecordPrompt } from "@/lib/ask-prompts";
+import { useAskWindow } from "@/lib/ask-window";
+import { useAuthStore } from "@/lib/auth-store";
 import { buildRecordShareUrl, copyShareUrl, getCurrentBaseUrl } from "@/lib/deep-link";
 import { formatQuranBadge, parseQuranRef } from "@/lib/quran/refs";
 import { parseRef, formatRefLabel } from "@/lib/refs";
@@ -161,6 +165,10 @@ export function DetailPanel({
   const toggleBookmark = useStudyStore((state) => state.toggleBookmark);
   const setNote = useStudyStore((state) => state.setNote);
   const deleteNote = useStudyStore((state) => state.deleteNote);
+  const aiEnabled = useAuthStore((state) =>
+    Boolean(state.config.ai?.enabled && state.config.ai.endpoints.length > 0),
+  );
+  const askLabel = aiEnabled ? "Ask AI" : "Ask";
 
   const [tabState, setTabState] = useState<{ forId: string; tab: DetailTab }>({
     forId: "",
@@ -271,6 +279,19 @@ export function DetailPanel({
               >
                 <Compass className="size-4 shrink-0" aria-hidden="true" />
                 <span>View on Timeline</span>
+              </button>
+              <button
+                type="button"
+                data-detail-ask="true"
+                onClick={() =>
+                  useAskWindow
+                    .getState()
+                    .requestAskPrompt(buildAskKinPrompt(kin.name, record.name))
+                }
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
+              >
+                <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+                <span>{askLabel}</span>
               </button>
               <button
                 type="button"
@@ -432,6 +453,19 @@ export function DetailPanel({
                 <span>View on Map</span>
               </button>
             ) : null}
+            <button
+              type="button"
+              data-detail-ask="true"
+              onClick={() =>
+                useAskWindow
+                  .getState()
+                  .requestAskPrompt(buildAskRecordPrompt(record, recordPlace))
+              }
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9"
+            >
+              <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+              <span>{askLabel}</span>
+            </button>
             <button
               type="button"
               data-compare-trigger="true"

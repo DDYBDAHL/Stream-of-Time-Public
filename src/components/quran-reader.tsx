@@ -25,6 +25,9 @@ import {
   formatQuranRangeLabel,
   scrollVerseIntoViewIfNeeded,
 } from "@/lib/reader-selection";
+import { buildAskPassagePrompt } from "@/lib/ask-prompts";
+import { useAskWindow } from "@/lib/ask-window";
+import { useAuthStore } from "@/lib/auth-store";
 import { useStream } from "@/lib/store";
 import { quranAyahKey } from "@/lib/study-data";
 import { useStudyStore } from "@/lib/study-store";
@@ -76,6 +79,11 @@ export function QuranReader({
   const stepSurah = useStream((state) => state.stepSurah);
   const selectRecord = useStream((state) => state.selectRecord);
   const viewQuranOnTimeline = useStream((state) => state.viewQuranOnTimeline);
+  const quranNavNonce = useStream((state) => state.quranNavNonce);
+  const aiEnabled = useAuthStore((state) =>
+    Boolean(state.config.ai?.enabled && state.config.ai.endpoints.length > 0),
+  );
+  const askLabel = aiEnabled ? "Ask AI" : "Ask";
 
   const highlights = useStudyStore((state) => state.data.highlights);
   const bookmarks = useStudyStore((state) => state.data.bookmarks);
@@ -101,6 +109,7 @@ export function QuranReader({
   const prevSurahRef = useRef(surah);
   const prevScrollSurahRef = useRef(surah);
   const prevAyahRef = useRef<number | null>(ayah);
+  const prevQuranNavNonceRef = useRef(quranNavNonce);
   const prevDockOpenRef = useRef(dockOpen);
   const pendingSurahResetRef = useRef(false);
   const pendingAyahScrollRef = useRef(ayah != null);
@@ -289,6 +298,11 @@ export function QuranReader({
       prevAyahRef.current = ayah;
       pendingAyahScrollRef.current = ayah != null;
     }
+    if (prevQuranNavNonceRef.current !== quranNavNonce) {
+      prevQuranNavNonceRef.current = quranNavNonce;
+      if (ayah != null) pendingAyahScrollRef.current = true;
+      else pendingSurahResetRef.current = true;
+    }
     const dockJustOpened = !prevDockOpenRef.current && dockOpen;
     prevDockOpenRef.current = dockOpen;
     if (dockJustOpened && ayah != null) {
@@ -333,6 +347,7 @@ export function QuranReader({
   }, [
     surah,
     ayah,
+    quranNavNonce,
     activeQuran,
     dockOpen,
     compactMobile,
@@ -1138,6 +1153,18 @@ export function QuranReader({
             }
             onViewOnTimeline={() => handleViewOnTimeline(anchorAyah ?? null)}
             timelineTitle={`View ${timelineTarget.label} on the timeline`}
+            onAsk={() => {
+              const passageLabel = isMultiSelect
+                ? rangeLabel
+                : `${surahMeta.name} ${surah}:${anchorAyah}`;
+              useAskWindow
+                .getState()
+                .requestAskPrompt(buildAskPassagePrompt(passageLabel, "ayah"));
+            }}
+            askLabel={askLabel}
+            askTitle={`${askLabel} about ${
+              isMultiSelect ? rangeLabel : `${surahMeta.name} ${surah}:${anchorAyah}`
+            }`}
             onCompare={() => setCompareModalAyahs([...selectedAyahs])}
             compareLabel={`Compare ${quranCatalog.length}`}
             compareTitle={

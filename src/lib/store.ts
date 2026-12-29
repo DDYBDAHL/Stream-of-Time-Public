@@ -52,6 +52,8 @@ import {
   type RecordCategory,
 } from "@/lib/timeline-filters";
 import {
+  resolveAtlasRecordIdsForBible,
+  resolveAtlasRecordIdsForQuran,
   resolveBibleTimelineTarget,
   resolveQuranTimelineTarget,
 } from "@/lib/timeline-navigation";
@@ -88,6 +90,7 @@ interface StreamState {
   verse: number | null;
   highlightVerses: number[];
   bibleSelection: VerseSelectionState;
+  bibleNavNonce: number;
   quranOpen: boolean;
   quranArabic: boolean;
   quranTranslation: QuranTranslationId;
@@ -95,6 +98,7 @@ interface StreamState {
   ayah: number | null;
   highlightAyahs: number[];
   quranSelection: VerseSelectionState;
+  quranNavNonce: number;
   originIndex: number;
   pxPerYear: number;
   selectedId: string | null;
@@ -314,6 +318,7 @@ export const useStream = create<StreamState>((set, get) => ({
   verse: null,
   highlightVerses: [],
   bibleSelection: createEmptyVerseSelection(),
+  bibleNavNonce: 0,
   quranOpen: false,
   quranArabic: false,
   quranTranslation: "ITANI",
@@ -321,6 +326,7 @@ export const useStream = create<StreamState>((set, get) => ({
   ayah: null,
   highlightAyahs: [],
   quranSelection: createEmptyVerseSelection(),
+  quranNavNonce: 0,
   originIndex: -24,
   pxPerYear: 0.5,
   selectedId: null,
@@ -617,6 +623,7 @@ export const useStream = create<StreamState>((set, get) => ({
       ayah: safeStart,
       highlightAyahs: preserveSelection ? state.highlightAyahs : highlightAyahs,
       quranSelection: preserveSelection ? state.quranSelection : singleVerseSelection(safeStart),
+      quranNavNonce: state.quranNavNonce + 1,
       recentSpots: appendSpot(state.recentSpots, makeQuranSpot(safeSurah, safeStart)),
       ...(shouldOpen ? { quranOpen: true, compareBibleTranslation: null } : {}),
       ...(shouldOpen && state.mode === "map" ? { mode: "split" } : {}),
@@ -1311,6 +1318,7 @@ export const useStream = create<StreamState>((set, get) => ({
       verse,
       highlightVerses: preserveSelection ? state.highlightVerses : verse ? [verse] : [],
       bibleSelection: preserveSelection ? state.bibleSelection : singleVerseSelection(verse),
+      bibleNavNonce: state.bibleNavNonce + 1,
       highlightedIds: matches.map((record) => record.id),
       recentSpots: appendSpot(state.recentSpots, makeBibleSpot(safeBook, safeChapter, verse)),
     };
@@ -1322,6 +1330,13 @@ export const useStream = create<StreamState>((set, get) => ({
       } else if (opts.fallbackYear != null || state.readingOrder === "chronological") {
         const year = opts.fallbackYear ?? chronologicalStepFor(safeBook, safeChapter).year;
         next.pendingFocusIndex = toIndex(year);
+      }
+      if (state.chartSurface === "atlas") {
+        const atlasIds = resolveAtlasRecordIdsForBible(safeBook, safeChapter, verse);
+        if (atlasIds.length > 0) {
+          next.pendingAtlasFitRecordIds = atlasIds;
+          next.pendingAtlasPlaceId = null;
+        }
       }
     }
     if (opts?.keepSelection && state.selectedId && !next.highlightedIds?.includes(state.selectedId)) {
@@ -1597,6 +1612,18 @@ export const useStream = create<StreamState>((set, get) => ({
       get().openQuranPassage(spot.surah, spot.ayah ?? null, spot.ayah ?? null, {
         openReader: !state.narrow,
         keepSelection: true,
+      });
+      const after = get();
+      const target = resolveQuranTimelineTarget(spot.surah, spot.ayah ?? null);
+      const atlasIds =
+        after.chartSurface === "atlas"
+          ? resolveAtlasRecordIdsForQuran(spot.surah, spot.ayah ?? null)
+          : [];
+      set({
+        pendingFocusIndex: toIndex(target.year),
+        ...(atlasIds.length > 0
+          ? { pendingAtlasFitRecordIds: atlasIds, pendingAtlasPlaceId: null }
+          : {}),
       });
     }
   },

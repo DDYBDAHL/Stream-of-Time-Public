@@ -1,5 +1,8 @@
-import { ArrowLeftRight, Maximize2, X } from "lucide-react";
+import { ArrowLeftRight, Maximize2, Sparkles, X } from "lucide-react";
 import { RECORDS, recordById, type TimelineRecord } from "@/data/timeline";
+import { buildAskComparePrompt } from "@/lib/ask-prompts";
+import { useAskWindow } from "@/lib/ask-window";
+import { useAuthStore } from "@/lib/auth-store";
 import { compareRecords } from "@/lib/compare-records";
 import { useStream } from "@/lib/store";
 import { formatSpan, formatYear } from "@/lib/years";
@@ -18,6 +21,10 @@ export function CompareCard({
   const clearCompare = useStream((state) => state.clearCompare);
   const selectRecord = useStream((state) => state.selectRecord);
   const selectKin = useStream((state) => state.selectKin);
+  const aiEnabled = useAuthStore((state) =>
+    Boolean(state.config.ai?.enabled && state.config.ai.endpoints.length > 0),
+  );
+  const askLabel = aiEnabled ? "Ask AI" : "Ask";
 
   const comparison = compareRecords(primary, secondary, RECORDS);
 
@@ -35,6 +42,18 @@ export function CompareCard({
           Compare &amp; Gap
         </h3>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-compare-ask="true"
+            onClick={() =>
+              useAskWindow.getState().requestAskPrompt(buildAskComparePrompt(primary, secondary))
+            }
+            className="inline-flex min-h-11 items-center gap-1 rounded border border-accent/35 bg-accent/10 px-3 text-xs font-medium text-accent hover:bg-accent/15 active:bg-accent/20 desk:min-h-9 desk:px-2"
+            title={`${askLabel} about ${primary.name} and ${secondary.name}`}
+          >
+            <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+            <span>{askLabel}</span>
+          </button>
           <button
             type="button"
             onClick={swapCompare}

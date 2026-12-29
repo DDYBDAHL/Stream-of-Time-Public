@@ -1,5 +1,6 @@
 import { BOOKS } from "../data/books.ts";
 import { chronologicalStepFor } from "../data/chronological-plan.ts";
+import { placeForRecord } from "../data/places.ts";
 import {
   recordById,
   recordsForPassage,
@@ -132,4 +133,52 @@ export function resolveQuranTimelineTarget(
     year: 610,
     label: "Quran revelation (AD 610–632)",
   };
+}
+
+function pickLocatedIds(
+  records: readonly TimelineRecord[],
+  excludeIds?: ReadonlySet<string>,
+): string[] {
+  const pool = excludeIds ? records.filter((r) => !excludeIds.has(r.id)) : records;
+  const located = pool.filter((r) => Boolean(placeForRecord(r.id)));
+  const nonBook = located.filter((r) => !r.id.startsWith("book-"));
+  const chosen = nonBook.length > 0 ? nonBook : located;
+  return [...new Set(chosen.map((r) => r.id))];
+}
+
+export function resolveAtlasRecordIdsForBible(
+  bookIndex: number,
+  chapter: number,
+  verse: number | null,
+): string[] {
+  const safeBook = Math.min(Math.max(Math.round(bookIndex), 0), BOOKS.length - 1);
+  const safeChapter = Math.min(Math.max(Math.round(chapter), 1), BOOKS[safeBook].chapters);
+
+  if (verse != null) {
+    const verseIds = pickLocatedIds(recordsForPassage(safeBook, safeChapter, verse));
+    if (verseIds.length > 0) return verseIds;
+  }
+
+  const chapterIds = pickLocatedIds(recordsForPassage(safeBook, safeChapter, null));
+  if (chapterIds.length > 0) return chapterIds;
+
+  const bookRecord = recordById(`book-${BOOKS[safeBook].id}`);
+  if (bookRecord && placeForRecord(bookRecord.id)) return [bookRecord.id];
+  return [];
+}
+
+export function resolveAtlasRecordIdsForQuran(surah: number, ayah: number | null): string[] {
+  const safeSurah = Math.min(Math.max(Math.round(surah), 1), 114);
+  const excludeIds = new Set(["quran"]);
+
+  if (ayah != null) {
+    const ayahIds = pickLocatedIds(recordsForQuranPassage(safeSurah, ayah), excludeIds);
+    if (ayahIds.length > 0) return ayahIds;
+  }
+
+  const surahIds = pickLocatedIds(recordsForQuranPassage(safeSurah, null), excludeIds);
+  if (surahIds.length > 0) return surahIds;
+
+  if (placeForRecord("quran")) return ["quran"];
+  return [];
 }
