@@ -42,9 +42,10 @@ Only public-domain English Bible translations are bundled in this public reposit
 
 ## Bundled Map Data
 
-- **Natural Earth 1:50m Land** (`world-atlas`) — Public Domain ([Natural Earth](https://www.naturalearthdata.com/)). Used offline for the Historical Atlas coastline basemap.
-- **topojson-client** — ISC License. Used client-side to decode the bundled TopoJSON landmass geometry.
-- **Historical rivers, lakes, labels, and site gazetteer** (`src/data/atlas-geography.ts`, `src/data/places.ts`) — Original curated data licensed under the MIT License with this repository.
+- **Natural Earth 1:50m Countries & Land** (`world-atlas`) — Public Domain ([Natural Earth](https://www.naturalearthdata.com/)). Used offline for the Historical Atlas coastline basemap and optional modern country border reference overlay.
+- **topojson-client** — ISC License. Used client-side to decode the bundled TopoJSON landmass and border geometry.
+- **Historical rivers, lakes, ancient trade roads, mountains, deserts, labels, and site gazetteer** (`src/data/atlas-geography.ts`, `src/data/places.ts`) — Original curated data licensed under the MIT License with this repository.
+- **Optional online basemap tiles** — Esri World Topo Map and Esri World Imagery (`server.arcgisonline.com`). Requested only when a user switches the atlas style from Classic to Topography or Satellite; falls back cleanly to the offline Classic Atlas when unavailable.
 
 ---
 

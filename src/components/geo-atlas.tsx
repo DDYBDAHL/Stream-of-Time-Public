@@ -28,6 +28,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import {
+  AtlasLayersBody,
+  AtlasLayersPopover,
+  AtlasLayersResetButton,
+  type AtlasTileStatus,
+} from "@/components/atlas-layers-popover";
 import { DetailPanel } from "@/components/detail-panel";
 import { JourneyBar } from "@/components/journey-bar";
 import { TimeSliceInspector } from "@/components/time-slice-inspector";
@@ -38,7 +44,7 @@ import {
 } from "@/components/timeline-filters-popover";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { atlasEraForYear, empiresForAtlasContext } from "@/data/atlas-empires";
-import { ATLAS_LABELS } from "@/data/atlas-geography";
+import { ATLAS_LABELS, ATLAS_MOUNTAINS } from "@/data/atlas-geography";
 import type { BandId } from "@/data/bands";
 import { journeyById } from "@/data/journeys";
 import {
@@ -52,6 +58,16 @@ import { RECORDS, recordById, type TimelineRecord } from "@/data/timeline";
 import { useAskWindow } from "@/lib/ask-window";
 import { loadAtlasBasemap, type AtlasBasemap, type ProjectedRing } from "@/lib/atlas-basemap";
 import { buildAtlasMarkers, type AtlasMarker } from "@/lib/atlas-cluster";
+import {
+  ATLAS_BASEMAP_OPTIONS,
+  DEFAULT_ATLAS_LAYERS,
+  hasCustomAtlasLayers,
+  readAtlasLayers,
+  writeAtlasLayers,
+  type AtlasBasemapStyle,
+  type AtlasLayerSettings,
+} from "@/lib/atlas-layers";
+import { AtlasTileCache } from "@/lib/atlas-tiles";
 import {
   buildGuidedTourData,
   formatTourNodeBadge,
@@ -129,6 +145,10 @@ interface AtlasPalette {
   labelRegion: string;
   route: string;
   arc: string;
+  road: string;
+  borderModern: string;
+  desert: string;
+  mountain: string;
   bands: Record<BandId, { tint: string; accent: string }>;
 }
 
@@ -158,6 +178,10 @@ const FALLBACK_PALETTE: AtlasPalette = {
   labelRegion: "rgba(74, 63, 53, 0.42)",
   route: "#7a2e24",
   arc: "rgba(122, 46, 36, 0.55)",
+  road: "#8d5a2b",
+  borderModern: "rgba(74, 63, 53, 0.42)",
+  desert: "rgba(194, 158, 96, 0.22)",
+  mountain: "rgba(92, 74, 54, 0.72)",
   bands: FALLBACK_BANDS,
 };
 
@@ -187,6 +211,10 @@ function readAtlasPalette(): AtlasPalette {
     labelRegion: pick("--atlas-label-region", FALLBACK_PALETTE.labelRegion),
     route: pick("--atlas-route", FALLBACK_PALETTE.route),
     arc: pick("--atlas-arc", FALLBACK_PALETTE.arc),
+    road: pick("--atlas-road", FALLBACK_PALETTE.road),
+    borderModern: pick("--atlas-border-modern", FALLBACK_PALETTE.borderModern),
+    desert: pick("--atlas-desert", FALLBACK_PALETTE.desert),
+    mountain: pick("--atlas-mountain", FALLBACK_PALETTE.mountain),
     bands,
   };
 }
@@ -252,8 +280,11 @@ function drawBasemapCanvas(
   height: number,
   palette: AtlasPalette,
   activeEmpireIds: ReadonlySet<string>,
-) {
-  if (width <= 0 || height <= 0) return;
+  layers: AtlasLayerSettings,
+  tileCache: AtlasTileCache,
+  onTileReady: () => void,
+): AtlasTileStatus {
+  if (width <= 0 || height <= 0) return "idle";
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const targetW = Math.round(width * dpr);
   const targetH = Math.round(height * dpr);
@@ -262,11 +293,11 @@ function drawBasemapCanvas(
     canvas.height = targetH;
   }
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return "idle";
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // 1. Ocean fill with subtle cartographic radial vignette
+  // 1. Ocean fill with subtle cartographic radial vignette (always rendered as base & offline fallback)
   ctx.fillStyle = palette.ocean;
   ctx.fillRect(0, 0, width, height);
   if (palette.ocean !== palette.oceanDeep) {
@@ -295,8 +326,108 @@ function drawBasemapCanvas(
   const viewMaxWx = centerWx + halfW / scale;
   const viewMinWy = centerWy - halfH / scale;
   const viewMaxWy = centerWy + halfH / scale;
+  const shifts = [-1, 0, 1];
+  const padWx = 8 / scale;
 
-  // 2. Adaptive lat/lon graticule lines
+  // Build visible land path once for Classic fill, desert clipping, empire clipping, and crisp shoreline
+  let landPath: Path2D | null = null;
+  if (basemap) {
+    landPath = new Path2D();
+    for (const shiftX of shifts) {
+      for (const poly of basemap.land) {
+        if (poly.maxWy < viewMinWy - padWx || poly.minWy > viewMaxWy + padWx) continue;
+        if (poly.maxWx + shiftX < viewMinWx - padWx || poly.minWx + shiftX > viewMaxWx + padWx) {
+          continue;
+        }
+        for (const ring of poly.rings) {
+          appendRingPath(landPath, ring, centerWx, centerWy, scale, halfW, halfH, shiftX, true);
+        }
+      }
+    }
+
+    // 1b. Classic vector coast halo + landmass fill (instant base / offline fallback)
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = palette.coastHalo;
+    ctx.lineWidth = clamp(view.zoom * 0.9, 2.5, 6);
+    ctx.stroke(landPath);
+
+    ctx.fillStyle = palette.land;
+    ctx.fill(landPath, "evenodd");
+  }
+
+  // 2. Optional online raster tiles (Topography / Satellite) with seamless offline fallback
+  let tileStatus: AtlasTileStatus = "idle";
+  let tilesActive = false;
+  if (layers.basemap !== "classic") {
+    ctx.save();
+    if (layers.basemap === "topography" && palette.isDark && "filter" in ctx) {
+      ctx.filter = "brightness(0.76) contrast(1.08) saturate(0.84)";
+    }
+    const tileResult = tileCache.drawTiles(ctx, layers.basemap, view, width, height, onTileReady);
+    ctx.restore();
+
+    tilesActive = tileResult.hasAnyLoaded;
+    if (tilesActive) {
+      if (layers.basemap === "topography" && palette.isDark) {
+        ctx.fillStyle = "rgba(10, 14, 20, 0.22)";
+        ctx.fillRect(0, 0, width, height);
+      } else if (layers.basemap === "satellite") {
+        ctx.fillStyle = palette.isDark ? "rgba(8, 12, 18, 0.28)" : "rgba(18, 14, 10, 0.14)";
+        ctx.fillRect(0, 0, width, height);
+      }
+    }
+
+    if (tileResult.hasAllFailed) {
+      tileStatus = "offline";
+    } else if (tileResult.loadingCount > 0 && !tileResult.hasAnyLoaded) {
+      tileStatus = "loading";
+    } else if (tileResult.hasAnyLoaded) {
+      tileStatus = "ready";
+    } else {
+      tileStatus = "loading";
+    }
+  }
+
+  const isSatelliteActive = tilesActive && layers.basemap === "satellite";
+  const isTopoActive = tilesActive && layers.basemap === "topography";
+  const isTopoLight = isTopoActive && !palette.isDark;
+  const labelLightText = isSatelliteActive || (palette.isDark && !isTopoLight);
+  const labelHaloColor = isSatelliteActive
+    ? "rgba(8, 11, 15, 0.85)"
+    : isTopoActive
+      ? palette.isDark
+        ? "rgba(10, 13, 18, 0.82)"
+        : "rgba(250, 246, 236, 0.86)"
+      : palette.land;
+
+  // 2b. Soft desert/wilderness washes on Classic Atlas (when Mountains & Deserts layer is enabled)
+  if (!tilesActive && basemap && landPath && layers.showTerrain && basemap.terrains.length > 0) {
+    ctx.save();
+    ctx.clip(landPath, "evenodd");
+    ctx.fillStyle = palette.desert;
+    for (const item of basemap.terrains) {
+      const alpha = labelAlpha(view.zoom, item.terrain.minZoom, item.terrain.maxZoom);
+      if (alpha <= 0.02) continue;
+      const r = item.ring;
+      if (r.maxWy < viewMinWy - padWx || r.minWy > viewMaxWy + padWx) continue;
+      const terrainPath = new Path2D();
+      let hasPoly = false;
+      for (const shiftX of shifts) {
+        if (r.maxWx + shiftX < viewMinWx - padWx || r.minWx + shiftX > viewMaxWx + padWx) {
+          continue;
+        }
+        appendRingPath(terrainPath, r, centerWx, centerWy, scale, halfW, halfH, shiftX, true);
+        hasPoly = true;
+      }
+      if (!hasPoly) continue;
+      ctx.globalAlpha = alpha;
+      ctx.fill(terrainPath);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // 3. Adaptive lat/lon graticule lines
   const stepDeg = view.zoom >= 7.2 ? 1 : view.zoom >= 5.2 ? 5 : view.zoom >= 3.2 ? 10 : 20;
   const tl = unprojectPoint(0, 0, view, width, height);
   const br = unprojectPoint(width, height, view, width, height);
@@ -305,7 +436,9 @@ function drawBasemapCanvas(
   const latMin = Math.max(-75, Math.floor(br.lat / stepDeg) * stepDeg);
   const latMax = Math.min(78, Math.ceil(tl.lat / stepDeg) * stepDeg);
 
-  ctx.strokeStyle = palette.graticule;
+  ctx.save();
+  ctx.strokeStyle = isSatelliteActive ? "rgba(240, 238, 230, 0.22)" : palette.graticule;
+  ctx.globalAlpha = tilesActive ? 0.55 : 1;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let lat = latMin; lat <= latMax; lat += stepDeg) {
@@ -325,36 +458,10 @@ function drawBasemapCanvas(
     ctx.lineTo(Math.round(x) + 0.5, height);
   }
   ctx.stroke();
+  ctx.restore();
 
-  if (basemap) {
-    const shifts = [-1, 0, 1];
-    const padWx = 8 / scale;
-
-    // Build visible land path once for halo + fill + empire clip + crisp stroke
-    const landPath = new Path2D();
-    for (const shiftX of shifts) {
-      for (const poly of basemap.land) {
-        if (poly.maxWy < viewMinWy - padWx || poly.minWy > viewMaxWy + padWx) continue;
-        if (poly.maxWx + shiftX < viewMinWx - padWx || poly.minWx + shiftX > viewMaxWx + padWx) {
-          continue;
-        }
-        for (const ring of poly.rings) {
-          appendRingPath(landPath, ring, centerWx, centerWy, scale, halfW, halfH, shiftX, true);
-        }
-      }
-    }
-
-    // 3. Antique outer coastal halo
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = palette.coastHalo;
-    ctx.lineWidth = clamp(view.zoom * 0.9, 2.5, 6);
-    ctx.stroke(landPath);
-
-    // 4. Landmass fill
-    ctx.fillStyle = palette.land;
-    ctx.fill(landPath, "evenodd");
-
-    // 4b. Historical empire overlays clipped sharply to Natural Earth coastlines
+  if (basemap && landPath) {
+    // 4. Historical empire overlays clipped sharply to Natural Earth coastlines (all styles)
     if (activeEmpireIds.size > 0) {
       ctx.save();
       ctx.clip(landPath, "evenodd");
@@ -376,12 +483,12 @@ function drawBasemapCanvas(
         }
         if (!hasEmpire) continue;
         const colors = palette.bands[item.empire.band];
-        ctx.globalAlpha = palette.isDark ? 0.24 : 0.16;
+        ctx.globalAlpha = isSatelliteActive ? 0.28 : palette.isDark ? 0.24 : 0.16;
         ctx.fillStyle = colors.tint;
         ctx.fill(empirePath);
-        ctx.globalAlpha = palette.isDark ? 0.72 : 0.56;
+        ctx.globalAlpha = isSatelliteActive ? 0.88 : palette.isDark ? 0.72 : 0.58;
         ctx.strokeStyle = colors.accent;
-        ctx.lineWidth = clamp(1.1 + view.zoom * 0.1, 1.1, 2.0);
+        ctx.lineWidth = clamp(1.2 + view.zoom * 0.1, 1.2, 2.2);
         ctx.setLineDash([6, 4]);
         ctx.stroke(empirePath);
         ctx.setLineDash([]);
@@ -390,36 +497,40 @@ function drawBasemapCanvas(
       ctx.restore();
     }
 
-    // 4c. Crisp shoreline ink stroke above empire washes
-    ctx.strokeStyle = palette.landStroke;
-    ctx.lineWidth = clamp(0.75 + view.zoom * 0.08, 0.85, 1.5);
-    ctx.stroke(landPath);
+    // 4b. Crisp shoreline ink stroke & inland lakes on Classic Atlas
+    if (!tilesActive) {
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = palette.landStroke;
+      ctx.lineWidth = clamp(0.75 + view.zoom * 0.08, 0.85, 1.5);
+      ctx.stroke(landPath);
 
-    // 5. Sacred inland lakes (Sea of Galilee, Dead Sea, Van, Urmia, Tuz)
-    ctx.beginPath();
-    let hasLakes = false;
-    for (const lake of basemap.lakes) {
-      if (view.zoom < lake.minZoom) continue;
-      const r = lake.ring;
-      if (r.maxWy < viewMinWy - padWx || r.minWy > viewMaxWy + padWx) continue;
-      for (const shiftX of shifts) {
-        if (r.maxWx + shiftX < viewMinWx - padWx || r.minWx + shiftX > viewMaxWx + padWx) continue;
-        appendRingPath(ctx, r, centerWx, centerWy, scale, halfW, halfH, shiftX, true);
-        hasLakes = true;
+      ctx.beginPath();
+      let hasLakes = false;
+      for (const lake of basemap.lakes) {
+        if (view.zoom < lake.minZoom) continue;
+        const r = lake.ring;
+        if (r.maxWy < viewMinWy - padWx || r.minWy > viewMaxWy + padWx) continue;
+        for (const shiftX of shifts) {
+          if (r.maxWx + shiftX < viewMinWx - padWx || r.minWx + shiftX > viewMaxWx + padWx) continue;
+          appendRingPath(ctx, r, centerWx, centerWy, scale, halfW, halfH, shiftX, true);
+          hasLakes = true;
+        }
+      }
+      if (hasLakes) {
+        ctx.fillStyle = palette.ocean;
+        ctx.fill();
+        ctx.strokeStyle = palette.landStroke;
+        ctx.lineWidth = clamp(0.6 + view.zoom * 0.06, 0.7, 1.2);
+        ctx.stroke();
       }
     }
-    if (hasLakes) {
-      ctx.fillStyle = palette.ocean;
-      ctx.fill();
-      ctx.strokeStyle = palette.landStroke;
-      ctx.lineWidth = clamp(0.6 + view.zoom * 0.06, 0.7, 1.2);
-      ctx.stroke();
-    }
 
-    // 6. Historical rivers
+    // 5. Historical rivers (softer alpha over raster tiles so natural waterways stay legible)
+    ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = palette.river;
+    ctx.strokeStyle = isSatelliteActive ? "rgba(128, 198, 250, 0.85)" : palette.river;
+    ctx.globalAlpha = isSatelliteActive ? 0.45 : isTopoActive ? 0.32 : 1;
     for (const tier of ["major", "regional", "levant"] as const) {
       ctx.beginPath();
       let hasRiver = false;
@@ -460,6 +571,248 @@ function drawBasemapCanvas(
         ctx.stroke();
       }
     }
+    ctx.restore();
+
+    // 5b. Optional modern country borders reference overlay (dashed, offline)
+    if (layers.showModernBorders && basemap.borders.length > 0) {
+      const borderPath = new Path2D();
+      let hasBorders = false;
+      for (const ring of basemap.borders) {
+        if (ring.maxWy < viewMinWy - padWx || ring.minWy > viewMaxWy + padWx) continue;
+        for (const shiftX of shifts) {
+          if (ring.maxWx + shiftX < viewMinWx - padWx || ring.minWx + shiftX > viewMaxWx + padWx) {
+            continue;
+          }
+          appendRingPath(borderPath, ring, centerWx, centerWy, scale, halfW, halfH, shiftX, false);
+          hasBorders = true;
+        }
+      }
+      if (hasBorders) {
+        ctx.save();
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.setLineDash([4, 4]);
+        if (isSatelliteActive) {
+          ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+          ctx.lineWidth = 2.6;
+          ctx.stroke(borderPath);
+          ctx.strokeStyle = "rgba(255, 248, 224, 0.78)";
+          ctx.lineWidth = 1.1;
+          ctx.stroke(borderPath);
+        } else {
+          ctx.strokeStyle = isTopoActive && !palette.isDark ? "rgba(62, 54, 46, 0.52)" : palette.borderModern;
+          ctx.lineWidth = clamp(0.85 + view.zoom * 0.05, 0.9, 1.35);
+          ctx.stroke(borderPath);
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
+    // 6. Ancient trade roads with subtle halo + dashed ochre/gold line + italic serif labels
+    if (layers.showRoads && basemap.roads.length > 0) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const roadColor = isSatelliteActive
+        ? "#f4cf88"
+        : isTopoLight
+          ? "#7c4b1e"
+          : palette.road;
+      const roadHalo = isSatelliteActive
+        ? "rgba(8, 11, 15, 0.72)"
+        : isTopoLight
+          ? "rgba(252, 248, 238, 0.8)"
+          : palette.land;
+      for (const item of basemap.roads) {
+        const alpha = labelAlpha(view.zoom, item.road.minZoom, 12);
+        if (alpha <= 0.02) continue;
+        const r = item.ring;
+        if (r.maxWy < viewMinWy - padWx || r.minWy > viewMaxWy + padWx) continue;
+        const roadPath = new Path2D();
+        let hasRoad = false;
+        for (const shiftX of shifts) {
+          if (r.maxWx + shiftX < viewMinWx - padWx || r.minWx + shiftX > viewMaxWx + padWx) {
+            continue;
+          }
+          appendRingPath(roadPath, r, centerWx, centerWy, scale, halfW, halfH, shiftX, false);
+          hasRoad = true;
+        }
+        if (!hasRoad) continue;
+        const baseWidth = item.road.tier === "major" ? clamp(1.1 + view.zoom * 0.08, 1.15, 1.85) : clamp(0.95 + view.zoom * 0.06, 1.0, 1.5);
+        ctx.globalAlpha = alpha * (isSatelliteActive ? 0.65 : 0.72);
+        ctx.strokeStyle = roadHalo;
+        ctx.lineWidth = baseWidth + 1.8;
+        ctx.setLineDash([]);
+        ctx.stroke(roadPath);
+
+        ctx.globalAlpha = alpha * (isSatelliteActive ? 0.92 : 0.78);
+        ctx.strokeStyle = roadColor;
+        ctx.lineWidth = baseWidth;
+        ctx.setLineDash(item.road.tier === "major" ? [5, 4] : [3, 3.5]);
+        ctx.stroke(roadPath);
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  const fontFamily = '"Source Serif 4", Palatino, "Palatino Linotype", serif';
+
+  // 6b. Ancient trade road labels
+  if (layers.showRoads && basemap) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    const roadLabelColor = isSatelliteActive
+      ? "#f6d796"
+      : isTopoLight
+        ? "#693e18"
+        : palette.road;
+    for (const item of basemap.roads) {
+      const road = item.road;
+      const minLblZoom = road.minZoom + 0.8;
+      const alpha = labelAlpha(view.zoom, minLblZoom, 10.6);
+      if (alpha <= 0.04) continue;
+      const [lon, lat] = road.labelCoord;
+      const { x, y } = projectPoint(lon, lat, view, width, height);
+      if (x < -80 || x > width + 80 || y < 20 || y > height - 20) continue;
+      const size = Math.round(clamp(9.5 + (view.zoom - 4) * 0.4, 9.5, 11.5));
+      ctx.save();
+      ctx.translate(x, y);
+      if (road.labelAngle) ctx.rotate((road.labelAngle * Math.PI) / 180);
+      ctx.font = `italic 500 ${size}px ${fontFamily}`;
+      ctx.globalAlpha = alpha * 0.88;
+      ctx.strokeStyle = labelHaloColor;
+      ctx.lineWidth = 3;
+      ctx.strokeText(road.name, 0, 0);
+      ctx.globalAlpha = alpha * (isSatelliteActive ? 0.96 : 0.86);
+      ctx.fillStyle = roadLabelColor;
+      ctx.fillText(road.name, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // 6c. Mountain peak triangles, elevation notes, range ridge motifs & desert labels
+  if (layers.showTerrain) {
+    const mtnColor = isSatelliteActive
+      ? "rgba(242, 236, 224, 0.92)"
+      : isTopoLight
+        ? "rgba(74, 58, 42, 0.85)"
+        : palette.mountain;
+
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    for (const mtn of ATLAS_MOUNTAINS) {
+      const alpha = labelAlpha(view.zoom, mtn.minZoom, 11.5);
+      if (alpha <= 0.04) continue;
+      const { x, y } = projectPoint(mtn.lon, mtn.lat, view, width, height);
+      if (x < -80 || x > width + 80 || y < 20 || y > height - 20) continue;
+
+      if (mtn.kind === "peak") {
+        // Miniature cartographic peak triangle
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(0, -4.5);
+        ctx.lineTo(4.2, 2.8);
+        ctx.lineTo(-4.2, 2.8);
+        ctx.closePath();
+        ctx.fillStyle = labelHaloColor;
+        ctx.fill();
+        ctx.strokeStyle = mtnColor;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        // Shadowed right slope
+        ctx.beginPath();
+        ctx.moveTo(0, -4.5);
+        ctx.lineTo(4.2, 2.8);
+        ctx.lineTo(0.2, 2.8);
+        ctx.closePath();
+        ctx.fillStyle = mtnColor;
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.fill();
+
+        const showElev = mtn.elevationM != null && view.zoom >= 6.8;
+        const labelText = showElev ? `${mtn.name} (${mtn.elevationM!.toLocaleString("en-US")}m)` : mtn.name;
+        const size = Math.round(clamp(9.5 + (view.zoom - 5) * 0.35, 9.5, 11.5));
+        ctx.font = `italic 500 ${size}px ${fontFamily}`;
+        ctx.textAlign = "left";
+        ctx.globalAlpha = alpha * 0.88;
+        ctx.strokeStyle = labelHaloColor;
+        ctx.lineWidth = 3;
+        ctx.strokeText(labelText, 7, -0.5);
+        ctx.fillStyle = mtnColor;
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.fillText(labelText, 7, -0.5);
+        ctx.restore();
+      } else {
+        // Three-chevron ridge motif + spaced uppercase range label
+        ctx.save();
+        ctx.translate(x, y);
+        if (mtn.angle) ctx.rotate((mtn.angle * Math.PI) / 180);
+        ctx.strokeStyle = mtnColor;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = alpha * 0.42;
+        ctx.beginPath();
+        for (const ox of [-10, 0, 10]) {
+          ctx.moveTo(ox - 4.5, -5.5);
+          ctx.lineTo(ox, -10.5);
+          ctx.lineTo(ox + 4.5, -5.5);
+        }
+        ctx.stroke();
+
+        const size = Math.round(clamp(9.5 + (view.zoom - 3) * 0.4, 9.5, 12));
+        ctx.font = `600 ${size}px ${fontFamily}`;
+        ctx.textAlign = "center";
+        const spaced = mtn.name.split("").join("\u200A");
+        ctx.globalAlpha = alpha * (tilesActive ? 0.78 : 0.62);
+        ctx.strokeStyle = labelHaloColor;
+        ctx.lineWidth = 3;
+        ctx.strokeText(spaced, 0, 2);
+        ctx.fillStyle = mtnColor;
+        ctx.globalAlpha = alpha * (tilesActive ? 0.86 : 0.65);
+        ctx.fillText(spaced, 0, 2);
+        ctx.restore();
+      }
+    }
+
+    // Desert & wilderness labels
+    if (basemap) {
+      ctx.textAlign = "center";
+      for (const item of basemap.terrains) {
+        const t = item.terrain;
+        const alpha = labelAlpha(view.zoom, t.minZoom, t.maxZoom);
+        if (alpha <= 0.04) continue;
+        const [lon, lat] = t.labelCoord;
+        const { x, y } = projectPoint(lon, lat, view, width, height);
+        if (x < -90 || x > width + 90 || y < 20 || y > height - 20) continue;
+        const size = Math.round(clamp(10 + (view.zoom - 3) * 0.45, 10, 12.5));
+        ctx.save();
+        ctx.translate(x, y);
+        if (t.labelAngle) ctx.rotate((t.labelAngle * Math.PI) / 180);
+        ctx.font = `italic 400 ${size}px ${fontFamily}`;
+        ctx.strokeStyle = labelHaloColor;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = alpha * (tilesActive ? 0.78 : 0.55);
+        ctx.strokeText(t.name, 0, 0);
+        ctx.fillStyle = isSatelliteActive
+          ? "rgba(246, 224, 178, 0.86)"
+          : isTopoLight
+            ? "rgba(116, 86, 46, 0.82)"
+            : palette.isDark
+              ? "rgba(218, 188, 136, 0.58)"
+              : "rgba(130, 96, 48, 0.64)";
+        ctx.globalAlpha = alpha * (tilesActive ? 0.9 : 0.78);
+        ctx.fillText(t.name, 0, 0);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   }
 
   // 7. Tiered antique serif labels
@@ -471,7 +824,17 @@ function drawBasemapCanvas(
       : [];
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const fontFamily = '"Source Serif 4", Palatino, "Palatino Linotype", serif';
+  ctx.lineJoin = "round";
+  const adaptiveSeaLabel = isSatelliteActive
+    ? "rgba(214, 232, 250, 0.88)"
+    : isTopoLight
+      ? "rgba(42, 76, 102, 0.86)"
+      : palette.labelSea;
+  const adaptiveRegionLabel = isSatelliteActive
+    ? "rgba(248, 244, 232, 0.86)"
+    : isTopoLight
+      ? "rgba(58, 48, 38, 0.78)"
+      : palette.labelRegion;
   for (const label of ATLAS_LABELS) {
     if (
       label.kind === "region" &&
@@ -493,27 +856,44 @@ function drawBasemapCanvas(
     if (label.kind === "sea") {
       const size = Math.round(clamp(10 + (view.zoom - 2) * 0.7, 10, 14));
       ctx.font = `italic 400 ${size}px ${fontFamily}`;
-      ctx.fillStyle = palette.labelSea;
       const spaced =
         label.id === "sea-galilee" || label.id === "sea-dead"
           ? label.text
           : label.text.split("").join("\u200A");
+      if (tilesActive) {
+        ctx.strokeStyle = labelHaloColor;
+        ctx.lineWidth = 3;
+        ctx.strokeText(spaced, 0, 0);
+      }
+      ctx.fillStyle = adaptiveSeaLabel;
       ctx.fillText(spaced, 0, 0);
     } else if (label.kind === "region") {
       const size = Math.round(clamp(11 + (view.zoom - 2) * 1.1, 11, 16));
       ctx.font = `600 ${size}px ${fontFamily}`;
-      ctx.fillStyle = palette.labelRegion;
-      ctx.fillText(label.text.split("").join("\u200A\u200A"), 0, 0);
+      const spaced = label.text.split("").join("\u200A\u200A");
+      if (tilesActive) {
+        ctx.strokeStyle = labelHaloColor;
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(spaced, 0, 0);
+      }
+      ctx.fillStyle = adaptiveRegionLabel;
+      ctx.fillText(spaced, 0, 0);
     } else {
       const size = Math.round(clamp(10 + (view.zoom - 4) * 0.55, 10, 13));
       ctx.font = `600 ${size}px ${fontFamily}`;
-      ctx.fillStyle = palette.labelRegion;
-      ctx.fillText(label.text.split("").join("\u200A"), 0, 0);
+      const spaced = label.text.split("").join("\u200A");
+      if (tilesActive) {
+        ctx.strokeStyle = labelHaloColor;
+        ctx.lineWidth = 3;
+        ctx.strokeText(spaced, 0, 0);
+      }
+      ctx.fillStyle = adaptiveRegionLabel;
+      ctx.fillText(spaced, 0, 0);
     }
     ctx.restore();
   }
 
-  // 7b. Active empire serif territory labels with soft land halo
+  // 7b. Active empire serif territory labels with soft halo
   if (basemap && activeEmpireIds.size > 0) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -531,11 +911,11 @@ function drawBasemapCanvas(
       const spaced = item.empire.name.toUpperCase().split("").join("\u200A");
       ctx.save();
       ctx.font = `700 ${fontSize}px ${fontFamily}`;
-      ctx.globalAlpha = palette.isDark ? 0.72 : 0.68;
-      ctx.strokeStyle = palette.land;
+      ctx.globalAlpha = isSatelliteActive ? 0.85 : palette.isDark ? 0.72 : 0.68;
+      ctx.strokeStyle = labelHaloColor;
       ctx.lineWidth = 3.5;
       ctx.strokeText(spaced, x, y);
-      ctx.globalAlpha = palette.isDark ? 0.85 : 0.78;
+      ctx.globalAlpha = isSatelliteActive ? 0.98 : palette.isDark ? 0.85 : 0.78;
       ctx.fillStyle = palette.bands[item.empire.band].accent;
       ctx.fillText(spaced, x, y);
       ctx.restore();
@@ -544,8 +924,10 @@ function drawBasemapCanvas(
 
   // 8. Subtle edge degree labels for authentic cartographic frame
   ctx.font = `500 10px "Source Sans 3", system-ui, sans-serif`;
-  ctx.fillStyle = palette.labelRegion;
-  ctx.globalAlpha = 0.8;
+  ctx.fillStyle = labelLightText ? "rgba(242, 238, 228, 0.76)" : adaptiveRegionLabel;
+  ctx.strokeStyle = labelHaloColor;
+  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.85;
   ctx.textBaseline = "bottom";
   ctx.textAlign = "center";
   for (const lon of drawnLons) {
@@ -553,6 +935,7 @@ function drawBasemapCanvas(
     const { x } = projectPoint(lon, view.lat, view, width, height);
     if (x < 40 || x > width - 40) continue;
     const text = lon === 0 ? "0°" : lon > 0 ? `${Math.round(lon)}°E` : `${Math.round(Math.abs(lon))}°W`;
+    if (tilesActive) ctx.strokeText(text, x, height - 4);
     ctx.fillText(text, x, height - 4);
   }
   ctx.textAlign = "left";
@@ -562,9 +945,12 @@ function drawBasemapCanvas(
     const sy = halfH + (mercatorY(lat) - centerWy) * scale;
     if (sy < 52 || sy > height - 52) continue;
     const text = lat === 0 ? "0°" : lat > 0 ? `${Math.round(lat)}°N` : `${Math.round(Math.abs(lat))}°S`;
+    if (tilesActive) ctx.strokeText(text, 6, sy);
     ctx.fillText(text, 6, sy);
   }
   ctx.globalAlpha = 1;
+
+  return tileStatus;
 }
 
 function curvedSegmentPath(x1: number, y1: number, x2: number, y2: number, curvature = 0.16): string {
@@ -853,13 +1239,82 @@ export function GeoAtlas({
   const [view, setView] = useState<AtlasView>(DEFAULT_ATLAS_VIEW);
   const [basemap, setBasemap] = useState<AtlasBasemap | null>(null);
   const [eraId, setEraId] = useState<AtlasEraId>("all");
-  const [showEmpires, setShowEmpires] = useState(true);
+  const [layers, setLayers] = useState<AtlasLayerSettings>(DEFAULT_ATLAS_LAYERS);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [tileStatus, setTileStatus] = useState<AtlasTileStatus>("idle");
+  const [tileVersion, setTileVersion] = useState(0);
+  const tileCacheRef = useRef<AtlasTileCache | null>(null);
+  if (!tileCacheRef.current) {
+    tileCacheRef.current = new AtlasTileCache();
+  }
+  const tileRedrawRafRef = useRef<number | null>(null);
+  const layersHydratedRef = useRef(false);
   const [onlyChapter, setOnlyChapter] = useState(false);
   const [onlySlice, setOnlySlice] = useState(false);
   const [openMarkerId, setOpenMarkerId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [unlocatedOpen, setUnlocatedOpen] = useState(false);
   const [theme] = useTheme();
+
+  // Hydrate persisted layer settings after mount to avoid SSR hydration mismatch.
+  useEffect(() => {
+    setLayers(readAtlasLayers());
+    layersHydratedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!layersHydratedRef.current) return;
+    writeAtlasLayers(layers);
+  }, [layers]);
+
+  useEffect(() => {
+    return () => {
+      if (tileRedrawRafRef.current != null) {
+        cancelAnimationFrame(tileRedrawRafRef.current);
+        tileRedrawRafRef.current = null;
+      }
+    };
+  }, []);
+
+  const scheduleTileRedraw = useCallback(() => {
+    if (tileRedrawRafRef.current != null) return;
+    tileRedrawRafRef.current = requestAnimationFrame(() => {
+      tileRedrawRafRef.current = null;
+      setTileVersion((v) => v + 1);
+    });
+  }, []);
+
+  const handleChangeBasemap = useCallback((basemapStyle: AtlasBasemapStyle) => {
+    setLayers((cur) => (cur.basemap === basemapStyle ? cur : { ...cur, basemap: basemapStyle }));
+  }, []);
+
+  const handleToggleEmpires = useCallback(() => {
+    const turningOn = !layers.showEmpires;
+    setLayers((cur) => ({ ...cur, showEmpires: !cur.showEmpires }));
+    if (turningOn) {
+      const { pinnedYear: activeYear, selectedId: activeSelectedId } = useStream.getState();
+      if (eraId === "all" && activeYear == null) {
+        const rec = activeSelectedId ? recordById(activeSelectedId) : undefined;
+        setEraId(rec ? atlasEraForYear(rec.startYear) : "kingdoms");
+      }
+    }
+  }, [layers.showEmpires, eraId]);
+
+  const handleToggleRoads = useCallback(() => {
+    setLayers((cur) => ({ ...cur, showRoads: !cur.showRoads }));
+  }, []);
+
+  const handleToggleTerrain = useCallback(() => {
+    setLayers((cur) => ({ ...cur, showTerrain: !cur.showTerrain }));
+  }, []);
+
+  const handleToggleModernBorders = useCallback(() => {
+    setLayers((cur) => ({ ...cur, showModernBorders: !cur.showModernBorders }));
+  }, []);
+
+  const handleResetLayers = useCallback(() => {
+    setLayers({ ...DEFAULT_ATLAS_LAYERS });
+  }, []);
 
   const selectedId = useStream((state) => state.selectedId);
   const compareId = useStream((state) => state.compareId);
@@ -1013,19 +1468,41 @@ export function GeoAtlas({
   }, [theme]);
 
   const activeEmpires = useMemo(
-    () => (showEmpires ? empiresForAtlasContext(eraId, pinnedYear) : []),
-    [showEmpires, eraId, pinnedYear],
+    () => (layers.showEmpires ? empiresForAtlasContext(eraId, pinnedYear) : []),
+    [layers.showEmpires, eraId, pinnedYear],
   );
   const activeEmpireIds = useMemo(
     () => new Set(activeEmpires.map((empire) => empire.id)),
     [activeEmpires],
   );
 
+  const activeBasemapOption = useMemo(
+    () => ATLAS_BASEMAP_OPTIONS.find((item) => item.id === layers.basemap) ?? ATLAS_BASEMAP_OPTIONS[0],
+    [layers.basemap],
+  );
+  const activeEraLabel = useMemo(() => {
+    if (pinnedYear != null) return formatYear(pinnedYear);
+    return ATLAS_ERAS.find((item) => item.id === eraId)?.label ?? "All eras";
+  }, [eraId, pinnedYear]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    drawBasemapCanvas(canvas, basemap, view, size.width, size.height, palette, activeEmpireIds);
-  }, [basemap, view, size, palette, activeEmpireIds]);
+    const tileCache = tileCacheRef.current;
+    if (!canvas || !tileCache) return;
+    const nextStatus = drawBasemapCanvas(
+      canvas,
+      basemap,
+      view,
+      size.width,
+      size.height,
+      palette,
+      activeEmpireIds,
+      layers,
+      tileCache,
+      scheduleTileRedraw,
+    );
+    setTileStatus((prev) => (prev === nextStatus ? prev : nextStatus));
+  }, [basemap, view, size, palette, activeEmpireIds, layers, tileVersion, scheduleTileRedraw]);
 
   // Respond to global keyboard zoom (+/-) requests from StreamApp.
   useEffect(() => {
@@ -1398,12 +1875,13 @@ export function GeoAtlas({
     }
 
     if (event.key === "Escape") {
-      if (openMarkerId || unlocatedOpen || filtersOpen) {
+      if (openMarkerId || unlocatedOpen || filtersOpen || layersOpen) {
         event.preventDefault();
         event.stopPropagation();
         setOpenMarkerId(null);
         setUnlocatedOpen(false);
         setFiltersOpen(false);
+        setLayersOpen(false);
       }
       return;
     }
@@ -1658,6 +2136,7 @@ export function GeoAtlas({
             if (shouldSuppressClick(suppressClickRef.current, performance.now())) return;
             setOpenMarkerId(null);
             setFiltersOpen(false);
+            setLayersOpen(false);
             setUnlocatedOpen(false);
           }}
         >
@@ -2128,7 +2607,7 @@ export function GeoAtlas({
             </button>
           ) : null}
 
-          {/* Bottom-left compass rose & dynamic cartographic scale bar */}
+          {/* Bottom-left compass rose, dynamic cartographic scale bar & optional tile attribution */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute bottom-5 left-3 z-10 flex items-end gap-2 text-fg"
@@ -2145,10 +2624,20 @@ export function GeoAtlas({
                 {scaleBar.imperialLabel} · {scaleBar.metricLabel}
               </p>
             </div>
+            {layers.basemap !== "classic" ? (
+              <div
+                data-atlas-attribution="true"
+                className="rounded-md bg-surface/80 px-2 py-1 text-[11px] leading-none font-medium text-fg-soft backdrop-blur-sm"
+              >
+                {tileStatus === "offline"
+                  ? "Offline · Classic"
+                  : activeBasemapOption.attribution}
+              </div>
+            ) : null}
           </div>
 
           {/* Shared floating overlays matching TimelineMap */}
-          {!filtersOpen ? (
+          {!filtersOpen && !layersOpen ? (
             pickingCompare && selectedRecord ? (
               <div
                 role="status"
@@ -2181,7 +2670,7 @@ export function GeoAtlas({
             )
           ) : null}
 
-          {!filtersOpen && pinnedYear != null ? <TimeSliceInspector /> : null}
+          {!filtersOpen && !layersOpen && pinnedYear != null ? <TimeSliceInspector /> : null}
 
           {/* Place / Cluster Popover (Desktop card or Mobile bottom sheet) */}
           {openMarker ? (
@@ -2273,6 +2762,51 @@ export function GeoAtlas({
               </ModalShell>
             ) : (
               <TimelineFiltersPopover onClose={() => setFiltersOpen(false)} />
+            )
+          ) : null}
+
+          {layersOpen ? (
+            narrow ? (
+              <ModalShell
+                size="md"
+                title="Map Style & Layers"
+                titleId="atlas-mobile-layers-title"
+                closeLabel="Close map layers"
+                headerTrailing={
+                  <AtlasLayersResetButton layers={layers} onReset={handleResetLayers} />
+                }
+                dataAttributes={{
+                  "data-atlas-layers-popover": "true",
+                  "data-timeline-popover": "true",
+                }}
+                onClose={() => setLayersOpen(false)}
+              >
+                <AtlasLayersBody
+                  layers={layers}
+                  tileStatus={tileStatus}
+                  activeEmpireCount={activeEmpires.length}
+                  eraLabel={activeEraLabel}
+                  onChangeBasemap={handleChangeBasemap}
+                  onToggleEmpires={handleToggleEmpires}
+                  onToggleRoads={handleToggleRoads}
+                  onToggleTerrain={handleToggleTerrain}
+                  onToggleModernBorders={handleToggleModernBorders}
+                />
+              </ModalShell>
+            ) : (
+              <AtlasLayersPopover
+                layers={layers}
+                tileStatus={tileStatus}
+                activeEmpireCount={activeEmpires.length}
+                eraLabel={activeEraLabel}
+                onChangeBasemap={handleChangeBasemap}
+                onToggleEmpires={handleToggleEmpires}
+                onToggleRoads={handleToggleRoads}
+                onToggleTerrain={handleToggleTerrain}
+                onToggleModernBorders={handleToggleModernBorders}
+                onReset={handleResetLayers}
+                onClose={() => setLayersOpen(false)}
+              />
             )
           ) : null}
 
@@ -2505,6 +3039,7 @@ export function GeoAtlas({
                   aria-label={`${visibleUnlocatedRecords.length} unlocated entries not placed on the map`}
                   onClick={() => {
                     setFiltersOpen(false);
+                    setLayersOpen(false);
                     setOpenMarkerId(null);
                     setUnlocatedOpen((prev) => !prev);
                   }}
@@ -2536,6 +3071,7 @@ export function GeoAtlas({
                 }
                 onClick={() => {
                   setFiltersOpen(false);
+                  setLayersOpen(false);
                   setUnlocatedOpen(false);
                   toggleWorldHistory();
                 }}
@@ -2558,6 +3094,7 @@ export function GeoAtlas({
                 title="Filters and lenses"
                 onClick={() => {
                   setUnlocatedOpen(false);
+                  setLayersOpen(false);
                   setFiltersOpen((open) => !open);
                 }}
                 className={`relative inline-flex size-11 items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors desk:size-10 @[38rem]:size-auto @[38rem]:min-h-11 desk:@[38rem]:min-h-10 @[38rem]:px-3 ${
@@ -2598,32 +3135,30 @@ export function GeoAtlas({
 
               <button
                 type="button"
-                data-atlas-empires-toggle="true"
-                aria-pressed={activeEmpires.length > 0}
-                aria-label="Toggle historical empire overlays"
-                title={
-                  activeEmpires.length > 0
-                    ? "Hide historical empire overlays"
-                    : "Show historical empire overlays for the active era"
-                }
+                data-atlas-layers-toggle="true"
+                aria-haspopup="dialog"
+                aria-expanded={layersOpen}
+                aria-label="Map style and layers"
+                title="Map style (Classic, Topography, Satellite) and detail layers"
                 onClick={() => {
-                  if (activeEmpires.length > 0) {
-                    setShowEmpires(false);
-                  } else {
-                    setShowEmpires(true);
-                    if (eraId === "all" && pinnedYear == null) {
-                      setEraId(selectedRecord ? atlasEraForYear(selectedRecord.startYear) : "kingdoms");
-                    }
-                  }
+                  setFiltersOpen(false);
+                  setUnlocatedOpen(false);
+                  setOpenMarkerId(null);
+                  setLayersOpen((open) => !open);
                 }}
-                className={`inline-flex size-11 items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors desk:size-10 @[38rem]:size-auto @[38rem]:min-h-11 desk:@[38rem]:min-h-10 @[38rem]:px-3 ${
-                  activeEmpires.length > 0
+                className={`relative inline-flex size-11 items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors desk:size-10 @[38rem]:size-auto @[38rem]:min-h-11 desk:@[38rem]:min-h-10 @[38rem]:px-3 ${
+                  layersOpen || hasCustomAtlasLayers(layers)
                     ? "border-accent bg-highlight text-fg"
                     : "border-border bg-surface text-fg hover:bg-inset"
                 }`}
               >
                 <Layers className="size-4 shrink-0" aria-hidden="true" />
-                <span className="hidden @[38rem]:inline">Empires</span>
+                <span className="hidden @[38rem]:inline">Layers</span>
+                {layers.basemap !== "classic" ? (
+                  <span className="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-accent-solid px-1.5 text-[10px] leading-4 font-semibold text-on-accent @[38rem]:static">
+                    {activeBasemapOption.shortLabel}
+                  </span>
+                ) : null}
               </button>
 
               <button

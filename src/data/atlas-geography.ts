@@ -26,6 +26,39 @@ export interface AtlasLabel {
   angle?: number;
 }
 
+export interface AtlasRoad {
+  id: string;
+  name: string;
+  subtitle: string;
+  tier: "major" | "regional";
+  minZoom: number;
+  points: readonly (readonly [number, number])[];
+  labelCoord: readonly [number, number];
+  labelAngle?: number;
+}
+
+export interface AtlasMountain {
+  id: string;
+  name: string;
+  elevationM?: number;
+  kind: "peak" | "range";
+  lon: number;
+  lat: number;
+  minZoom: number;
+  angle?: number;
+}
+
+export interface AtlasTerrainRegion {
+  id: string;
+  name: string;
+  kind: "desert" | "highland";
+  minZoom: number;
+  maxZoom: number;
+  points: readonly (readonly [number, number])[];
+  labelCoord: readonly [number, number];
+  labelAngle?: number;
+}
+
 /**
  * Bundled inland seas and sacred lakes absent from or coarse in Natural Earth 1:50m land.
  * Sea of Galilee and Dead Sea give the Jordan Rift Valley crisp cartographic identity.
@@ -300,6 +333,31 @@ export const ATLAS_RIVERS: readonly AtlasRiver[] = [
       [35.56, 31.46],
     ],
   },
+  {
+    id: "litani",
+    name: "Litani",
+    tier: "levant",
+    minZoom: 5.5,
+    points: [
+      [36.12, 33.98],
+      [35.92, 33.74],
+      [35.70, 33.48],
+      [35.55, 33.34],
+      [35.24, 33.34],
+    ],
+  },
+  {
+    id: "brook-of-egypt",
+    name: "Brook of Egypt",
+    tier: "levant",
+    minZoom: 5.5,
+    points: [
+      [34.35, 30.18],
+      [34.25, 30.48],
+      [34.04, 30.78],
+      [33.82, 31.14],
+    ],
+  },
   // === Mediterranean & Global Context ===
   {
     id: "tiber",
@@ -549,3 +607,325 @@ export const ATLAS_LABELS: readonly AtlasLabel[] = [
   { id: "lev-negev", text: "NEGEV", kind: "subregion", lon: 34.82, lat: 30.86, minZoom: 6.2, maxZoom: 11 },
   { id: "lev-decapolis", text: "DECAPOLIS", kind: "subregion", lon: 35.95, lat: 32.56, minZoom: 6.8, maxZoom: 11 },
 ];
+
+/** Major ancient trade corridors and biblical highways connecting regions. */
+export const ATLAS_ROADS: readonly AtlasRoad[] = [
+  {
+    id: "via-maris",
+    name: "Via Maris",
+    subtitle: "Coastal Way of the Sea linking Egypt, Canaan, and Syria",
+    tier: "major",
+    minZoom: 3.4,
+    points: [
+      [31.25, 29.85], // Memphis
+      [31.85, 30.55], // Goshen
+      [32.62, 31.05], // Pelusium
+      [33.82, 31.14], // El-Arish
+      [34.47, 31.50], // Gaza
+      [34.55, 31.67], // Ashkelon
+      [34.75, 32.05], // Joppa
+      [34.96, 32.38], // Sharon Plain
+      [35.18, 32.58], // Megiddo
+      [35.57, 33.02], // Hazor
+      [36.29, 33.51], // Damascus
+      [36.71, 34.73], // Homs
+      [37.16, 36.20], // Aleppo
+      [38.01, 36.83], // Carchemish
+    ],
+    labelCoord: [34.45, 32.25],
+    labelAngle: -62,
+  },
+  {
+    id: "kings-highway",
+    name: "King's Highway",
+    subtitle: "Transjordan trade spine from the Gulf of Aqaba to Damascus",
+    tier: "major",
+    minZoom: 4.0,
+    points: [
+      [35.01, 29.53], // Aqaba / Ezion-geber
+      [35.48, 30.33], // Petra area
+      [35.61, 30.74], // Bozrah
+      [35.70, 31.18], // Kir-hareseth (Kerak)
+      [35.85, 31.80], // Heshbon
+      [35.93, 31.95], // Rabbah (Amman)
+      [36.02, 32.56], // Ramoth-gilead
+      [36.18, 33.05], // Ashtaroth / Bashan
+      [36.29, 33.51], // Damascus
+    ],
+    labelCoord: [36.25, 31.55],
+    labelAngle: -78,
+  },
+  {
+    id: "way-of-patriarchs",
+    name: "Way of the Patriarchs",
+    subtitle: "Central hill-country ridge road through Judah and Samaria",
+    tier: "regional",
+    minZoom: 5.8,
+    points: [
+      [34.79, 31.25], // Beersheba
+      [35.10, 31.53], // Hebron
+      [35.21, 31.71], // Bethlehem
+      [35.23, 31.78], // Jerusalem
+      [35.22, 31.94], // Bethel
+      [35.29, 32.06], // Shiloh
+      [35.28, 32.21], // Shechem
+      [35.24, 32.41], // Dothan
+      [35.32, 32.56], // Jezreel
+    ],
+    labelCoord: [34.86, 31.82],
+    labelAngle: -74,
+  },
+  {
+    id: "way-of-shur",
+    name: "Way of Shur",
+    subtitle: "Inland caravan road from Goshen through the wilderness to Beersheba",
+    tier: "regional",
+    minZoom: 5.2,
+    points: [
+      [32.08, 30.55], // Pithom / Goshen
+      [32.95, 30.52],
+      [33.75, 30.58],
+      [34.42, 30.65], // Kadesh-barnea
+      [34.68, 30.98],
+      [34.79, 31.25], // Beersheba
+    ],
+    labelCoord: [33.58, 30.40],
+    labelAngle: -4,
+  },
+  {
+    id: "royal-road",
+    name: "Persian Royal Road",
+    subtitle: "Imperial highway from Sardis through Anatolia and Assyria to Susa",
+    tier: "major",
+    minZoom: 2.6,
+    points: [
+      [28.04, 38.49], // Sardis
+      [31.99, 39.65], // Gordium
+      [32.86, 39.94], // Ancyra
+      [34.62, 40.02], // Hattusa
+      [36.35, 39.25],
+      [38.35, 38.35], // Melitene
+      [40.25, 37.95], // Tigris crossing
+      [43.15, 36.36], // Nineveh
+      [44.01, 36.19], // Arbela
+      [45.35, 34.45],
+      [48.25, 32.19], // Susa
+    ],
+    labelCoord: [36.20, 39.72],
+    labelAngle: 12,
+  },
+  {
+    id: "euphrates-caravan",
+    name: "Euphrates Caravan Route",
+    subtitle: "Fertile Crescent highway linking Carchemish, Babylon, Ur, and Susa",
+    tier: "major",
+    minZoom: 3.0,
+    points: [
+      [38.01, 36.83], // Carchemish
+      [39.03, 36.86], // Haran
+      [39.90, 36.05],
+      [40.89, 34.55], // Mari
+      [42.10, 34.05],
+      [43.40, 33.35],
+      [44.42, 32.54], // Babylon
+      [45.65, 31.32],
+      [46.10, 30.96], // Ur
+      [47.45, 31.22],
+      [48.25, 32.19], // Susa
+    ],
+    labelCoord: [42.05, 33.68],
+    labelAngle: 22,
+  },
+  {
+    id: "incense-route",
+    name: "Incense Route",
+    subtitle: "Frankincense and spice caravan trail from South Arabia to Gaza",
+    tier: "major",
+    minZoom: 2.6,
+    points: [
+      [45.32, 15.42], // Marib
+      [43.65, 17.50],
+      [41.45, 19.85],
+      [39.83, 21.39], // Mecca
+      [39.61, 24.47], // Medina
+      [37.92, 26.62], // Dedan (Al-Ula)
+      [36.55, 28.42], // Tabuk
+      [35.44, 30.33], // Petra
+      [34.47, 31.50], // Gaza
+    ],
+    labelCoord: [38.95, 26.35],
+    labelAngle: 48,
+  },
+  {
+    id: "via-egnatia",
+    name: "Via Egnatia",
+    subtitle: "Roman highway across Macedonia connecting Byzantium and the Adriatic",
+    tier: "regional",
+    minZoom: 3.6,
+    points: [
+      [28.97, 41.01], // Byzantium
+      [26.55, 40.92],
+      [24.41, 40.94], // Neapolis
+      [24.29, 41.01], // Philippi
+      [22.94, 40.64], // Thessalonica
+      [21.30, 40.85],
+      [19.45, 41.32], // Dyrrachium
+    ],
+    labelCoord: [22.95, 41.15],
+    labelAngle: -6,
+  },
+  {
+    id: "via-appia",
+    name: "Via Appia",
+    subtitle: "Queen of Roman roads from Rome south to Puteoli and Brundisium",
+    tier: "regional",
+    minZoom: 3.8,
+    points: [
+      [12.50, 41.89], // Rome
+      [13.42, 41.32],
+      [14.12, 40.83], // Puteoli
+      [14.25, 41.10], // Capua
+      [15.48, 41.12],
+      [17.24, 40.47], // Tarentum
+      [17.94, 40.63], // Brundisium
+    ],
+    labelCoord: [15.10, 41.55],
+    labelAngle: 14,
+  },
+];
+
+/** Notable biblical and classical peaks plus mountain range motifs. */
+export const ATLAS_MOUNTAINS: readonly AtlasMountain[] = [
+  // === Peaks ===
+  { id: "mt-hermon", name: "Mt. Hermon", elevationM: 2814, kind: "peak", lon: 35.86, lat: 33.42, minZoom: 5.4 },
+  { id: "mt-carmel", name: "Mt. Carmel", elevationM: 546, kind: "peak", lon: 35.03, lat: 32.73, minZoom: 6.0 },
+  { id: "mt-tabor", name: "Mt. Tabor", elevationM: 575, kind: "peak", lon: 35.39, lat: 32.69, minZoom: 6.8 },
+  { id: "mt-gilboa", name: "Mt. Gilboa", elevationM: 496, kind: "peak", lon: 35.42, lat: 32.45, minZoom: 7.0 },
+  { id: "mt-gerizim", name: "Mt. Gerizim", elevationM: 881, kind: "peak", lon: 35.27, lat: 32.20, minZoom: 7.4 },
+  { id: "mt-olives", name: "Mt. of Olives", elevationM: 826, kind: "peak", lon: 35.25, lat: 31.78, minZoom: 8.2 },
+  { id: "mt-nebo", name: "Mt. Nebo", elevationM: 817, kind: "peak", lon: 35.72, lat: 31.77, minZoom: 6.2 },
+  { id: "mt-sinai", name: "Mt. Sinai", elevationM: 2285, kind: "peak", lon: 33.97, lat: 28.54, minZoom: 4.6 },
+  { id: "mt-hor", name: "Mt. Hor", elevationM: 1396, kind: "peak", lon: 35.41, lat: 30.32, minZoom: 6.2 },
+  { id: "mt-ararat", name: "Mt. Ararat", elevationM: 5137, kind: "peak", lon: 44.30, lat: 39.70, minZoom: 4.0 },
+  { id: "mt-olympus", name: "Mt. Olympus", elevationM: 2917, kind: "peak", lon: 22.36, lat: 40.08, minZoom: 4.5 },
+  { id: "mt-etna", name: "Mt. Etna", elevationM: 3357, kind: "peak", lon: 15.00, lat: 37.75, minZoom: 4.4 },
+  { id: "mt-vesuvius", name: "Mt. Vesuvius", elevationM: 1281, kind: "peak", lon: 14.43, lat: 40.82, minZoom: 5.2 },
+  { id: "mt-damavand", name: "Mt. Damavand", elevationM: 5610, kind: "peak", lon: 52.11, lat: 35.95, minZoom: 3.8 },
+
+  // === Ranges ===
+  { id: "rng-taurus", name: "TAURUS MTS.", kind: "range", lon: 34.4, lat: 37.35, minZoom: 3.2, angle: -12 },
+  { id: "rng-zagros", name: "ZAGROS MTS.", kind: "range", lon: 47.6, lat: 33.9, minZoom: 2.8, angle: 44 },
+  { id: "rng-lebanon", name: "LEBANON RANGE", kind: "range", lon: 36.02, lat: 34.18, minZoom: 5.4, angle: -66 },
+  { id: "rng-judean", name: "JUDEAN HILLS", kind: "range", lon: 35.12, lat: 31.62, minZoom: 6.8, angle: -72 },
+  { id: "rng-caucasus", name: "CAUCASUS MTS.", kind: "range", lon: 44.2, lat: 42.7, minZoom: 2.6, angle: 16 },
+  { id: "rng-apennines", name: "APENNINES", kind: "range", lon: 13.7, lat: 42.6, minZoom: 3.4, angle: 42 },
+  { id: "rng-alps", name: "ALPS", kind: "range", lon: 10.6, lat: 46.7, minZoom: 2.4, angle: -8 },
+  { id: "rng-atlas", name: "ATLAS MTS.", kind: "range", lon: -4.2, lat: 32.5, minZoom: 2.4, angle: -18 },
+];
+
+/** Broad desert and wilderness regions shaded softly in Classic Atlas and labelled across styles. */
+export const ATLAS_TERRAINS: readonly AtlasTerrainRegion[] = [
+  {
+    id: "des-syrian",
+    name: "Syrian Desert",
+    kind: "desert",
+    minZoom: 3.0,
+    maxZoom: 7.4,
+    points: [
+      [36.9, 34.4],
+      [39.8, 35.0],
+      [42.2, 33.4],
+      [43.6, 31.2],
+      [40.4, 29.8],
+      [37.2, 31.2],
+      [36.6, 32.9],
+    ],
+    labelCoord: [39.6, 32.6],
+    labelAngle: 12,
+  },
+  {
+    id: "des-arabian",
+    name: "Arabian Desert",
+    kind: "desert",
+    minZoom: 1.8,
+    maxZoom: 6.6,
+    points: [
+      [38.5, 29.2],
+      [44.5, 29.8],
+      [49.0, 26.8],
+      [53.5, 22.8],
+      [52.8, 18.2],
+      [46.0, 17.6],
+      [42.2, 20.8],
+      [39.6, 25.0],
+    ],
+    labelCoord: [46.2, 21.8],
+    labelAngle: -10,
+  },
+  {
+    id: "des-sinai",
+    name: "Sinai Wilderness",
+    kind: "desert",
+    minZoom: 4.8,
+    maxZoom: 9.2,
+    points: [
+      [32.8, 30.8],
+      [34.5, 30.9],
+      [34.7, 29.6],
+      [33.8, 28.0],
+      [32.7, 29.2],
+    ],
+    labelCoord: [33.65, 29.85],
+    labelAngle: 8,
+  },
+  {
+    id: "des-negev",
+    name: "Negev Wilderness",
+    kind: "desert",
+    minZoom: 6.0,
+    maxZoom: 10.5,
+    points: [
+      [34.35, 31.25],
+      [35.25, 31.22],
+      [35.15, 30.05],
+      [34.72, 29.95],
+      [34.42, 30.72],
+    ],
+    labelCoord: [34.82, 30.52],
+    labelAngle: -12,
+  },
+  {
+    id: "des-judean",
+    name: "Judean Wilderness",
+    kind: "desert",
+    minZoom: 7.4,
+    maxZoom: 11.0,
+    points: [
+      [35.26, 31.88],
+      [35.48, 31.85],
+      [35.42, 31.18],
+      [35.20, 31.24],
+    ],
+    labelCoord: [35.34, 31.52],
+    labelAngle: -78,
+  },
+  {
+    id: "des-sahara",
+    name: "Sahara Desert",
+    kind: "desert",
+    minZoom: 1.4,
+    maxZoom: 4.6,
+    points: [
+      [-13.0, 27.0],
+      [4.0, 30.5],
+      [25.0, 29.0],
+      [32.0, 22.0],
+      [22.0, 17.5],
+      [-5.0, 18.0],
+      [-15.0, 20.5],
+    ],
+    labelCoord: [10.0, 23.0],
+    labelAngle: 0,
+  },
+];
+

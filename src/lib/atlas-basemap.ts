@@ -1,7 +1,15 @@
-import { feature } from "topojson-client";
+import { feature, mesh } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
 import { ATLAS_EMPIRES, type AtlasEmpire } from "@/data/atlas-empires";
-import { ATLAS_LAKES, ATLAS_RIVERS, type AtlasRiver } from "@/data/atlas-geography";
+import {
+  ATLAS_LAKES,
+  ATLAS_RIVERS,
+  ATLAS_ROADS,
+  ATLAS_TERRAINS,
+  type AtlasRiver,
+  type AtlasRoad,
+  type AtlasTerrainRegion,
+} from "@/data/atlas-geography";
 import { lonLatToWorld } from "@/lib/atlas-viewport";
 
 export interface ProjectedRing {
@@ -47,10 +55,23 @@ export interface ProjectedEmpire {
   maxWy: number;
 }
 
+export interface ProjectedRoad {
+  road: AtlasRoad;
+  ring: ProjectedRing;
+}
+
+export interface ProjectedTerrain {
+  terrain: AtlasTerrainRegion;
+  ring: ProjectedRing;
+}
+
 export interface AtlasBasemap {
   land: ProjectedPolygon[];
+  borders: ProjectedRing[];
   lakes: ProjectedLake[];
   rivers: ProjectedRiver[];
+  roads: ProjectedRoad[];
+  terrains: ProjectedTerrain[];
   empires: ProjectedEmpire[];
 }
 
@@ -128,8 +149,11 @@ let cachedPromise: Promise<AtlasBasemap> | null = null;
 
 export function loadAtlasBasemap(): Promise<AtlasBasemap> {
   if (cachedPromise) return cachedPromise;
-  cachedPromise = import("world-atlas/land-50m.json").then((mod) => {
-    const topo = (mod.default ?? mod) as unknown as Topology<{ land: GeometryCollection }>;
+  cachedPromise = import("world-atlas/countries-50m.json").then((mod) => {
+    const topo = (mod.default ?? mod) as unknown as Topology<{
+      land: GeometryCollection;
+      countries: GeometryCollection;
+    }>;
     const geo = feature(topo, topo.objects.land);
     const land: ProjectedPolygon[] = [];
 
@@ -142,6 +166,16 @@ export function loadAtlasBasemap(): Promise<AtlasBasemap> {
           for (const poly of f.geometry.coordinates) {
             land.push(convertPolygon(poly));
           }
+        }
+      }
+    }
+
+    const borderMesh = mesh(topo, topo.objects.countries, (a, b) => a !== b);
+    const borders: ProjectedRing[] = [];
+    if (borderMesh.type === "MultiLineString") {
+      for (const line of borderMesh.coordinates) {
+        if (line.length >= 2) {
+          borders.push(projectCoordList(line as unknown as [number, number][]));
         }
       }
     }
@@ -166,6 +200,16 @@ export function loadAtlasBasemap(): Promise<AtlasBasemap> {
       };
     });
 
+    const roads: ProjectedRoad[] = ATLAS_ROADS.map((road) => ({
+      road,
+      ring: projectCoordList(road.points),
+    }));
+
+    const terrains: ProjectedTerrain[] = ATLAS_TERRAINS.map((terrain) => ({
+      terrain,
+      ring: projectCoordList(terrain.points),
+    }));
+
     const empires: ProjectedEmpire[] = ATLAS_EMPIRES.map((empire) => {
       const rings = empire.rings.map((ring) => projectCoordList(ring));
       let minWx = Infinity;
@@ -181,7 +225,7 @@ export function loadAtlasBasemap(): Promise<AtlasBasemap> {
       return { empire, rings, minWx, maxWx, minWy, maxWy };
     });
 
-    return { land, lakes, rivers, empires };
+    return { land, borders, lakes, rivers, roads, terrains, empires };
   });
   return cachedPromise;
 }

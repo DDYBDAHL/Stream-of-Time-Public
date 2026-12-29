@@ -131,6 +131,10 @@
   --atlas-label-region: rgba(74, 63, 53, 0.42);
   --atlas-route: #7a2e24;
   --atlas-arc: rgba(122, 46, 36, 0.55);
+  --atlas-road: #8d5a2b;
+  --atlas-border-modern: rgba(74, 63, 53, 0.42);
+  --atlas-desert: rgba(194, 158, 96, 0.22);
+  --atlas-mountain: rgba(92, 74, 54, 0.72);
 }
 
 :root[data-theme="dark"] {
@@ -220,6 +224,10 @@
   --atlas-label-region: rgba(214, 210, 200, 0.32);
   --atlas-route: #e89074;
   --atlas-arc: rgba(232, 144, 116, 0.55);
+  --atlas-road: #d4a86a;
+  --atlas-border-modern: rgba(214, 210, 200, 0.34);
+  --atlas-desert: rgba(182, 146, 94, 0.11);
+  --atlas-mountain: rgba(214, 204, 188, 0.62);
 }
 
 :root[data-theme="darker"] {
@@ -309,6 +317,10 @@
   --atlas-label-region: rgba(214, 210, 200, 0.28);
   --atlas-route: #e88c6e;
   --atlas-arc: rgba(232, 140, 110, 0.55);
+  --atlas-road: #ddae6c;
+  --atlas-border-modern: rgba(214, 210, 200, 0.3);
+  --atlas-desert: rgba(176, 138, 86, 0.09);
+  --atlas-mountain: rgba(214, 204, 188, 0.58);
 }
 
 :root,
